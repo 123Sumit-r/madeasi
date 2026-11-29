@@ -55,7 +55,7 @@ function Register() {
         <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
             {/* Left Column: Benefits Card */}
-            <div className="rounded-2xl border border-slate-200 bg-[#123B70] p-6 text-white shadow-sm md:col-span-1">
+            <div className="rounded-2xl border border-slate-200 bg-[#123B70] p-5 text-white shadow-xs sm:p-6 md:col-span-1">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#13B8A6]/20 text-[#13B8A6]">
                 <ShieldCheck className="h-6 w-6" />
               </div>
@@ -98,7 +98,7 @@ function Register() {
             </div>
 
             {/* Right Column: Registration Form */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm md:col-span-2">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-8 md:col-span-2">
               <h1 className="text-2xl font-bold tracking-tight text-[#123B70]">
                 Register for Lifetime Health ID
               </h1>
@@ -129,7 +129,7 @@ function Register() {
                   <p className="mt-2 text-[11px] text-slate-500">
                     (Mockup registration on Day 2 frontend. Save this ID for demo testing!)
                   </p>
-                  <div className="mt-6 flex justify-center gap-3">
+                  <div className="mt-6 flex flex-col justify-center gap-2.5 sm:flex-row sm:gap-3">
                     <Link
                       to="/login"
                       className="rounded-xl bg-[#123B70] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#0f2e57]"

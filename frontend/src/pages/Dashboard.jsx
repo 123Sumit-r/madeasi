@@ -77,13 +77,13 @@ function Dashboard() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex w-full items-center sm:w-auto">
               <button
                 type="button"
                 onClick={() =>
                   alert('Health ID Card download mockup (Day 2 frontend preview).')
                 }
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 shadow-xs hover:bg-slate-50"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 shadow-xs hover:bg-slate-50 sm:w-auto"
               >
                 <Download className="h-4 w-4 text-[#1685D4]" />
                 Download Health ID Card
@@ -177,11 +177,11 @@ function Dashboard() {
                   Apex City Hospital &bull; Department of Cardiology &bull; OPD Counter 3
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex w-full items-center sm:w-auto">
                 <button
                   type="button"
                   onClick={() => setServingToken((prev) => Math.min(prev + 1, patientToken))}
-                  className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+                  className="w-full rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200 sm:w-auto"
                 >
                   Simulate Queue Advance (+1)
                 </button>
@@ -231,8 +231,13 @@ function Dashboard() {
               </span>
             </div>
 
-            <div className="mt-6 overflow-x-auto">
-              <table className="w-full text-left text-xs">
+            {/* Mobile swipe indicator */}
+            <div className="mt-3 flex items-center justify-between text-[11px] font-medium text-slate-400 sm:hidden">
+              <span>&larr; Swipe table to view all columns &rarr;</span>
+            </div>
+
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full min-w-[680px] text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-500">
                     <th className="pb-3 font-semibold">Record ID</th>

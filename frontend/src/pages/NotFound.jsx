@@ -8,8 +8,8 @@ function NotFound() {
     <div className="flex min-h-screen flex-col bg-slate-50 text-[#123B70]">
       <Navbar />
 
-      <main className="flex flex-1 items-center justify-center px-4 py-16 sm:px-6 lg:px-8">
-        <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-xs">
+      <main className="flex flex-1 items-center justify-center px-4 py-12 sm:py-16 sm:px-6 lg:px-8">
+        <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-xs sm:p-10">
           {/* Badge */}
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-red-50 text-red-600 shadow-xs">
             <FileQuestion className="h-8 w-8" />

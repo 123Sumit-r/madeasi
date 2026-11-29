@@ -128,7 +128,7 @@ function Home() {
             </div>
 
             {/* Main Brand Title */}
-            <h1 className="mt-6 text-4xl font-black tracking-tight text-[#123B70] sm:text-6xl">
+            <h1 className="mt-6 text-3xl font-black tracking-tight text-[#123B70] sm:text-5xl lg:text-6xl">
               MADEASI
             </h1>
 
@@ -172,7 +172,7 @@ function Home() {
             </div>
 
             {/* Metrics Ribbon */}
-            <div className="mt-14 grid grid-cols-2 gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:grid-cols-4">
+            <div className="mt-12 grid grid-cols-2 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:mt-14 sm:grid-cols-4 sm:gap-4 sm:p-6">
               <div>
                 <p className="text-2xl font-black text-[#123B70]">10+</p>
                 <p className="text-xs font-semibold text-slate-500">
@@ -261,7 +261,7 @@ function Home() {
               </h2>
             </div>
 
-            <div className="mt-12 grid grid-cols-1 gap-8 md:grid-cols-3">
+            <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
               <div className="relative rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#123B70] text-sm font-black text-white">
                   1

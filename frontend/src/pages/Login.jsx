@@ -27,8 +27,8 @@ function Login() {
     <div className="flex min-h-screen flex-col bg-slate-50 text-[#123B70]">
       <Navbar />
 
-      <main className="flex flex-1 items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
-        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+      <main className="flex flex-1 items-center justify-center px-4 py-8 sm:py-12 sm:px-6 lg:px-8">
+        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-8">
           {/* Header */}
           <div className="text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#123B70]/10 text-[#123B70]">

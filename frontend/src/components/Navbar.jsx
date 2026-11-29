@@ -23,7 +23,7 @@ function Navbar() {
 
   // Active styling helper for mobile navigation links
   const mobileNavLinkClass = ({ isActive }) =>
-    `rounded-lg px-3 py-2 text-sm font-semibold transition flex items-center gap-2 ${
+    `rounded-lg px-3.5 py-3 text-sm font-semibold transition flex items-center gap-2.5 min-h-[44px] ${
       isActive
         ? 'bg-blue-50 text-[#1685D4] font-bold'
         : 'text-slate-700 hover:bg-slate-50 hover:text-[#1685D4]'
@@ -41,7 +41,7 @@ function Navbar() {
           <img
             src="/favicon.svg"
             alt="MADEASI Logo"
-            className="h-10 w-10 rounded-xl shadow-xs"
+            className="h-10 w-10 shrink-0 rounded-xl shadow-xs"
           />
           <div className="flex flex-col">
             <div className="flex items-center gap-2">
@@ -52,14 +52,14 @@ function Navbar() {
                 Ma-Day-Ah-See
               </span>
             </div>
-            <span className="text-[11px] font-medium text-slate-500">
+            <span className="hidden text-[11px] font-medium text-slate-500 sm:inline-block">
               Unified Digital Healthcare Platform
             </span>
           </div>
         </Link>
 
-        {/* Desktop Navigation Links with NavLink */}
-        <nav className="hidden items-center gap-7 md:flex">
+        {/* Desktop Navigation Links with NavLink (visible on lg: 1024px+) */}
+        <nav className="hidden items-center gap-6 lg:gap-7 lg:flex">
           <NavLink to="/" end className={desktopNavLinkClass}>
             Home
           </NavLink>
@@ -83,8 +83,8 @@ function Navbar() {
           </a>
         </nav>
 
-        {/* Desktop Action Buttons */}
-        <div className="hidden items-center gap-3 md:flex">
+        {/* Desktop Action Buttons (visible on lg: 1024px+) */}
+        <div className="hidden items-center gap-3 lg:flex">
           <NavLink
             to="/login"
             className={({ isActive }) =>
@@ -111,13 +111,13 @@ function Navbar() {
           </NavLink>
         </div>
 
-        {/* Mobile Hamburger Toggle */}
-        <div className="flex md:hidden">
+        {/* Mobile & Tablet Hamburger Toggle (visible below lg) */}
+        <div className="flex lg:hidden">
           <button
             type="button"
             onClick={toggleMobileMenu}
             aria-label="Toggle Navigation Menu"
-            className="inline-flex items-center justify-center rounded-lg p-2 text-slate-700 hover:bg-slate-100 focus:outline-none"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-2 text-slate-700 hover:bg-slate-100 focus:outline-none"
           >
             {isMobileMenuOpen ? (
               <X className="h-6 w-6 text-[#123B70]" />
@@ -128,10 +128,10 @@ function Navbar() {
         </div>
       </div>
 
-      {/* Mobile Dropdown Menu */}
+      {/* Mobile & Tablet Dropdown Drawer */}
       {isMobileMenuOpen && (
-        <div className="border-b border-slate-200 bg-white px-4 pt-3 pb-6 shadow-lg md:hidden">
-          <div className="flex flex-col gap-2">
+        <div className="border-b border-slate-200 bg-white px-4 pt-3 pb-6 shadow-lg lg:hidden">
+          <div className="flex flex-col gap-1.5">
             <NavLink
               to="/"
               end
@@ -151,23 +151,23 @@ function Navbar() {
             <a
               href="/#services"
               onClick={closeMobileMenu}
-              className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#1685D4]"
+              className="flex min-h-[44px] items-center rounded-lg px-3.5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#1685D4]"
             >
               Services
             </a>
             <a
               href="/#features"
               onClick={closeMobileMenu}
-              className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#1685D4]"
+              className="flex min-h-[44px] items-center rounded-lg px-3.5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#1685D4]"
             >
               Features
             </a>
 
-            <div className="mt-3 flex flex-col gap-2 border-t border-slate-100 pt-3">
+            <div className="mt-3 flex flex-col gap-2.5 border-t border-slate-100 pt-3">
               <NavLink
                 to="/login"
                 onClick={closeMobileMenu}
-                className="flex items-center justify-center gap-2 rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-[#123B70] hover:bg-slate-50"
+                className="flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-[#123B70] hover:bg-slate-50"
               >
                 <LogIn className="h-4 w-4 text-[#1685D4]" />
                 Sign In
@@ -175,7 +175,7 @@ function Navbar() {
               <NavLink
                 to="/register"
                 onClick={closeMobileMenu}
-                className="flex items-center justify-center gap-2 rounded-lg bg-[#123B70] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0f2e57]"
+                className="flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#123B70] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0f2e57]"
               >
                 <UserPlus className="h-4 w-4 text-[#13B8A6]" />
                 Register Health ID
