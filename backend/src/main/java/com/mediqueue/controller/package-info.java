@@ -1,4 +1,4 @@
 /**
- * REST API controllers for MediQueue Backend.
+ * REST API controllers for MADEASI Backend.
  */
 package com.mediqueue.controller;

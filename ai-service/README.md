@@ -1,6 +1,6 @@
-# MediQueue AI Service
+# MADEASI AI Service
 
-FastAPI microservice for MediQueue AI workloads (triage assistance, wait-time prediction, and health record insights).
+FastAPI microservice for MADEASI (*MADEASI – Unified Digital Healthcare Platform*) AI workloads (triage assistance, wait-time prediction, and health record insights).
 
 > **Note:** This directory currently contains the initialized project skeleton without implemented AI features.
 

@@ -1,4 +1,4 @@
 /**
- * JPA entities mapped to PostgreSQL tables for MediQueue Backend.
+ * JPA entities mapped to PostgreSQL tables for MADEASI Backend.
  */
 package com.mediqueue.entity;

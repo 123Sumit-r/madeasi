@@ -1,4 +1,4 @@
 /**
- * Business logic services for MediQueue Backend.
+ * Business logic services for MADEASI Backend.
  */
 package com.mediqueue.service;

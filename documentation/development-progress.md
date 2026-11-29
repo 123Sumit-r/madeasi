@@ -1,8 +1,8 @@
-# MediQueue — Development Progress & Roadmap
+# MADEASI — Development Progress & Roadmap
 
-**Project:** MediQueue – AI-Powered Multi-Hospital Healthcare & Lifetime Digital Health ID Platform  
+**Project:** MADEASI – Unified Digital Healthcare Platform (*One Identity. Every Health Journey.*, pronounced *Ma-Day-Ah-See*)  
 **Repository:** `https://github.com/123Sumit-r/mediplatform.git`  
-**Current Phase:** Day 1 — Project Setup, Architecture Skeleton & Documentation
+**Current Phase:** Day 1 — Project Setup, Architecture Skeleton, Documentation & MADEASI Rebranding
 
 ---
 
@@ -28,13 +28,13 @@ Day 1 focused exclusively on establishing a clean, multi-service repository stru
 - [x] **Database & Docs Folders (`database/`, `documentation/`):** Created `database/schema/`, `database/migrations/`, `database/seeds/`, `database/README.md`, and `documentation/{api,architecture,diagrams}/`.
 - [x] **Git & GitHub Setup:** Initialized Git at the project root (`C:\mediqueue`), configured remote `origin` (`https://github.com/123Sumit-r/mediplatform.git`), and pushed initial commit `9b05e4d` to `main`.
 - [x] **Day 1 Core Documentation:** Created `project-overview.md`, `requirements.md`, `technology-stack.md`, and `development-progress.md` inside `documentation/`.
+- [x] **Branding Update (MediQueue → MADEASI):** Rebranded project titles, documentation, `README.md` files, FastAPI metadata, backend display metadata/Javadocs, browser title/favicon, and frontend starter UI to **MADEASI – Unified Digital Healthcare Platform** (*One Identity. Every Health Journey.*) using Navy Blue (`#123B70`), Healthcare Blue (`#1685D4`), Teal (`#13B8A6`), and White (`#FFFFFF`). Internal technical identifiers (`com.mediqueue`, `mediqueue_db`, and GitHub remote `mediplatform.git`) were intentionally preserved for stability.
 
 ---
 
 ## 3. Pending Tasks (Before Starting Day 2)
 
-- [ ] **Clean Up Stray Root Lockfile:** Remove the accidental 88-byte `C:\mediqueue\package-lock.json` from the repository root (`git rm package-lock.json`), keeping `frontend/package-lock.json`.
-- [ ] **Commit & Push Day 1 Documentation:** Stage, commit, and push the four newly added `documentation/*.md` files to `origin/main`.
+- [ ] **Commit & Push Branding Update:** Stage, commit, and push the **MADEASI** rebrand changes to `origin/main`.
 - [ ] *(Optional)* **Isolate Python Environment:** Create `ai-service/.venv` and install `ai-service/requirements.txt` inside the virtual environment for clean dependency isolation.
 
 ---

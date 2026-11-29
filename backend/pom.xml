@@ -11,8 +11,8 @@
 	<groupId>com.mediqueue</groupId>
 	<artifactId>mediqueue-backend</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name>MediQueueBackend</name>
-	<description>MediQueue Backend Service</description>
+	<name>MADEASIBackend</name>
+	<description>MADEASI Backend Service</description>
 	<url/>
 	<licenses>
 		<license/>

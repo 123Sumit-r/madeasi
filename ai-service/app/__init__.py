@@ -1,1 +1,1 @@
-"""MediQueue AI Service package."""
+"""MADEASI AI Service package."""

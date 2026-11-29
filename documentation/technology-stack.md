@@ -1,6 +1,6 @@
-# MediQueue — Technology Stack
+# MADEASI — Technology Stack
 
-This document records the exact technologies and versions configured in the **MediQueue** repository, along with the engineering rationale for each choice.
+This document records the exact technologies and versions configured in the **MADEASI** repository, along with the engineering rationale for each choice.
 
 ---
 

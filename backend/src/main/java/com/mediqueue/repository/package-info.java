@@ -1,4 +1,4 @@
 /**
- * Spring Data JPA repositories for MediQueue Backend.
+ * Spring Data JPA repositories for MADEASI Backend.
  */
 package com.mediqueue.repository;

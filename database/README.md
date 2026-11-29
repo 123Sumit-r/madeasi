@@ -1,6 +1,6 @@
-# MediQueue Database Documentation
+# MADEASI Database Documentation
 
-This directory stores PostgreSQL database artifacts and documentation for **MediQueue**.
+This directory stores PostgreSQL database artifacts and documentation for **MADEASI** (*MADEASI – Unified Digital Healthcare Platform*).
 
 ## Folder Layout
 

@@ -1,15 +1,15 @@
-# MediQueue — Project Overview
+# MADEASI — Project Overview
 
 ## 1. Project Introduction
 
-**MediQueue** (*AI-Powered Multi-Hospital Healthcare & Lifetime Digital Health ID Platform*) is a final-year B.Tech software engineering project designed to unify fragmented outpatient healthcare workflows and patient medical histories across multiple hospitals.
+**MADEASI** (*MADEASI – Unified Digital Healthcare Platform*, pronounced *Ma-Day-Ah-See*) — **"One Identity. Every Health Journey."** — is a final-year B.Tech software engineering project designed to unify fragmented outpatient healthcare workflows and patient medical histories across multiple hospitals.
 
 The platform combines three core capabilities into a single cohesive architecture:
 1. **Lifetime Digital Health ID:** A persistent, patient-centric health identifier that links consultations, prescriptions, and laboratory reports across participating hospitals.
 2. **Multi-Hospital Queue & Appointment Management:** Real-time outpatient token allocation, department-level queue tracking, and doctor schedule coordination.
 3. **AI-Assisted Healthcare Insights:** A dedicated Python/FastAPI microservice for symptom-based triage guidance, department recommendation, and wait-time estimation.
 
-> **Current Implementation Note:** MediQueue is currently at the **Day 1 project foundation** stage (repository layout, service skeletons, and documentation). Application features described in this document represent the planned system scope.
+> **Current Implementation Note:** MADEASI is currently at the **Day 1 project foundation** stage (repository layout, service skeletons, branding, and documentation). Application features described in this document represent the planned system scope.
 
 ---
 
@@ -26,7 +26,7 @@ Outpatient healthcare delivery across clinics and multi-specialty hospitals suff
 
 ## 3. Proposed Solution
 
-MediQueue addresses these challenges through a decoupled, service-oriented architecture:
+MADEASI addresses these challenges through a decoupled, service-oriented architecture:
 
 - **Unified Patient Identity:** Every patient receives a unique **Lifetime Digital Health ID** upon registration, serving as the single reference key for longitudinal health records across all onboarded hospitals.
 - **Multi-Hospital Outpatient Orchestration:** A centralized **Spring Boot** backend manages hospitals, departments, doctors, appointments, live queue tokens, and role-based access control backed by **PostgreSQL**.

@@ -1,6 +1,6 @@
-# MediQueue — System Requirements Specification
+# MADEASI — System Requirements Specification
 
-> **Status Note:** This document defines the planned functional, non-functional, role-based, and workflow requirements for **MediQueue**. Feature implementation begins in subsequent development phases (Day 2 onward).
+> **Status Note:** This document defines the planned functional, non-functional, role-based, and workflow requirements for **MADEASI** (*MADEASI – Unified Digital Healthcare Platform*). Feature implementation begins in subsequent development phases (Day 2 onward).
 
 ---
 

@@ -1,8 +1,9 @@
-# MediQueue
+# MADEASI
 
-**AI-Powered Multi-Hospital Healthcare & Lifetime Digital Health ID Platform**
+**MADEASI – Unified Digital Healthcare Platform**  
+*One Identity. Every Health Journey.* (Pronounced: *Ma-Day-Ah-See*)
 
-MediQueue is a final-year B.Tech project designed to unify patient health records across multiple hospitals under a single **Lifetime Digital Health ID**, streamline outpatient queue management, and provide AI-assisted triage and scheduling insights.
+MADEASI is a final-year B.Tech project designed to unify patient health records across multiple hospitals under a single **Lifetime Digital Health ID**, streamline outpatient queue management, and provide AI-assisted triage and scheduling insights.
 
 ---
 
@@ -20,7 +21,7 @@ MediQueue is a final-year B.Tech project designed to unify patient health record
 ## Project Structure
 
 ```text
-MediQueue/
+MADEASI/
 ├── frontend/          # React.js + Tailwind CSS web client
 ├── backend/           # Java Spring Boot REST API service
 ├── ai-service/        # Python FastAPI microservice for AI workloads

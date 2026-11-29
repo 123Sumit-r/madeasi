@@ -1,6 +1,6 @@
-# MediQueue Project Documentation
+# MADEASI Project Documentation
 
-Central documentation hub for **MediQueue – AI-Powered Multi-Hospital Healthcare & Lifetime Digital Health ID Platform**.
+Central documentation hub for **MADEASI – Unified Digital Healthcare Platform** (*One Identity. Every Health Journey.*).
 
 ## Folder Layout
 

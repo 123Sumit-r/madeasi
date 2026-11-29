@@ -1,1 +1,1 @@
-"""API package for MediQueue AI Service."""
+"""API package for MADEASI AI Service."""
