@@ -11,9 +11,9 @@ MADEASI is a final-year B.Tech project designed to unify patient health records 
 
 | Layer | Technology |
 | :--- | :--- |
-| **Frontend** | React.js, JavaScript, Vite, Tailwind CSS |
-| **Backend** | Java, Spring Boot, Maven |
-| **Database** | PostgreSQL |
+| **Frontend** | React 19, Vite, Tailwind CSS 4, React Router, Lucide React |
+| **Backend** | Java 25, Spring Boot 4.2.0, Spring Data JPA, Maven |
+| **Database** | PostgreSQL 17.11 |
 | **AI Service** | Python, FastAPI, Uvicorn |
 
 ---
@@ -46,7 +46,7 @@ Ensure the following tools are installed before running the services:
 
 ## Getting Started
 
-> **Note:** This repository currently contains the initialized project skeleton. Application features and database schemas will be added in upcoming development phases.
+> **Note:** Day 1 (setup & branding) and Day 2 (React SPA pages & routing with UI mockups) are complete; Day 3 PostgreSQL schema (`database/schema/01_madeasi_core_schema.sql`) and backend audit are documented.
 
 ### 1. Frontend (`frontend/`)
 
@@ -86,4 +86,6 @@ uvicorn app.main:app --reload --port 8000
 ## Documentation
 
 - Database guidelines & schema layout: [`database/README.md`](./database/README.md)
+- Core PostgreSQL schema review: [`documentation/database-schema-review.md`](./documentation/database-schema-review.md)
+- Backend DB & project health audit: [`documentation/backend-database-audit.md`](./documentation/backend-database-audit.md)
 - Architecture, diagrams & API docs: [`documentation/README.md`](./documentation/README.md)

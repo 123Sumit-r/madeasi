@@ -2,12 +2,13 @@
 
 **Project:** MADEASI – Unified Digital Healthcare Platform (*One Identity. Every Health Journey.*, pronounced *Ma-Day-Ah-See*)  
 **Repository:** `https://github.com/123Sumit-r/mediplatform.git`  
-**Current Phase:** Day 2 Completed — Frontend Architecture, Reusable Components, Pages & Routing
+**Current Phase:** Day 3 Completed — PostgreSQL `mediqueue_db` Setup, `14`-Table Schema Verified & Spring Boot DB Ready
 
 ### Project Progress Status
 - **Day 1:** Completed (Project Setup, Multi-Service Skeleton, Core Documentation & MADEASI Rebrand)
 - **Day 2:** Completed (React 19 + Vite Frontend, Tailwind CSS 4, Reusable Components, Pages & Routing)
-- **Day 3:** Pending (PostgreSQL Database Setup, ER Schema & Spring Boot Core Backend)
+- **Day 3:** Completed (PostgreSQL `mediqueue_db` Setup, `14`-Table Core Schema Verified (`95` Constraints, `40` Indexes), Spring Boot DB Config Hardened & Verified)
+- **Day 4:** Pending (JPA Entities, Spring Data Repositories & Validation Against `mediqueue_db`)
 
 ---
 
@@ -83,22 +84,34 @@ Day 2 established the modular React frontend architecture for **MADEASI**, conve
 
 ---
 
-## 4. Pending Tasks (Before Starting Day 3)
+## 4. Day 3 Progress — PostgreSQL Schema Design, Verification & Backend Database Config
+
+### Completed in Day 3
+- [x] **Project & Dependency Audit:** Verified `backend/pom.xml` already includes `spring-boot-starter-data-jpa`, `org.postgresql:postgresql`, `webmvc`, `validation`, and `actuator` (no duplicate dependencies); `.\mvnw.cmd compile` exited with `0`.
+- [x] **PostgreSQL Database (`mediqueue_db`) & Live CLI Verification (`Task 6` Completed):** Connected via PostgreSQL `17.11` CLI (`psql.exe`) and verified all `14` tables, `95` constraints (`34` CHECK, `33` FK, `14` PK, `14` UNIQUE), and `40` indexes (`12` custom `idx_*` + `28` PK/UNIQUE backing indexes including `uq_daily_doctor_token`); saved full report in `documentation/database-schema-verification.md`.
+- [x] **PostgreSQL Core Schema Created (`database/schema/01_madeasi_core_schema.sql`):** Designed `14` relational tables (`users`, `hospitals`, `patients`, `doctors`, `appointments`, `health_records`, `payments`, `diagnostic_reports`, `feedback`, `notifications`, `hospital_services`, `ai_triage_logs`, `patient_consents`, `audit_logs`) and `12` indexes supporting MADEASI Lifetime Health ID, paid emergency priority, manual/API diagnostic reports, Email/WhatsApp alerts, AI triage, consent management, and audit trails.
+- [x] **Backend DB Security Hardening & Connection Verification:** Removed `:postgres` fallback from `spring.datasource.password=${DB_PASSWORD}` in `backend/src/main/resources/application.properties`; verified live Spring Boot HikariCP + Hibernate connection to `mediqueue_db` (`.\mvnw.cmd test`: `1 passed, 0 failures, 0 errors`, `BUILD SUCCESS`).
+- [x] **Schema Review, Audit & Verification Docs:** Saved static review in `documentation/database-schema-review.md`, backend audit in `documentation/backend-database-audit.md`, connection verification in `documentation/database-connection-verification.md`, live catalog verification in `documentation/database-schema-verification.md`, and final Day 3 audit in `documentation/day-3-final-audit.md`.
+- [x] **Multi-Service Health Check:** Verified `frontend` (`oxlint` 0 warnings/0 errors; `vite build` 2197 modules), `backend` (`mvnw.cmd compile` & `test` pass with `DB_PASSWORD`), and `ai-service` (`py_compile` exit 0).
+
+---
+
+## 5. Pending Tasks (Before Starting Day 4)
 
 - [x] **Commit & Push Branding Update:** Committed (`e51b343`) and pushed to `origin/main`.
 - [x] **Commit & Push Day 2 Frontend Implementation:** Committed (`fe0aa65`, `c6f646c`, `7972a85`) and pushed to `origin/main`.
-- [ ] **Commit & Push Updated `development-progress.md`:** Stage, commit, and push Day 2 progress documentation updates.
+- [x] **Commit & Push Updated `development-progress.md` (Day 2):** Committed (`a842923`) and pushed to `origin/main`.
+- [x] **Complete Live `psql` Schema Verification:** Verified `14` tables, `95` constraints, and `40` indexes in `mediqueue_db`; saved in `documentation/database-schema-verification.md`.
+- [ ] **Commit & Push Day 3 Changes:** Review `git status` and commit/push Day 3 schema, `application.properties`, and documentation files to `origin/main`.
 - [ ] *(Optional)* **Isolate Python Environment:** Create `ai-service/.venv` and install `ai-service/requirements.txt` inside the virtual environment for clean dependency isolation.
 
 ---
 
-## 5. Future Development Plan
+## 6. Future Development Plan
 
-### Phase 1 (Day 3 — Pending): Database Schema & Core Domain Modeling
-- Create local PostgreSQL database `mediqueue_db` and configure `.env` locally (ignored by Git).
-- Design the ER diagram (`documentation/diagrams/`) covering Users, Patients (Lifetime Digital Health ID), Hospitals, Departments, Doctors, Queue Tokens, Consultations, Prescriptions, and Lab Orders.
-- Write initial SQL schema / migration scripts in `database/migrations/`.
-- Implement JPA entities and Spring Data repositories in `backend/`.
+### Phase 1 (Day 4 — Next): Core Domain Modeling (JPA Entities & Repositories)
+- Implement JPA `@Entity` classes and Spring Data JPA repositories in `backend/src/main/java/com/mediqueue/` matching the `14` tables in `01_madeasi_core_schema.sql`.
+- Validate entity mappings against `mediqueue_db` using `spring.jpa.hibernate.ddl-auto=validate`.
 
 ### Phase 2: Authentication, Role Access & Health ID Service
 - Implement JWT-based authentication and role-based access control (`PATIENT`, `DOCTOR`, `HOSPITAL_ADMIN`, `LAB_STAFF`).

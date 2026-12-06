@@ -8,7 +8,7 @@ This document records the exact technologies and versions configured in the **MA
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Frontend** | React `19.3.1`, JavaScript (ES Modules), Vite `8.4.0`, Tailwind CSS `4.3.5`, Oxlint `1.94.0` |
+| **Frontend** | React `19.3.1`, JavaScript (ES Modules), Vite `8.4.0`, Tailwind CSS `4.3.5`, React Router `7.18.7`, Lucide React `1.84.0`, Oxlint `1.94.0` |
 | **Backend** | Java `25` (Temurin OpenJDK `25.0.4.1` LTS), Spring Boot `4.2.0`, Spring WebMVC, Spring Data JPA, Spring Validation, Spring Boot Actuator |
 | **Database** | PostgreSQL `17.11` (`org.postgresql:postgresql` JDBC driver) |
 | **AI Service** | Python `3.14.2`, FastAPI (`>=0.115.0`), Uvicorn (`>=0.32.0`), Pydantic (`>=2.9.0`), `pydantic-settings` (`>=2.6.0`), `httpx` (`>=0.27.2`), `python-dotenv` (`>=1.0.1`) |
@@ -22,6 +22,7 @@ This document records the exact technologies and versions configured in the **MA
 - **JavaScript (ES Modules):** Standard, approachable language for rapid multi-developer iteration across UI components, hooks, and API client services.
 - **Vite (`^8.4.0` with `@vitejs/plugin-react` `^6.3.0`):** Fast modern build tool offering sub-second Hot Module Replacement (HMR) during development and optimized production bundling.
 - **Tailwind CSS (`^4.3.5` with `@tailwindcss/vite` `^4.3.5`):** Utility-first styling framework that enforces visual consistency and speeds up responsive UI development without maintaining large custom CSS stylesheets.
+- **React Router (`react-router-dom` `^7.18.7`) & Lucide React (`^1.84.0`):** Client-side SPA routing (`/`, `/login`, `/register`, `/dashboard`, `*`) and vector healthcare iconography.
 - **Oxlint (`^1.94.0`):** High-speed linter configured in `package.json` (`npm run lint`) to catch common JavaScript and React issues early.
 
 ---
@@ -41,8 +42,8 @@ This document records the exact technologies and versions configured in the **MA
 ## 4. Database (`database/`)
 
 - **PostgreSQL `17.11` (with `org.postgresql:postgresql` runtime driver):**
-  - **Strong ACID Compliance & Relational Integrity:** Essential for healthcare platforms where patient Health IDs, hospital mappings, queue tokens, and medical records require strict transactional consistency.
-  - **Rich Indexing & Schema Evolution Support:** Supports structured DDL schemas, migrations (`database/migrations/`), constraints, and complex relational queries across multi-hospital records.
+  - **Strong ACID Compliance & Relational Integrity:** Essential for healthcare platforms where MADEASI Lifetime Health IDs, hospital mappings, queue tokens, payments, consents, and medical records require strict transactional consistency.
+  - **Rich Indexing & Schema Evolution Support:** Core schema defined in `database/schema/01_madeasi_core_schema.sql` (`14` tables, `12` indexes) targeting `mediqueue_db`, alongside `database/migrations/` for versioned schema evolution.
 
 ---
 

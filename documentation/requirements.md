@@ -25,12 +25,16 @@
 ### 1.4 Clinical Consultations, Prescriptions & Lab Records
 - **FR-11:** Doctors shall be able to view a patient's longitudinal medical history across hospitals via their Lifetime Digital Health ID (subject to authorization).
 - **FR-12:** Doctors shall be able to record consultation notes, diagnoses, digital prescriptions, and diagnostic lab test orders.
-- **FR-13:** Lab Staff shall be able to view pending lab orders, update test status, and upload diagnostic results linked to the patient's Digital Health ID.
+- **FR-13:** Lab Staff shall be able to view pending lab orders, update test status, and upload diagnostic results (or sync automated lab API reports) linked to the patient's MADEASI Lifetime Health ID.
 
-### 1.5 AI Service Capabilities (`ai-service`)
-- **FR-14:** The AI service shall analyze patient-submitted symptoms and return preliminary triage urgency indicators and suggested clinical departments.
-- **FR-15:** The AI service shall estimate expected queue wait times based on active queue depth and consultation patterns.
-- **FR-16:** The Spring Boot backend shall communicate with the FastAPI AI service over HTTP/REST and gracefully degrade if the AI service is temporarily unavailable.
+### 1.5 Payments, Emergency Priority, Consent & Notifications
+- **FR-14:** Patients shall be able to book paid emergency-priority appointments, complete online payments, view hospital service availability, and submit post-visit feedback/ratings.
+- **FR-15:** The system shall support Email and WhatsApp notifications, granular cross-hospital patient consent management (`patient_consents`), and immutable access audit logging (`audit_logs`) for sensitive records.
+
+### 1.6 AI Service Capabilities (`ai-service`)
+- **FR-16:** The AI service shall analyze patient-submitted symptoms and return preliminary triage urgency indicators and suggested clinical departments.
+- **FR-17:** The AI service shall estimate expected queue wait times based on active queue depth and consultation patterns.
+- **FR-18:** The Spring Boot backend shall communicate with the FastAPI AI service over HTTP/REST and gracefully degrade if the AI service is temporarily unavailable.
 
 ---
 

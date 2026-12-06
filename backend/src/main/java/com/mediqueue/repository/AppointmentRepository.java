@@ -1,0 +1,58 @@
+package com.mediqueue.repository;
+
+import com.mediqueue.entity.Appointment;
+import com.mediqueue.entity.enums.AppointmentStatus;
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface AppointmentRepository extends JpaRepository<Appointment, Long> {
+
+    Page<Appointment> findByPatientIdOrderByAppointmentDateDescCreatedAtDesc(
+            Long patientId,
+            Pageable pageable
+    );
+
+    List<Appointment> findByHospitalIdAndDoctorIdAndAppointmentDateOrderByPriorityLevelAscTokenNumberAsc(
+            Long hospitalId,
+            Long doctorId,
+            LocalDate appointmentDate
+    );
+
+    List<Appointment> findByHospitalIdAndDoctorIdAndAppointmentDateAndStatusInOrderByPriorityLevelAscTokenNumberAsc(
+            Long hospitalId,
+            Long doctorId,
+            LocalDate appointmentDate,
+            Collection<AppointmentStatus> statuses
+    );
+
+    Page<Appointment> findByHospitalIdAndAppointmentDateOrderByCreatedAtDesc(
+            Long hospitalId,
+            LocalDate appointmentDate,
+            Pageable pageable
+    );
+
+    Optional<Appointment> findTopByHospitalIdAndDoctorIdAndAppointmentDateOrderByTokenNumberDesc(
+            Long hospitalId,
+            Long doctorId,
+            LocalDate appointmentDate
+    );
+
+    boolean existsByHospitalIdAndDoctorIdAndAppointmentDateAndTokenNumber(
+            Long hospitalId,
+            Long doctorId,
+            LocalDate appointmentDate,
+            Integer tokenNumber
+    );
+
+    long countByHospitalIdAndDoctorIdAndAppointmentDateAndStatus(
+            Long hospitalId,
+            Long doctorId,
+            LocalDate appointmentDate,
+            AppointmentStatus status
+    );
+}

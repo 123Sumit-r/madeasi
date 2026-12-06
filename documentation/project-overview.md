@@ -9,7 +9,7 @@ The platform combines three core capabilities into a single cohesive architectur
 2. **Multi-Hospital Queue & Appointment Management:** Real-time outpatient token allocation, department-level queue tracking, and doctor schedule coordination.
 3. **AI-Assisted Healthcare Insights:** A dedicated Python/FastAPI microservice for symptom-based triage guidance, department recommendation, and wait-time estimation.
 
-> **Current Implementation Note:** MADEASI is currently at the **Day 1 project foundation** stage (repository layout, service skeletons, branding, and documentation). Application features described in this document represent the planned system scope.
+> **Current Implementation Note:** MADEASI has completed **Day 1** (multi-service skeleton & branding), **Day 2** (React 19 + Vite frontend pages/routing with UI mockups), and **Day 3** relational schema design (`14` PostgreSQL tables in `database/schema/01_madeasi_core_schema.sql`) and backend DB audit. Backend JPA entities, REST APIs, real authentication, and AI triage endpoints are planned for upcoming phases.
 
 ---
 
@@ -51,7 +51,8 @@ MADEASI addresses these challenges through a decoupled, service-oriented archite
 - **Multi-Hospital & Department Directory:** Onboarding of multiple hospitals, clinical departments, consultation rooms, and doctor availability schedules.
 - **Smart Queue & Token System:** Online appointment booking, real-time queue position tracking, token calling, check-in, and consultation completion states.
 - **Electronic Health Records (EHR) & Prescriptions:** Structured consultation notes, diagnoses, and digital prescriptions linked to the patient's Health ID.
-- **Diagnostic Lab Integration:** Lab test orders created during consultations and structured lab report uploads accessible to authorized doctors and patients.
+- **Diagnostic Lab Integration:** Lab test orders created during consultations, manual report uploads, and automated lab API integration linked to the patient's MADEASI Lifetime Health ID.
+- **Emergency Priority, Payments & Alerts:** Paid emergency-priority OPD appointments, online payment tracking, hospital service availability, patient consent & audit logging, feedback/ratings, and Email/WhatsApp notifications.
 - **AI Triage & Wait-Time Estimation:** Pre-visit symptom intake analysis, recommended department/urgency level, and queue delay forecasting.
 - **Role-Based Dashboards:** Dedicated workflows for Patients, Doctors, Hospital Admins, and Lab Staff.
 
