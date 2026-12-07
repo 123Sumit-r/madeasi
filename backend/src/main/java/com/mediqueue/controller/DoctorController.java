@@ -1,0 +1,119 @@
+package com.mediqueue.controller;
+
+import com.mediqueue.dto.BooleanFlagRequest;
+import com.mediqueue.dto.DoctorCreateRequest;
+import com.mediqueue.dto.DoctorResponse;
+import com.mediqueue.dto.PagedResponse;
+import com.mediqueue.entity.Doctor;
+import com.mediqueue.service.DoctorService;
+import jakarta.validation.Valid;
+import java.math.BigDecimal;
+import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/doctors")
+public class DoctorController {
+
+    private final DoctorService doctorService;
+
+    public DoctorController(DoctorService doctorService) {
+        this.doctorService = doctorService;
+    }
+
+    @PostMapping
+    public ResponseEntity<DoctorResponse> registerDoctor(
+            @Valid @RequestBody DoctorCreateRequest request) {
+        Doctor doctor = new Doctor();
+        doctor.setMedicalLicenseNo(request.medicalLicenseNo());
+        doctor.setFullName(request.fullName());
+        doctor.setSpecialization(request.specialization());
+        doctor.setDepartment(request.department());
+        doctor.setQualification(request.qualification());
+        doctor.setExperienceYears(request.experienceYears() != null ? request.experienceYears() : 0);
+        doctor.setConsultationFee(
+                request.consultationFee() != null ? request.consultationFee() : BigDecimal.ZERO);
+        doctor.setEmergencyPriorityFee(
+                request.emergencyPriorityFee() != null
+                        ? request.emergencyPriorityFee()
+                        : BigDecimal.ZERO);
+        doctor.setAvgConsultationMins(
+                request.avgConsultationMins() != null ? request.avgConsultationMins() : 10);
+
+        Doctor saved = doctorService.registerDoctor(doctor, request.userId(), request.hospitalId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(DoctorResponse.from(saved));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<DoctorResponse> getDoctorById(@PathVariable Long id) {
+        return ResponseEntity.ok(DoctorResponse.from(doctorService.getDoctorById(id)));
+    }
+
+    @GetMapping("/user/{userId}")
+    public ResponseEntity<DoctorResponse> getDoctorByUserId(@PathVariable Long userId) {
+        return ResponseEntity.ok(DoctorResponse.from(doctorService.getDoctorByUserId(userId)));
+    }
+
+    @GetMapping("/license/{medicalLicenseNo}")
+    public ResponseEntity<DoctorResponse> getDoctorByMedicalLicenseNo(
+            @PathVariable String medicalLicenseNo) {
+        return ResponseEntity.ok(
+                DoctorResponse.from(doctorService.getDoctorByMedicalLicenseNo(medicalLicenseNo)));
+    }
+
+    @GetMapping("/hospital/{hospitalId}")
+    public ResponseEntity<PagedResponse<DoctorResponse>> getDoctorsByHospital(
+            @PathVariable Long hospitalId,
+            @PageableDefault(size = 20) Pageable pageable) {
+        Page<Doctor> page = doctorService.getDoctorsByHospital(hospitalId, pageable);
+        return ResponseEntity.ok(PagedResponse.from(page, DoctorResponse::from));
+    }
+
+    @GetMapping("/hospital/{hospitalId}/available")
+    public ResponseEntity<List<DoctorResponse>> getAvailableDoctorsByHospital(
+            @PathVariable Long hospitalId) {
+        List<DoctorResponse> response = doctorService.getAvailableDoctorsByHospital(hospitalId)
+                .stream()
+                .map(DoctorResponse::from)
+                .toList();
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/hospital/{hospitalId}/department/{department}")
+    public ResponseEntity<PagedResponse<DoctorResponse>> getAvailableDoctorsByDepartment(
+            @PathVariable Long hospitalId,
+            @PathVariable String department,
+            @PageableDefault(size = 20) Pageable pageable) {
+        Page<Doctor> page = doctorService.getAvailableDoctorsByHospitalAndDepartment(
+                hospitalId, department, pageable);
+        return ResponseEntity.ok(PagedResponse.from(page, DoctorResponse::from));
+    }
+
+    @GetMapping("/search")
+    public ResponseEntity<PagedResponse<DoctorResponse>> searchAvailableDoctorsBySpecialization(
+            @RequestParam String specialization,
+            @PageableDefault(size = 20) Pageable pageable) {
+        Page<Doctor> page = doctorService.searchAvailableDoctorsBySpecialization(specialization, pageable);
+        return ResponseEntity.ok(PagedResponse.from(page, DoctorResponse::from));
+    }
+
+    @PatchMapping("/{id}/availability")
+    public ResponseEntity<DoctorResponse> updateAvailability(
+            @PathVariable Long id,
+            @Valid @RequestBody BooleanFlagRequest request) {
+        Doctor updated = doctorService.updateAvailability(id, request.value());
+        return ResponseEntity.ok(DoctorResponse.from(updated));
+    }
+}
