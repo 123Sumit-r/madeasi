@@ -1,0 +1,100 @@
+const TOKEN_STORAGE_KEY = 'madeasi_auth_token'
+
+let unauthorizedHandler = null
+
+export function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = handler
+}
+
+export function getApiBaseUrl() {
+  const configured = import.meta.env?.VITE_API_BASE_URL || 'http://localhost:8080/api'
+  return configured.replace(/\/$/, '')
+}
+
+export function getStoredToken() {
+  try {
+    return sessionStorage.getItem(TOKEN_STORAGE_KEY)
+  } catch {
+    return null
+  }
+}
+
+export function storeToken(token) {
+  try {
+    if (token) {
+      sessionStorage.setItem(TOKEN_STORAGE_KEY, token)
+    } else {
+      sessionStorage.removeItem(TOKEN_STORAGE_KEY)
+    }
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+}
+
+export function clearStoredToken() {
+  storeToken(null)
+}
+
+export function isJwtExpired(token) {
+  if (!token || typeof token !== 'string') {
+    return true
+  }
+  const parts = token.split('.')
+  if (parts.length !== 3) {
+    return true
+  }
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
+    const payload = JSON.parse(atob(base64))
+    if (typeof payload.exp !== 'number') {
+      return false
+    }
+    return payload.exp * 1000 <= Date.now()
+  } catch {
+    return true
+  }
+}
+
+export class ApiError extends Error {
+  constructor(message, status, validationErrors = null) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.validationErrors = validationErrors
+  }
+}
+
+export async function apiRequest(path, options = {}) {
+  const { method = 'GET', body, token = getStoredToken(), skipAuth = false } = options
+  const headers = {
+    Accept: 'application/json',
+  }
+
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+  }
+  if (!skipAuth && token) {
+    headers.Authorization = `Bearer ${token}`
+  }
+
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  const response = await fetch(`${getApiBaseUrl()}${normalizedPath}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  })
+
+  const contentType = response.headers.get('content-type') || ''
+  const isJson = contentType.includes('application/json')
+  const payload = isJson ? await response.json().catch(() => null) : null
+
+  if (!response.ok) {
+    if (response.status === 401 && !skipAuth && typeof unauthorizedHandler === 'function') {
+      unauthorizedHandler()
+    }
+    const message = payload?.message || `Request failed with status ${response.status}`
+    throw new ApiError(message, response.status, payload?.validationErrors || null)
+  }
+
+  return payload
+}
