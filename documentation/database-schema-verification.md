@@ -136,3 +136,11 @@ All `14` tables in schema `public` of `mediqueue_db` exist and match `01_madeasi
 - **Constraint Counts:** `c = 34`, `f = 33`, `p = 14`, `u = 14` (Total = `95`)
 - **Indexes:** `40` total (`12` custom `idx_*` indexes + `28` PK/UNIQUE backing indexes, `uq_daily_doctor_token` present)
 - **Remaining Issues:** None (`0` errors, `0` mismatches)
+
+---
+
+## 7. Current Migration Verification Addendum (2026-12-16)
+
+The original catalog snapshot above was taken before the appointment active-slot migration had been applied to this pre-existing local database. During current verification, the repository migration `database/migrations/02_active_appointment_slot_index.sql` was applied successfully. The PostgreSQL partial unique index `uq_active_doctor_appointment_slot` now exists on `appointments(hospital_id, doctor_id, appointment_date, slot_time)` for non-cancelled, non-null slots.
+
+`ConcurrentAppointmentBookingIntegrationTest` verified both the index presence and its behavior with two simultaneous service transactions: exactly one active appointment persisted and PostgreSQL rejected the competing insert with unique-violation SQL state `23505`. Hibernate schema validation and all 8 existing PostgreSQL integration tests also passed against this database.

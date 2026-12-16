@@ -14,6 +14,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -34,6 +35,7 @@ public class HospitalController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or (hasRole('HOSPITAL_ADMIN') and #request.adminUserId() != null and @authz.isUserSelf(authentication, #request.adminUserId()))")
     public ResponseEntity<HospitalResponse> registerHospital(
             @Valid @RequestBody HospitalCreateRequest request) {
         Hospital hospital = new Hospital();
@@ -69,6 +71,7 @@ public class HospitalController {
     }
 
     @GetMapping("/admin/{adminUserId}")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.isUserSelf(authentication, #adminUserId)")
     public ResponseEntity<List<HospitalResponse>> getHospitalsByAdminUser(
             @PathVariable Long adminUserId) {
         List<HospitalResponse> response = hospitalService.getHospitalsByAdminUser(adminUserId)
@@ -110,6 +113,7 @@ public class HospitalController {
     }
 
     @PatchMapping("/{id}/beds")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.isHospitalAdmin(authentication, #id)")
     public ResponseEntity<HospitalResponse> updateBedCapacity(
             @PathVariable Long id,
             @Valid @RequestBody HospitalBedCapacityUpdateRequest request) {

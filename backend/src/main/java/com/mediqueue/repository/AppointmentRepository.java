@@ -49,6 +49,35 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             Integer tokenNumber
     );
 
+    boolean existsByHospitalIdAndDoctorIdAndAppointmentDateAndSlotTimeAndStatusNot(
+            Long hospitalId,
+            Long doctorId,
+            LocalDate appointmentDate,
+            java.time.LocalTime slotTime,
+            AppointmentStatus status
+    );
+
+    boolean existsByHospitalIdAndDoctorIdAndAppointmentDateAndSlotTimeAndStatusNotAndIdNot(
+            Long hospitalId,
+            Long doctorId,
+            LocalDate appointmentDate,
+            java.time.LocalTime slotTime,
+            AppointmentStatus status,
+            Long id
+    );
+
+    boolean existsByPatientIdAndDoctorIdAndStatusNot(
+            Long patientId,
+            Long doctorId,
+            AppointmentStatus status
+    );
+
+    List<Appointment> findByHospitalIdAndDoctorIdAndAppointmentDateOrderBySlotTimeAsc(
+            Long hospitalId,
+            Long doctorId,
+            LocalDate appointmentDate
+    );
+
     long countByHospitalIdAndDoctorIdAndAppointmentDateAndStatus(
             Long hospitalId,
             Long doctorId,

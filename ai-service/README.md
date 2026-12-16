@@ -1,8 +1,21 @@
 # MADEASI AI Service
 
-FastAPI microservice for MADEASI (*MADEASI – Unified Digital Healthcare Platform*) AI workloads (triage assistance, wait-time prediction, and health record insights).
+> Safety: this service provides preliminary routing guidance only. It does not diagnose conditions or prescribe medication. Spring Boot sends no patient identifiers to this service.
 
-> **Note:** This directory currently contains the initialized project skeleton without implemented AI features.
+## Current capabilities
+
+- `GET /health` and `GET /api/v1/triage/health` health checks.
+- `POST /api/v1/triage/assess` validates anonymized symptoms and optional age, duration, severity, and queue inputs.
+- Rules-based urgency classification, department routing, preliminary guidance, red-flag messages, and wait-time estimation.
+- Structured validation errors for invalid or unexpected fields.
+
+Run tests after installing dependencies:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+FastAPI microservice for MADEASI (*MADEASI – Unified Digital Healthcare Platform*) AI workloads. The implemented service provides preliminary symptom triage assistance and wait-time prediction; it does not diagnose conditions or prescribe treatment.
 
 ## Structure
 

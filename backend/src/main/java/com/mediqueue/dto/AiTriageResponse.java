@@ -15,8 +15,13 @@ public record AiTriageResponse(
         Integer estimatedWaitMins,
         BigDecimal confidenceScore,
         String modelVersion,
-        OffsetDateTime createdAt
+        OffsetDateTime createdAt,
+        String guidanceDisclaimer
 ) {
+    public static final String PRELIMINARY_GUIDANCE_DISCLAIMER =
+            "Preliminary triage guidance only — not a medical diagnosis. "
+                    + "Please consult a qualified healthcare professional or seek emergency care if symptoms worsen.";
+
     public static AiTriageResponse from(AiTriageLog log) {
         return new AiTriageResponse(
                 log.getId(),
@@ -28,7 +33,8 @@ public record AiTriageResponse(
                 log.getEstimatedWaitMins(),
                 log.getConfidenceScore(),
                 log.getModelVersion(),
-                log.getCreatedAt()
+                log.getCreatedAt(),
+                PRELIMINARY_GUIDANCE_DISCLAIMER
         );
     }
 }

@@ -14,6 +14,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -34,6 +35,7 @@ public class DoctorController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.isHospitalAdmin(authentication, #request.hospitalId())")
     public ResponseEntity<DoctorResponse> registerDoctor(
             @Valid @RequestBody DoctorCreateRequest request) {
         Doctor doctor = new Doctor();
@@ -62,6 +64,7 @@ public class DoctorController {
     }
 
     @GetMapping("/user/{userId}")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.isUserSelf(authentication, #userId)")
     public ResponseEntity<DoctorResponse> getDoctorByUserId(@PathVariable Long userId) {
         return ResponseEntity.ok(DoctorResponse.from(doctorService.getDoctorByUserId(userId)));
     }
@@ -110,6 +113,7 @@ public class DoctorController {
     }
 
     @PatchMapping("/{id}/availability")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.canManageDoctor(authentication, #id)")
     public ResponseEntity<DoctorResponse> updateAvailability(
             @PathVariable Long id,
             @Valid @RequestBody BooleanFlagRequest request) {

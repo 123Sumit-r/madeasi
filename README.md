@@ -46,7 +46,7 @@ Ensure the following tools are installed before running the services:
 
 ## Getting Started
 
-> **Note:** Day 1 (setup & branding) and Day 2 (React SPA pages & routing with UI mockups) are complete; Day 3 PostgreSQL schema (`database/schema/01_madeasi_core_schema.sql`) and backend audit are documented.
+> **Verification status:** Application implementation is complete. The latest local verification passed the frontend suite, 89 backend offline tests, and 5 FastAPI tests. Live PostgreSQL integration and authenticated multi-service E2E remain blocked pending database credentials; see `FINAL_VERIFICATION_REPORT.md`.
 
 ### 1. Frontend (`frontend/`)
 

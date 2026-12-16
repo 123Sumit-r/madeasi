@@ -9,8 +9,10 @@ import com.mediqueue.repository.UserRepository;
 import com.mediqueue.service.UserService;
 import java.time.OffsetDateTime;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,10 +20,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class UserServiceImpl implements UserService {
 
-    private final UserRepository userRepository;
+    private static final Pattern BCRYPT_PATTERN =
+            Pattern.compile("^\\$2[aby]\\$\\d{2}\\$[./A-Za-z0-9]{53}$");
 
-    public UserServiceImpl(UserRepository userRepository) {
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    public UserServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
@@ -44,6 +51,9 @@ public class UserServiceImpl implements UserService {
         }
         if (userRepository.existsByPhone(user.getPhone())) {
             throw new DuplicateResourceException("User", "phone", user.getPhone());
+        }
+        if (!BCRYPT_PATTERN.matcher(user.getPasswordHash()).matches()) {
+            user.setPasswordHash(passwordEncoder.encode(user.getPasswordHash()));
         }
         return userRepository.save(user);
     }

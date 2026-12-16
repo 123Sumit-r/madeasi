@@ -290,6 +290,10 @@ CREATE INDEX IF NOT EXISTS idx_patients_health_id ON patients(madeasi_health_id)
 CREATE INDEX IF NOT EXISTS idx_doctors_hospital_dept ON doctors(hospital_id, department);
 CREATE INDEX IF NOT EXISTS idx_appointments_queue ON appointments(hospital_id, doctor_id, appointment_date, status);
 CREATE INDEX IF NOT EXISTS idx_appointments_patient ON appointments(patient_id, appointment_date DESC);
+-- A cancelled appointment releases its slot; active appointments cannot share one.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_active_doctor_appointment_slot
+    ON appointments(hospital_id, doctor_id, appointment_date, slot_time)
+    WHERE slot_time IS NOT NULL AND status <> 'CANCELLED';
 CREATE INDEX IF NOT EXISTS idx_health_records_patient ON health_records(patient_id, visit_date DESC);
 CREATE INDEX IF NOT EXISTS idx_payments_patient_status ON payments(patient_id, status);
 CREATE INDEX IF NOT EXISTS idx_diagnostic_reports_patient ON diagnostic_reports(patient_id, report_status);

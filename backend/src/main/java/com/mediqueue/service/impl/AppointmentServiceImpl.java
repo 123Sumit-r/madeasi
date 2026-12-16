@@ -14,6 +14,7 @@ import com.mediqueue.repository.HospitalRepository;
 import com.mediqueue.repository.PatientRepository;
 import com.mediqueue.service.AppointmentService;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.List;
 import org.springframework.data.domain.Page;
@@ -24,6 +25,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 public class AppointmentServiceImpl implements AppointmentService {
+
+    private static final LocalTime FIRST_SLOT = LocalTime.of(9, 0);
+    private static final LocalTime LAST_SLOT = LocalTime.of(16, 30);
+    private static final int SLOT_INTERVAL_MINUTES = 30;
 
     private static final List<AppointmentStatus> ACTIVE_QUEUE_STATUSES =
             List.of(AppointmentStatus.BOOKED, AppointmentStatus.WAITING, AppointmentStatus.IN_CONSULTATION);
@@ -66,6 +71,8 @@ public class AppointmentServiceImpl implements AppointmentService {
         Hospital hospital = hospitalRepository.findById(hospitalId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hospital", "id", hospitalId));
 
+        validateAppointmentTarget(doctor, hospitalId, appointment.getAppointmentDate(), appointment.getSlotTime());
+
         Integer tokenNumber = appointment.getTokenNumber();
         if (tokenNumber == null) {
             tokenNumber = appointmentRepository
@@ -81,8 +88,15 @@ public class AppointmentServiceImpl implements AppointmentService {
             throw new DuplicateResourceException("Appointment", "tokenNumber", tokenNumber);
         }
 
+        if (appointment.getSlotTime() != null
+                && appointmentRepository.existsByHospitalIdAndDoctorIdAndAppointmentDateAndSlotTimeAndStatusNot(
+                hospitalId, doctorId, appointment.getAppointmentDate(),
+                appointment.getSlotTime(), AppointmentStatus.CANCELLED)) {
+            throw new DuplicateResourceException("Appointment", "slotTime", appointment.getSlotTime());
+        }
+
         if (Boolean.TRUE.equals(appointment.getIsEmergencyPriority())
-                && appointment.getPriorityLevel() == null) {
+                && (appointment.getPriorityLevel() == null || appointment.getPriorityLevel() >= 3)) {
             appointment.setPriorityLevel((short) 1);
         }
 
@@ -172,5 +186,87 @@ public class AppointmentServiceImpl implements AppointmentService {
             AppointmentStatus status) {
         return appointmentRepository.countByHospitalIdAndDoctorIdAndAppointmentDateAndStatus(
                 hospitalId, doctorId, appointmentDate, status);
+    }
+
+    @Override
+    public List<LocalTime> getAvailableSlots(Long hospitalId, Long doctorId, LocalDate appointmentDate) {
+        Doctor doctor = doctorRepository.findById(doctorId)
+                .orElseThrow(() -> new ResourceNotFoundException("Doctor", "id", doctorId));
+        validateAppointmentTarget(doctor, hospitalId, appointmentDate, null);
+        var occupied = appointmentRepository
+                .findByHospitalIdAndDoctorIdAndAppointmentDateOrderBySlotTimeAsc(
+                        hospitalId, doctorId, appointmentDate)
+                .stream()
+                .filter(appointment -> appointment.getSlotTime() != null
+                        && appointment.getStatus() != AppointmentStatus.CANCELLED)
+                .map(Appointment::getSlotTime)
+                .collect(java.util.stream.Collectors.toSet());
+        return java.util.stream.IntStream.iterate(0, i -> i + SLOT_INTERVAL_MINUTES)
+                .mapToObj(FIRST_SLOT::plusMinutes)
+                .takeWhile(slot -> !slot.isAfter(LAST_SLOT))
+                .filter(slot -> !occupied.contains(slot))
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public Appointment cancelAppointment(Long id) {
+        Appointment appointment = getAppointmentById(id);
+        if (appointment.getStatus() == AppointmentStatus.COMPLETED
+                || appointment.getStatus() == AppointmentStatus.IN_CONSULTATION) {
+            throw new InvalidOperationException("A consultation that has started or completed cannot be cancelled");
+        }
+        appointment.setStatus(AppointmentStatus.CANCELLED);
+        return appointmentRepository.save(appointment);
+    }
+
+    @Override
+    @Transactional
+    public Appointment rescheduleAppointment(Long id, LocalDate appointmentDate, LocalTime slotTime) {
+        if (appointmentDate == null || slotTime == null) {
+            throw new InvalidOperationException("A new appointment date and slot time are required");
+        }
+        Appointment appointment = getAppointmentById(id);
+        if (appointment.getStatus() == AppointmentStatus.COMPLETED
+                || appointment.getStatus() == AppointmentStatus.IN_CONSULTATION) {
+            throw new InvalidOperationException("A consultation that has started or completed cannot be rescheduled");
+        }
+        validateAppointmentTarget(appointment.getDoctor(), appointment.getHospital().getId(), appointmentDate, slotTime);
+        if (appointmentRepository.existsByHospitalIdAndDoctorIdAndAppointmentDateAndSlotTimeAndStatusNotAndIdNot(
+                appointment.getHospital().getId(), appointment.getDoctor().getId(),
+                appointmentDate, slotTime, AppointmentStatus.CANCELLED, appointment.getId())) {
+            throw new DuplicateResourceException("Appointment", "slotTime", slotTime);
+        }
+        if (!appointmentDate.equals(appointment.getAppointmentDate())) {
+            Integer nextToken = appointmentRepository
+                    .findTopByHospitalIdAndDoctorIdAndAppointmentDateOrderByTokenNumberDesc(
+                            appointment.getHospital().getId(),
+                            appointment.getDoctor().getId(),
+                            appointmentDate)
+                    .map(existing -> existing.getTokenNumber() + 1)
+                    .orElse(1);
+            appointment.setTokenNumber(nextToken);
+        }
+        appointment.setAppointmentDate(appointmentDate);
+        appointment.setSlotTime(slotTime);
+        appointment.setStatus(AppointmentStatus.BOOKED);
+        return appointmentRepository.save(appointment);
+    }
+
+    private void validateAppointmentTarget(
+            Doctor doctor, Long hospitalId, LocalDate appointmentDate, LocalTime slotTime) {
+        if (!doctor.getHospital().getId().equals(hospitalId)) {
+            throw new InvalidOperationException("The selected doctor does not belong to the selected hospital");
+        }
+        if (!Boolean.TRUE.equals(doctor.getIsAvailable())) {
+            throw new InvalidOperationException("The selected doctor is not accepting appointments");
+        }
+        if (appointmentDate.isBefore(LocalDate.now())) {
+            throw new InvalidOperationException("Appointments cannot be scheduled in the past");
+        }
+        if (slotTime != null && (slotTime.isBefore(FIRST_SLOT) || slotTime.isAfter(LAST_SLOT)
+                || slotTime.getMinute() % SLOT_INTERVAL_MINUTES != 0 || slotTime.getSecond() != 0)) {
+            throw new InvalidOperationException("Slot time must be a 30-minute slot between 09:00 and 16:30");
+        }
     }
 }

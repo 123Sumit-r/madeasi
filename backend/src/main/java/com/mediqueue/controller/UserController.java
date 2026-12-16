@@ -15,6 +15,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -35,6 +36,7 @@ public class UserController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
     public ResponseEntity<UserResponse> createUser(@Valid @RequestBody UserCreateRequest request) {
         User user = new User();
         user.setEmail(request.email());
@@ -46,11 +48,13 @@ public class UserController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.isUserSelf(authentication, #id)")
     public ResponseEntity<UserResponse> getUserById(@PathVariable Long id) {
         return ResponseEntity.ok(UserResponse.from(userService.getUserById(id)));
     }
 
     @GetMapping("/by-email")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or authentication.name.equalsIgnoreCase(#email)")
     public ResponseEntity<UserResponse> getUserByEmail(@RequestParam String email) {
         User user = userService.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
@@ -58,6 +62,7 @@ public class UserController {
     }
 
     @GetMapping("/by-phone")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.isUserPhoneOwner(authentication, #phone)")
     public ResponseEntity<UserResponse> getUserByPhone(@RequestParam String phone) {
         User user = userService.findByPhone(phone)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "phone", phone));
@@ -65,16 +70,19 @@ public class UserController {
     }
 
     @GetMapping("/exists/email")
+    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN', 'HOSPITAL_ADMIN')")
     public ResponseEntity<Map<String, Boolean>> existsByEmail(@RequestParam String email) {
         return ResponseEntity.ok(Map.of("exists", userService.existsByEmail(email)));
     }
 
     @GetMapping("/exists/phone")
+    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN', 'HOSPITAL_ADMIN')")
     public ResponseEntity<Map<String, Boolean>> existsByPhone(@RequestParam String phone) {
         return ResponseEntity.ok(Map.of("exists", userService.existsByPhone(phone)));
     }
 
     @GetMapping
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or (hasRole('HOSPITAL_ADMIN') and #role.name() == 'DOCTOR')")
     public ResponseEntity<PagedResponse<UserResponse>> getUsersByRole(
             @RequestParam UserRole role,
             @RequestParam(defaultValue = "true") boolean activeOnly,
@@ -84,6 +92,7 @@ public class UserController {
     }
 
     @PatchMapping("/{id}/verification")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
     public ResponseEntity<UserResponse> updateVerificationStatus(
             @PathVariable Long id,
             @Valid @RequestBody BooleanFlagRequest request) {
@@ -92,6 +101,7 @@ public class UserController {
     }
 
     @PatchMapping("/{id}/status")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
     public ResponseEntity<UserResponse> updateActiveStatus(
             @PathVariable Long id,
             @Valid @RequestBody BooleanFlagRequest request) {
@@ -100,6 +110,7 @@ public class UserController {
     }
 
     @PatchMapping("/{id}/last-login")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.isUserSelf(authentication, #id)")
     public ResponseEntity<UserResponse> recordLastLogin(@PathVariable Long id) {
         return ResponseEntity.ok(UserResponse.from(userService.recordLastLogin(id)));
     }

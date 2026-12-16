@@ -15,23 +15,32 @@ import com.mediqueue.entity.enums.BloodGroup;
 import com.mediqueue.entity.enums.Gender;
 import com.mediqueue.exception.DuplicateResourceException;
 import com.mediqueue.exception.ResourceNotFoundException;
+import com.mediqueue.security.AccessControlService;
+import com.mediqueue.security.SecurityConfig;
 import com.mediqueue.service.PatientService;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(PatientController.class)
+@Import(SecurityConfig.class)
+@WithMockUser(roles = "SYSTEM_ADMIN")
 class PatientControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean(name = "authz")
+    private AccessControlService authz;
 
     @MockitoBean
     private PatientService patientService;

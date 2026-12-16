@@ -59,3 +59,11 @@ cd C:\mediqueue\backend
 .\mvnw.cmd test
 ```
 Expected result: `MediQueueBackendApplicationTests.contextLoads` connects to `jdbc:postgresql://localhost:5432/mediqueue_db` and reports `BUILD SUCCESS`.
+
+---
+
+## 5. Current Verification Addendum (2026-12-16)
+
+This report's historical command examples predate the completed local verification. `DB_PASSWORD` is now configured in the active local environment and Spring Boot authenticated to PostgreSQL `17.11` at `mediqueue_db` through HikariCP. Hibernate completed `spring.jpa.hibernate.ddl-auto=validate` successfully.
+
+The full backend suite initially identified that the existing database had not received the active-slot migration. The idempotent `database/migrations/02_active_appointment_slot_index.sql` statement was applied locally through the PostgreSQL JDBC driver. The final backend regression passed **99/99** tests, including the original **8/8** PostgreSQL integration tests, a live concurrent-booking check, and a real-HTTP four-role authentication E2E test. No credential value was recorded in this document.

@@ -4,12 +4,14 @@ import com.mediqueue.dto.AppointmentCreateRequest;
 import com.mediqueue.dto.AppointmentPriorityUpdateRequest;
 import com.mediqueue.dto.AppointmentResponse;
 import com.mediqueue.dto.AppointmentStatusUpdateRequest;
+import com.mediqueue.dto.AppointmentRescheduleRequest;
 import com.mediqueue.dto.PagedResponse;
 import com.mediqueue.entity.Appointment;
 import com.mediqueue.entity.enums.AppointmentStatus;
 import com.mediqueue.service.AppointmentService;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
 import org.springframework.data.domain.Page;
@@ -18,6 +20,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -38,6 +41,7 @@ public class AppointmentController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.isPatientOwner(authentication, #request.patientId()) or @authz.isHospitalAdmin(authentication, #request.hospitalId())")
     public ResponseEntity<AppointmentResponse> createAppointment(
             @Valid @RequestBody AppointmentCreateRequest request) {
         Appointment appointment = new Appointment();
@@ -65,13 +69,24 @@ public class AppointmentController {
         return ResponseEntity.status(HttpStatus.CREATED).body(AppointmentResponse.from(saved));
     }
 
+    @GetMapping("/availability")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.isHospitalAdmin(authentication, #hospitalId) or @authz.isDoctorInHospital(authentication, #doctorId, #hospitalId) or isAuthenticated()")
+    public ResponseEntity<List<LocalTime>> getAvailableSlots(
+            @RequestParam Long hospitalId,
+            @RequestParam Long doctorId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return ResponseEntity.ok(appointmentService.getAvailableSlots(hospitalId, doctorId, date));
+    }
+
     @GetMapping("/{id}")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.canAccessAppointment(authentication, #id)")
     public ResponseEntity<AppointmentResponse> getAppointmentById(@PathVariable Long id) {
         return ResponseEntity.ok(
                 AppointmentResponse.from(appointmentService.getAppointmentById(id)));
     }
 
     @GetMapping("/patient/{patientId}")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.canAccessPatient(authentication, #patientId)")
     public ResponseEntity<PagedResponse<AppointmentResponse>> getPatientAppointments(
             @PathVariable Long patientId,
             @PageableDefault(size = 20) Pageable pageable) {
@@ -80,6 +95,7 @@ public class AppointmentController {
     }
 
     @GetMapping("/queue")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.isHospitalAdmin(authentication, #hospitalId) or @authz.isDoctorInHospital(authentication, #doctorId, #hospitalId)")
     public ResponseEntity<List<AppointmentResponse>> getDoctorQueue(
             @RequestParam Long hospitalId,
             @RequestParam Long doctorId,
@@ -94,6 +110,7 @@ public class AppointmentController {
     }
 
     @GetMapping("/hospital/{hospitalId}")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.isHospitalAdmin(authentication, #hospitalId)")
     public ResponseEntity<PagedResponse<AppointmentResponse>> getHospitalAppointmentsByDate(
             @PathVariable Long hospitalId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
@@ -104,6 +121,7 @@ public class AppointmentController {
     }
 
     @GetMapping("/queue/count")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.isHospitalAdmin(authentication, #hospitalId) or @authz.isDoctorInHospital(authentication, #doctorId, #hospitalId)")
     public ResponseEntity<Map<String, Long>> countDoctorAppointmentsByStatus(
             @RequestParam Long hospitalId,
             @RequestParam Long doctorId,
@@ -115,6 +133,7 @@ public class AppointmentController {
     }
 
     @PatchMapping("/{id}/status")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.canUpdateAppointmentStatus(authentication, #id)")
     public ResponseEntity<AppointmentResponse> updateAppointmentStatus(
             @PathVariable Long id,
             @Valid @RequestBody AppointmentStatusUpdateRequest request) {
@@ -123,6 +142,7 @@ public class AppointmentController {
     }
 
     @PatchMapping("/{id}/priority")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.canUpdateAppointmentStatus(authentication, #id)")
     public ResponseEntity<AppointmentResponse> updateAppointmentPriority(
             @PathVariable Long id,
             @Valid @RequestBody AppointmentPriorityUpdateRequest request) {
@@ -132,5 +152,20 @@ public class AppointmentController {
                 request.priorityLevel()
         );
         return ResponseEntity.ok(AppointmentResponse.from(updated));
+    }
+
+    @PatchMapping("/{id}/cancel")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.canAccessAppointment(authentication, #id)")
+    public ResponseEntity<AppointmentResponse> cancelAppointment(@PathVariable Long id) {
+        return ResponseEntity.ok(AppointmentResponse.from(appointmentService.cancelAppointment(id)));
+    }
+
+    @PatchMapping("/{id}/reschedule")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.canAccessAppointment(authentication, #id)")
+    public ResponseEntity<AppointmentResponse> rescheduleAppointment(
+            @PathVariable Long id,
+            @Valid @RequestBody AppointmentRescheduleRequest request) {
+        return ResponseEntity.ok(AppointmentResponse.from(
+                appointmentService.rescheduleAppointment(id, request.appointmentDate(), request.slotTime())));
     }
 }
