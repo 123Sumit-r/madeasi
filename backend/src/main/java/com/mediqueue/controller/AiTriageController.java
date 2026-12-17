@@ -37,14 +37,14 @@ public class AiTriageController {
     }
 
     @PostMapping("/assess")
-    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN', 'DOCTOR', 'HOSPITAL_ADMIN') or @authz.isPatientOwner(authentication, #request.patientId())")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.canAccessPatient(authentication, #request.patientId())")
     public ResponseEntity<AiTriageAssessmentResponse> assessSymptoms(
             @Valid @RequestBody AiTriageAssessmentRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(aiTriageService.assessAndSave(request));
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN', 'DOCTOR', 'HOSPITAL_ADMIN') or @authz.isPatientOwner(authentication, #request.patientId())")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.canAccessPatient(authentication, #request.patientId())")
     public ResponseEntity<AiTriageResponse> saveTriageLog(
             @Valid @RequestBody AiTriageCreateRequest request) {
         AiTriageLog triageLog = new AiTriageLog();
@@ -75,7 +75,7 @@ public class AiTriageController {
     }
 
     @GetMapping("/patient/{patientId}")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.canAccessPatient(authentication, #patientId)")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.canReadHistory(authentication, #patientId, 'FULL_HISTORY')")
     public ResponseEntity<PagedResponse<AiTriageResponse>> getPatientTriageLogs(
             @PathVariable Long patientId,
             @PageableDefault(size = 20) Pageable pageable) {
@@ -84,7 +84,7 @@ public class AiTriageController {
     }
 
     @GetMapping("/urgency/{urgency}")
-    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN', 'HOSPITAL_ADMIN', 'DOCTOR')")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
     public ResponseEntity<PagedResponse<AiTriageResponse>> getTriageLogsByUrgency(
             @PathVariable TriageUrgency urgency,
             @PageableDefault(size = 20) Pageable pageable) {

@@ -1,0 +1,109 @@
+# MADEASI
+
+**MADEASI – Unified Digital Healthcare Platform**  
+*One Identity. Every Health Journey.* (Pronounced: *Ma-Day-Ah-See*)
+
+MADEASI is a final-year B.Tech project designed to unify patient health records across multiple hospitals under a single **Lifetime Digital Health ID**, streamline outpatient queue management, and provide AI-assisted triage and scheduling insights.
+
+---
+
+## Technology Stack
+
+| Layer | Technology |
+| :--- | :--- |
+| **Frontend** | React 19, Vite, Tailwind CSS 4, React Router, Lucide React |
+| **Backend** | Java 25, Spring Boot 4.2.0, Spring Data JPA, Maven |
+| **Database** | PostgreSQL 17 (17.12 in Docker) |
+| **AI Service** | Python, FastAPI, Uvicorn |
+
+---
+
+## Project Structure
+
+```text
+MADEASI/
+├── frontend/          # React.js + Tailwind CSS web client
+├── backend/           # Java Spring Boot REST API service
+├── ai-service/        # Python FastAPI microservice for AI workloads
+├── database/          # PostgreSQL schema, migrations, seeds, and DB docs
+├── documentation/     # System architecture, ER diagrams, and API specs
+├── .gitignore         # Git ignore rules for Java, React, Python, and env files
+└── README.md          # Project overview and setup instructions
+```
+
+---
+
+## Prerequisites
+
+Direct development uses the following tools. The Compose stack only needs Docker Engine and Compose.
+
+- **Node.js** (24 tested) and **npm**
+- **Java JDK** (JDK 25) and **Maven** (or the included `./mvnw` wrapper)
+- **Python** (3.10+) and **pip**
+- **PostgreSQL** (17 tested)
+
+---
+
+## Getting Started
+
+> **17 December 2026 · Day 9 · Local release candidate**
+>
+> The containerized four-role demonstration has been exercised with synthetic data. See the [release verdict](FINAL_VERIFICATION_REPORT.md), [Day 9 results](DAY_9_COMPLETION_REPORT.md), [security checks](SECURITY_VERIFICATION_REPORT.md), [timings](PERFORMANCE_TEST_REPORT.md) and [Day 10 checklist](REMAINING_TASKS.md). Production approval remains open.
+
+### Local Docker Desktop
+
+Use the [isolated verification procedure](DOCKER_VERIFICATION_REPORT.md) for a disposable environment and the browser test. For a persistent local demo, choose an unused Compose project name and an empty project volume. Check ports 5173 and 8080 first. Copy `.env.example` to an untracked `.env` only if the file is absent. Provide different strong passwords for the initializer and application, and a random signing key of at least 32 bytes. Check for inherited shell variables, especially `DB_PASSWORD` and `DB_URL`, which override file values.
+
+```powershell
+docker compose -p madeasi-demo config --quiet
+docker compose -p madeasi-demo up -d --build --wait
+docker compose -p madeasi-demo ps
+```
+
+Open [the local UI](http://127.0.0.1:5173). Nginx proxies `/api/` to Spring Boot. [API health](http://127.0.0.1:8080/actuator/health) is available on loopback. PostgreSQL and FastAPI stay internal. Use `docker compose -p madeasi-demo down` to stop this demo and retain its named data volume. New database roles and initialization scripts run only on a fresh volume. Keep the same settings when reusing it. Public registration excludes system administrators.
+
+### Running the services directly
+
+Set up PostgreSQL and supply the connection settings described in [environment setup](ENVIRONMENT_SETUP.md) before starting the backend. Spring Boot validates the schema at startup. Apply the [active appointment slot migration](database/migrations/02_active_appointment_slot_index.sql) to older databases before booking. Keep secrets outside source control.
+
+### 1. Frontend (`frontend/`)
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+### 2. Backend (`backend/`)
+
+```bash
+cd backend
+# Windows
+.\mvnw.cmd spring-boot:run
+# macOS / Linux
+./mvnw spring-boot:run
+```
+
+### 3. AI Service (`ai-service/`)
+
+```bash
+cd ai-service
+python -m venv .venv
+
+# Windows (PowerShell)
+.\.venv\Scripts\Activate.ps1
+# macOS / Linux
+source .venv/bin/activate
+
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+```
+
+---
+
+## Documentation
+
+- Database guidelines & schema layout: [`database/README.md`](./database/README.md)
+- Core PostgreSQL schema review: [`documentation/database-schema-review.md`](./documentation/database-schema-review.md)
+- Backend DB & project health audit: [`documentation/backend-database-audit.md`](./documentation/backend-database-audit.md)
+- Architecture, diagrams & API docs: [`documentation/README.md`](./documentation/README.md)

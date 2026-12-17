@@ -78,7 +78,7 @@ public class PatientController {
     }
 
     @GetMapping("/search")
-    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN', 'HOSPITAL_ADMIN', 'DOCTOR')")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
     public ResponseEntity<PagedResponse<PatientResponse>> searchPatientsByName(
             @RequestParam String name,
             @PageableDefault(size = 20) Pageable pageable) {

@@ -8,13 +8,18 @@ const path = require('node:path')
 const fs = require('node:fs')
 
 const db = process.env.E2E_DB || ''
-assert.match(db, /^mq_d8_ui_[a-f0-9]{6,16}$/)
+const day10 = process.env.E2E_PROJECT?.startsWith('mqday10-')
+const day9 = process.env.E2E_PROJECT ? require('./day9.cjs')(process.env.E2E_PROJECT, db) : null
+if (!day9) assert.match(db, /^mq_d8_ui_[a-f0-9]{6,16}$/)
 const origin = 'http://127.0.0.1:5173'
 const password = randomBytes(20).toString('hex') + 'Aa!'
 const runId = randomBytes(4).toString('hex')
 const email = role => (role === 'admin' ? 'synthetic.system.administrator.long.address' : role) + '.' + runId + '@example.test'
 const date = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10)
-const output = path.resolve(__dirname, '../../docs/screenshots/day-8')
+// Preserve the published Day 9 captures when replaying against a newer build.
+const output = day9 && !day10
+  ? path.resolve(__dirname, '../../.verification-logs', process.env.E2E_PROJECT, 'screenshots')
+  : path.resolve(__dirname, '../../docs/screenshots', day10 ? 'day-10' : 'day-8')
 const sizes = [[375,812],[390,844],[768,1024],[1366,768],[1920,1080]]
 const problems = new Set()
 const checks = []
@@ -25,6 +30,7 @@ function step(name) {
   console.log('Checking', name)
 }
 function sql(input) {
+  if (day9) return day9.sql(input)
   return execFileSync(process.env.PSQL || 'psql', [
     '-X', '-w', '-h', '127.0.0.1', '-U', process.env.DB_USERNAME || 'postgres',
     '-d', db, '-v', 'ON_ERROR_STOP=1', '-qAt'
@@ -56,8 +62,14 @@ async function fixtures() {
   const admin = await api('auth/login', {identifier:email('admin'),password}, null, 200)
   assert.equal(admin.user.role,'SYSTEM_ADMIN')
   await api('auth/me', null, null, 401)
-  const manager = await api('auth/register',{email:email('hospital'),phone:'+919000000002',role:'HOSPITAL_ADMIN',password})
-  const doctor = await api('auth/register',{email:email('doctor'),phone:'+919000000003',role:'DOCTOR',password})
+  async function staff(name,role,phone) {
+    const body = {email:email(name),phone,role,password}
+    await api('auth/register',body,null,400)
+    await api('users',body,admin.accessToken)
+    return api('auth/login',{identifier:body.email,password},null,200)
+  }
+  const manager = await staff('hospital','HOSPITAL_ADMIN','+919000000002')
+  const doctor = await staff('doctor','DOCTOR','+919000000003')
   await api('audit-logs/action/VIEW',null,doctor.accessToken,403)
   const hospital = await api('hospitals',{
     adminUserId:manager.user.id, registrationNumber:'QA-H-'+runId, name:'Day Eight Clinic',
@@ -65,11 +77,12 @@ async function fixtures() {
     addressLine:'1 Test Road',city:'Bengaluru',state:'Karnataka',pincode:'560001',
     totalBeds:10,availableIcuBeds:2,emergencyAvailable:true
   }, manager.accessToken)
-  await api('doctors',{
+  const profile = await api('doctors',{
     userId:doctor.user.id,hospitalId:hospital.id,medicalLicenseNo:'QA-D-'+runId,
     fullName:'Dr Test',specialization:'General Medicine',department:'OPD',qualification:'MBBS',
     experienceYears:3,consultationFee:500,emergencyPriorityFee:750,avgConsultationMins:15
   }, manager.accessToken)
+  return {manager,admin,doctor,hospital,profile}
 }
 
 function cleanup() {
@@ -168,8 +181,16 @@ async function login(browser, role) {
   }
   await p.locator('form input[type=text]').fill(email(role))
   await p.locator('form input[type=password]').fill(password)
-  await p.locator('form button[type=submit]').click()
-  await p.waitForURL(origin+'/dashboard/'+role)
+  if (day10 && role==='doctor') {
+    await p.route('**/api/v1/auth/login', async route=>{
+      await new Promise(resolve=>setTimeout(resolve,350))
+      await route.continue()
+    }, {times:1})
+    await p.locator('form input[type=password]').press('Enter')
+    await see(p,/Signing In/)
+    assert.ok(await p.locator('form button[type=submit]').isDisabled())
+  } else await p.locator('form button[type=submit]').click()
+  await p.waitForURL(origin+'/dashboard/'+role,{timeout:15000})
   await p.locator('main h2').first().waitFor()
   return p
 }
@@ -191,6 +212,14 @@ async function register(browser) {
   const p = await page(browser)
   await p.goto(origin+'/register')
   await p.locator('#reg-role').waitFor()
+  if (day10) {
+    assert.equal(await p.locator('#reg-role option').count(),1)
+    await p.locator('#reg-email').focus()
+    await p.keyboard.press('Tab')
+    assert.ok(await p.locator('form input:focus').count())
+    await p.locator('form button[type=submit]').click()
+    assert.ok(await p.locator('form input:invalid').count())
+  }
   await layout(p,'register',false)
   for(const [name,value] of Object.entries({
     email:email('patient'),phone:'+919000000004',fullName:'Test Patient',dob:'1990-01-01',
@@ -358,7 +387,13 @@ async function governance(browser) {
   await button(p,'Verify').click()
   await button(p,'Unverify').click()
   await button(p,'Verify').waitFor()
+  const session = day9 && await api('auth/login',{identifier:email('doctor'),password},null,200)
   await button(p,'Deactivate').click()
+  if (session) {
+    await button(p,'Activate').waitFor()
+    await api('auth/me',null,session.accessToken,401)
+    await api('auth/login',{identifier:email('doctor'),password},null,401)
+  }
   await button(p,'Activate').click()
   await button(p,'Deactivate').waitFor()
   await logout(p)
@@ -367,7 +402,8 @@ async function governance(browser) {
 async function run() {
   fs.mkdirSync(output,{recursive:true})
   const browser = await chromium.launch({
-    channel:process.env.E2E_CHANNEL || 'chrome',headless:true,
+    channel:process.env.E2E_CHANNEL || 'chrome',
+    headless:process.env.E2E_VISIBLE !== '1',
     env:Object.fromEntries(Object.entries(process.env).filter(([name])=>!/PASSWORD|TOKEN|SECRET|KEY/i.test(name)))
   })
   console.log('Browser',browser.version())
@@ -385,6 +421,15 @@ async function run() {
     await logout(h)
     await logout(p)
     await governance(browser)
+    if (day10) {
+      const expired = await login(browser,'patient')
+      step('expired session on reload with simulated client clock')
+      await expired.clock.setFixedTime(new Date(Date.now()+2*86400000))
+      await expired.reload()
+      await expired.waitForURL(origin+'/login',{timeout:10000})
+      await expired.close()
+    }
+    if (day9 && !day10) await day9.verify({api, origin, email, password, date, step})
     step('browser errors and layout checks')
     assert.equal(problems.size,0,[...problems].join(', '))
     console.log('PASS four-role workflow,',checks.length,'layout checks')
@@ -404,4 +449,5 @@ async function run() {
     }
   }
 }
-run().catch(e=>{ console.error('Runner failed', e.name, e.code); process.exitCode=1 })
+module.exports={fixtures,api,origin,date,email,password,cleanup,sql}
+if (require.main === module) run().catch(e=>{ console.error('Runner failed', e.name, e.code); process.exitCode=1 })

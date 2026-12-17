@@ -162,7 +162,7 @@ function Register() {
                 Create Your MADEASI Account
               </h1>
               <p className="mt-1 text-xs text-slate-500">
-                Complete your account registration to access your personalized portal.
+                Patients can register here. Staff accounts are created by a system administrator.
               </p>
 
               {error && (
@@ -221,15 +221,13 @@ function Register() {
                       </label>
                       <select
                         id="reg-role"
+                        disabled
                         name="role"
                         value={formData.role}
                         onChange={handleChange}
                         className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#1685D4] focus:ring-2 focus:ring-[#1685D4]/20 focus:outline-none"
                       >
                         <option value="PATIENT">Patient (Health ID)</option>
-                        <option value="DOCTOR">Doctor</option>
-                        <option value="HOSPITAL_ADMIN">Hospital Administrator</option>
-                        <option value="LAB_STAFF">Diagnostic Lab Staff</option>
                       </select>
                     </div>
 

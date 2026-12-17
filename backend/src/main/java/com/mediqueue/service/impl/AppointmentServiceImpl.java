@@ -269,7 +269,8 @@ public class AppointmentServiceImpl implements AppointmentService {
             throw new InvalidOperationException("Appointments cannot be scheduled in the past");
         }
         if (slotTime != null && (slotTime.isBefore(FIRST_SLOT) || slotTime.isAfter(LAST_SLOT)
-                || slotTime.getMinute() % SLOT_INTERVAL_MINUTES != 0 || slotTime.getSecond() != 0)) {
+                || slotTime.getMinute() % SLOT_INTERVAL_MINUTES != 0 || slotTime.getSecond() != 0
+                || slotTime.getNano() != 0)) {
             throw new InvalidOperationException("Slot time must be a 30-minute slot between 09:00 and 16:30");
         }
     }

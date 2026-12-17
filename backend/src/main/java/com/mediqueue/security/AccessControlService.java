@@ -27,6 +27,9 @@ import com.mediqueue.repository.PatientConsentRepository;
 import com.mediqueue.repository.PatientRepository;
 import com.mediqueue.repository.PaymentRepository;
 import com.mediqueue.repository.UserRepository;
+import com.mediqueue.entity.enums.ConsentScope;
+import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
@@ -126,6 +129,14 @@ public class AccessControlService {
     }
 
     public boolean canAccessPatient(Authentication auth, Long patientId) {
+        return patientAccess(auth, patientId, ConsentScope.FULL_HISTORY, true);
+    }
+
+    public boolean canReadHistory(Authentication auth, Long patientId, String scope) {
+        return patientAccess(auth, patientId, ConsentScope.valueOf(scope), false);
+    }
+
+    private boolean patientAccess(Authentication auth, Long patientId, ConsentScope scope, boolean summary) {
         if (isPatientOwner(auth, patientId)) {
             return true;
         }
@@ -140,12 +151,13 @@ public class AccessControlService {
         Long userId = currentUser.get().getId();
         Optional<Doctor> doctor = doctorRepository.findByUserId(userId);
         if (doctor.isPresent() && doctor.get().getHospital() != null) {
-            return hasConsent(patientId, doctor.get().getHospital().getId())
-                    || appointmentRepository.existsByPatientIdAndDoctorIdAndStatusNot(
-                    patientId, doctor.get().getId(), AppointmentStatus.CANCELLED);
+            return hasConsent(patientId, doctor.get().getHospital().getId(), auth, scope)
+                    || (summary && appointmentRepository.existsByPatientIdAndDoctorIdAndStatusIn(
+                    patientId, doctor.get().getId(), List.of(AppointmentStatus.BOOKED,
+                            AppointmentStatus.WAITING, AppointmentStatus.IN_CONSULTATION)));
         }
         return hospitalRepository.findByAdminUserId(userId).stream()
-                .anyMatch(h -> hasConsent(patientId, h.getId()));
+                .anyMatch(h -> hasConsent(patientId, h.getId(), auth, scope));
     }
 
     public boolean canAccessPatientByHealthId(Authentication auth, String healthId) {
@@ -169,7 +181,7 @@ public class AccessControlService {
         }
         boolean belongsToHospital = isHospitalAdmin(auth, hospitalId)
                 || isAnyDoctorAtHospital(auth, hospitalId);
-        return belongsToHospital && hasConsent(patientId, hospitalId);
+        return belongsToHospital && hasConsent(patientId, hospitalId, auth, ConsentScope.RECORDS_ONLY);
     }
 
     public boolean isDoctorOwner(Authentication auth, Long doctorId) {
@@ -469,7 +481,7 @@ public class AccessControlService {
         }
         return aiTriageLogRepository.findById(triageId)
                 .map(t -> t.getPatient() != null
-                        && canAccessPatient(auth, t.getPatient().getId()))
+                        && canReadHistory(auth, t.getPatient().getId(), "FULL_HISTORY"))
                 .orElse(false);
     }
 
@@ -508,9 +520,13 @@ public class AccessControlService {
         return rep.getHospital() != null && isHospitalAdmin(auth, rep.getHospital().getId());
     }
 
-    private boolean hasConsent(Long patientId, Long hospitalId) {
-        return patientConsentRepository.existsByPatientIdAndHospitalIdAndStatus(
-                patientId, hospitalId, ConsentStatus.GRANTED);
+    private boolean hasConsent(Long patientId, Long hospitalId, Authentication auth, ConsentScope scope) {
+        OffsetDateTime now = OffsetDateTime.now();
+        return patientConsentRepository.findByPatientIdAndHospitalIdAndStatus(
+                patientId, hospitalId, ConsentStatus.GRANTED).stream()
+                .filter(c -> c.isActiveAt(now))
+                .filter(c -> c.getConsentScope() == ConsentScope.FULL_HISTORY || c.getConsentScope() == scope)
+                .anyMatch(c -> c.getDoctor() == null || matchesEmail(c.getDoctor().getUser(), emailOf(auth)));
     }
 
     private String emailOf(Authentication auth) {

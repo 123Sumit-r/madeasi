@@ -66,6 +66,7 @@ public class FeedbackController {
     }
 
     @GetMapping("/hospital/{hospitalId}")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.isHospitalAdmin(authentication, #hospitalId)")
     public ResponseEntity<PagedResponse<FeedbackResponse>> getHospitalFeedback(
             @PathVariable Long hospitalId,
             @PageableDefault(size = 20) Pageable pageable) {
@@ -74,6 +75,7 @@ public class FeedbackController {
     }
 
     @GetMapping("/doctor/{doctorId}")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.canManageDoctor(authentication, #doctorId)")
     public ResponseEntity<PagedResponse<FeedbackResponse>> getDoctorFeedback(
             @PathVariable Long doctorId,
             @PageableDefault(size = 20) Pageable pageable) {

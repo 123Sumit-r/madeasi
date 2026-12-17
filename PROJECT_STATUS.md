@@ -1,5 +1,23 @@
 # MADEASI / MediQueue V1.0 status
 
+**17 December 2026 · Day 9 · Target 15 January 2027**
+
+**Local release candidate verified for a synthetic demonstration. Production sign-off remains open.** The Docker blocker is resolved. The Day 9 stack used a new volume, the production frontend build behind Nginx, Spring Boot 4.2.0, PostgreSQL 17.12 and FastAPI on Python 3.12.
+
+| Area | Status |
+| --- | --- |
+| Regression | [Day 9 replay](DAY_9_COMPLETION_REPORT.md#current-build-replay) passed 103 backend, 4 frontend and 5 AI tests. Lint and frontend build passed. |
+| Browser | Patient, doctor, hospital administrator and system administrator workflows passed in Chrome. 40 layout checks and 21 masked screenshots. |
+| Data integrity | Concurrent booking protection, stale conflict, cancellation and reuse, plus persistence across a four-service restart verified locally. |
+| Release risk | The 25-user burst exceeded the provisional 300 ms p95 target. Staff onboarding, cross-hospital access, production operations and external providers still need review. |
+
+[Day 9 results](DAY_9_COMPLETION_REPORT.md) · [Final verdict](FINAL_VERIFICATION_REPORT.md) · [Day 10 tasks](REMAINING_TASKS.md) · [Changelog](CHANGELOG.md)
+
+<details>
+<summary>Historical Day 8 snapshot</summary>
+
+# MADEASI / MediQueue V1.0 status
+
 **16 December 2026 · Day 8 · Target date 15 January 2027**
 
 **Local demonstration flows passed. Container verification is blocked.** The four dashboards, database-backed API and FastAPI integration ran together on loopback with disposable accounts. The [Day 8 report](DAY_8_COMPLETION_REPORT.md) lists the exact workflows, evidence and changes.
@@ -61,5 +79,7 @@ Authenticated PATIENT, DOCTOR, HOSPITAL_ADMIN, and SYSTEM_ADMIN browser workflow
 3. Keep applying `database/migrations/02_active_appointment_slot_index.sql` to any existing database created before 2026-12-16; fresh Compose volumes already receive it during initialization.
 
 See `FINAL_VERIFICATION_REPORT.md` and `TEST_REPORT.md` for exact results.
+
+</details>
 
 </details>

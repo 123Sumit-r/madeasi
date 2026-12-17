@@ -1,0 +1,6 @@
+Compose 44404 ms
+NAME                            IMAGE                         COMMAND                  SERVICE      CREATED              STATUS                        PORTS
+mqday10-ce25a830-ai-service-1   mqday10-ce25a830-ai-service   "uvicorn app.main:ap…"   ai-service   45 seconds ago       Up 44 seconds (healthy)       8000/tcp
+mqday10-ce25a830-backend-1      mqday10-ce25a830-backend      "java -jar /app/app.…"   backend      45 seconds ago       Up 32 seconds (healthy)       127.0.0.1:8080->8080/tcp
+mqday10-ce25a830-frontend-1     mqday10-ce25a830-frontend     "nginx -g 'daemon of…"   frontend     44 seconds ago       Up 11 seconds (healthy)       127.0.0.1:5173->8081/tcp
+mqday10-ce25a830-postgres-1     mqday10-ce25a830-postgres     "docker-entrypoint.s…"   postgres     About a minute ago   Up About a minute (healthy)   5432/tcp

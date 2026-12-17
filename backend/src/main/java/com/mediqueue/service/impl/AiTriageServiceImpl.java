@@ -112,6 +112,9 @@ public class AiTriageServiceImpl implements AiTriageService {
         if (appointmentId != null) {
             Appointment appointment = appointmentRepository.findById(appointmentId)
                     .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", appointmentId));
+            if (appointment.getPatient() == null || !patientId.equals(appointment.getPatient().getId())) {
+                throw new InvalidOperationException("Appointment does not belong to this patient");
+            }
             triageLog.setAppointment(appointment);
         }
 

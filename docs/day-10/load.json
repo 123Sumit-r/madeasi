@@ -1,0 +1,1063 @@
+[
+  {
+    "vu": 5,
+    "duration": 15.21,
+    "errors": 0,
+    "aborted": false,
+    "n": 280,
+    "min": 1.24,
+    "median": 14.18,
+    "p95": 29.85,
+    "p99": 37.87,
+    "max": 50.06,
+    "slow": 0,
+    "rps": 18.41,
+    "perRoute": {
+      "queue": {
+        "n": 112,
+        "min": 8.91,
+        "median": 18.83,
+        "p95": 33.6,
+        "p99": 48.79,
+        "max": 50.06,
+        "slow": 0
+      },
+      "identity": {
+        "n": 56,
+        "min": 7.08,
+        "median": 12.55,
+        "p95": 23.56,
+        "p99": 32.51,
+        "max": 32.51,
+        "slow": 0
+      },
+      "profile": {
+        "n": 56,
+        "min": 6.78,
+        "median": 14.39,
+        "p95": 26.85,
+        "p99": 31.94,
+        "max": 31.94,
+        "slow": 0
+      },
+      "html": {
+        "n": 56,
+        "min": 1.24,
+        "median": 4.14,
+        "p95": 11.94,
+        "p99": 15.84,
+        "max": 15.84,
+        "slow": 0
+      }
+    },
+    "samples": [
+      {
+        "at": "2026-12-17T07:08:24.005Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 3.23,
+            "mib": 44.77
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 0.15,
+            "mib": 37.03
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 43.86,
+            "mib": 393.5
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 6.06,
+            "mib": 4.58
+          }
+        ],
+        "cpu": 53.3,
+        "mib": 479.88,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      },
+      {
+        "at": "2026-12-17T07:08:36.274Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 1.91,
+            "mib": 45.41
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 0.15,
+            "mib": 36.89
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 21.36,
+            "mib": 396.7
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 0.65,
+            "mib": 4.48
+          }
+        ],
+        "cpu": 24.07,
+        "mib": 483.48,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      }
+    ]
+  },
+  {
+    "vu": 10,
+    "duration": 300.21,
+    "errors": 0,
+    "aborted": false,
+    "n": 11053,
+    "min": 1.14,
+    "median": 11.37,
+    "p95": 29.87,
+    "p99": 80.93,
+    "max": 397.52,
+    "slow": 12,
+    "rps": 36.82,
+    "perRoute": {
+      "queue": {
+        "n": 4421,
+        "min": 5.57,
+        "median": 13.55,
+        "p95": 32.99,
+        "p99": 102.01,
+        "max": 397.52,
+        "slow": 8
+      },
+      "identity": {
+        "n": 2210,
+        "min": 3.87,
+        "median": 10.16,
+        "p95": 29.32,
+        "p99": 81.88,
+        "max": 331.05,
+        "slow": 2
+      },
+      "profile": {
+        "n": 2211,
+        "min": 4.13,
+        "median": 11.33,
+        "p95": 28.79,
+        "p99": 107.72,
+        "max": 331.48,
+        "slow": 2
+      },
+      "html": {
+        "n": 2211,
+        "min": 1.14,
+        "median": 5.69,
+        "p95": 25.01,
+        "p99": 59.71,
+        "max": 260.86,
+        "slow": 0
+      }
+    },
+    "samples": [
+      {
+        "at": "2026-12-17T07:08:39.598Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 6.74,
+            "mib": 45.86
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 34.67,
+            "mib": 36.99
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 75.67,
+            "mib": 398.9
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 2.69,
+            "mib": 4.36
+          }
+        ],
+        "cpu": 119.77,
+        "mib": 486.11,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      },
+      {
+        "at": "2026-12-17T07:08:51.983Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 7.68,
+            "mib": 46.65
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 0.2,
+            "mib": 36.79
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 34.09,
+            "mib": 403.9
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 1.74,
+            "mib": 4.42
+          }
+        ],
+        "cpu": 43.71,
+        "mib": 491.76,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      },
+      {
+        "at": "2026-12-17T07:09:04.392Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 4.71,
+            "mib": 47.01
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 0.16,
+            "mib": 36.78
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 28.47,
+            "mib": 408.7
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 5.1,
+            "mib": 4.49
+          }
+        ],
+        "cpu": 38.44,
+        "mib": 496.98,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      },
+      {
+        "at": "2026-12-17T07:09:16.305Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 7.24,
+            "mib": 48.7
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 0.17,
+            "mib": 36.55
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 33.9,
+            "mib": 420.1
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 1.87,
+            "mib": 4.83
+          }
+        ],
+        "cpu": 43.18,
+        "mib": 510.18,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      },
+      {
+        "at": "2026-12-17T07:09:29.444Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 6.29,
+            "mib": 48.85
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 0.18,
+            "mib": 36.59
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 26.71,
+            "mib": 420.8
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 2.18,
+            "mib": 4.84
+          }
+        ],
+        "cpu": 35.36,
+        "mib": 511.08,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      },
+      {
+        "at": "2026-12-17T07:09:41.886Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 6.07,
+            "mib": 49.08
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 0.16,
+            "mib": 36.32
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 24.65,
+            "mib": 421
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 3.01,
+            "mib": 4.94
+          }
+        ],
+        "cpu": 33.89,
+        "mib": 511.34,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      },
+      {
+        "at": "2026-12-17T07:09:54.256Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 4.61,
+            "mib": 49.18
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 0.17,
+            "mib": 36.78
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 26.19,
+            "mib": 421.3
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 2.12,
+            "mib": 4.62
+          }
+        ],
+        "cpu": 33.09,
+        "mib": 511.88,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      },
+      {
+        "at": "2026-12-17T07:10:06.292Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 5.99,
+            "mib": 49.42
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 0.16,
+            "mib": 37.02
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 22.79,
+            "mib": 421.2
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 1.85,
+            "mib": 4.78
+          }
+        ],
+        "cpu": 30.79,
+        "mib": 512.42,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      },
+      {
+        "at": "2026-12-17T07:10:18.634Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 5.36,
+            "mib": 49.31
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 0.16,
+            "mib": 36.77
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 15.74,
+            "mib": 421.9
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 1.87,
+            "mib": 4.05
+          }
+        ],
+        "cpu": 23.13,
+        "mib": 512.03,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      },
+      {
+        "at": "2026-12-17T07:10:30.975Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 4.79,
+            "mib": 49.58
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 0.15,
+            "mib": 36.63
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 11.31,
+            "mib": 424.4
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 1.3,
+            "mib": 4.82
+          }
+        ],
+        "cpu": 17.55,
+        "mib": 515.43,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      },
+      {
+        "at": "2026-12-17T07:10:43.326Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 5.75,
+            "mib": 49.22
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 9.36,
+            "mib": 36.43
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 42.36,
+            "mib": 424.4
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 1.2,
+            "mib": 4.78
+          }
+        ],
+        "cpu": 58.67,
+        "mib": 514.83,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      },
+      {
+        "at": "2026-12-17T07:10:55.343Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 6,
+            "mib": 49.42
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 0.18,
+            "mib": 36.7
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 14.47,
+            "mib": 424.3
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 1.77,
+            "mib": 4.74
+          }
+        ],
+        "cpu": 22.42,
+        "mib": 515.16,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      },
+      {
+        "at": "2026-12-17T07:11:07.350Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 4.74,
+            "mib": 49.02
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 0.16,
+            "mib": 36.46
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 11.25,
+            "mib": 424.3
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 1.32,
+            "mib": 4.79
+          }
+        ],
+        "cpu": 17.47,
+        "mib": 514.57,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      },
+      {
+        "at": "2026-12-17T07:11:19.686Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 7.52,
+            "mib": 49.71
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 0.17,
+            "mib": 36.73
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 27.26,
+            "mib": 424.4
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 1.29,
+            "mib": 4.25
+          }
+        ],
+        "cpu": 36.24,
+        "mib": 515.09,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      },
+      {
+        "at": "2026-12-17T07:11:32.143Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 3.67,
+            "mib": 49.69
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 0.18,
+            "mib": 36.5
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 7.8,
+            "mib": 424.2
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 1.3,
+            "mib": 4.45
+          }
+        ],
+        "cpu": 12.95,
+        "mib": 514.84,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      },
+      {
+        "at": "2026-12-17T07:11:44.621Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 5.24,
+            "mib": 49.49
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 27.87,
+            "mib": 37.02
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 12.38,
+            "mib": 424.9
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 5.05,
+            "mib": 4.39
+          }
+        ],
+        "cpu": 50.54,
+        "mib": 515.8,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      },
+      {
+        "at": "2026-12-17T07:11:56.317Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 9.57,
+            "mib": 49.49
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 0.15,
+            "mib": 36.83
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 12.98,
+            "mib": 424.7
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 1.24,
+            "mib": 4.82
+          }
+        ],
+        "cpu": 23.94,
+        "mib": 515.84,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      },
+      {
+        "at": "2026-12-17T07:12:08.668Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 6.79,
+            "mib": 49.27
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 0.18,
+            "mib": 36.55
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 13.09,
+            "mib": 424.4
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 1.38,
+            "mib": 4.55
+          }
+        ],
+        "cpu": 21.44,
+        "mib": 514.77,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      },
+      {
+        "at": "2026-12-17T07:12:21.058Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 4.64,
+            "mib": 49.52
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 0.16,
+            "mib": 36.83
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 20.24,
+            "mib": 424.6
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 1.74,
+            "mib": 5.08
+          }
+        ],
+        "cpu": 26.78,
+        "mib": 516.03,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      },
+      {
+        "at": "2026-12-17T07:12:34.069Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 4.85,
+            "mib": 49.5
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 0.29,
+            "mib": 35.74
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 48.07,
+            "mib": 424.7
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 3.27,
+            "mib": 4.55
+          }
+        ],
+        "cpu": 56.48,
+        "mib": 514.49,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      },
+      {
+        "at": "2026-12-17T07:12:46.207Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 6.22,
+            "mib": 49.62
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 0.21,
+            "mib": 36.5
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 24.44,
+            "mib": 424.7
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 1.84,
+            "mib": 5.26
+          }
+        ],
+        "cpu": 32.71,
+        "mib": 516.08,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      },
+      {
+        "at": "2026-12-17T07:12:58.798Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 5.61,
+            "mib": 49.52
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 55.28,
+            "mib": 36.9
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 13.52,
+            "mib": 425.1
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 2.2,
+            "mib": 5.09
+          }
+        ],
+        "cpu": 76.61,
+        "mib": 516.61,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      },
+      {
+        "at": "2026-12-17T07:13:11.457Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 6.07,
+            "mib": 49.48
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 0.34,
+            "mib": 36.57
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 13.9,
+            "mib": 425.1
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 2.35,
+            "mib": 4.66
+          }
+        ],
+        "cpu": 22.66,
+        "mib": 515.81,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      },
+      {
+        "at": "2026-12-17T07:13:24.055Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 4.13,
+            "mib": 49.93
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 0.23,
+            "mib": 36.55
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 17.75,
+            "mib": 424.7
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 1.31,
+            "mib": 5.16
+          }
+        ],
+        "cpu": 23.42,
+        "mib": 516.34,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      },
+      {
+        "at": "2026-12-17T07:13:36.609Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 5.2,
+            "mib": 50.35
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 0.27,
+            "mib": 36.77
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 12.01,
+            "mib": 424.5
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 2.04,
+            "mib": 4.3
+          }
+        ],
+        "cpu": 19.52,
+        "mib": 515.92,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      }
+    ]
+  },
+  {
+    "vu": 25,
+    "duration": 20.22,
+    "errors": 0,
+    "aborted": false,
+    "n": 1378,
+    "min": 1.6,
+    "median": 19.45,
+    "p95": 329.13,
+    "p99": 845.46,
+    "max": 1208.16,
+    "slow": 80,
+    "rps": 68.15,
+    "perRoute": {
+      "queue": {
+        "n": 553,
+        "min": 6.91,
+        "median": 22.45,
+        "p95": 381.69,
+        "p99": 814.42,
+        "max": 922.14,
+        "slow": 35
+      },
+      "identity": {
+        "n": 276,
+        "min": 4.51,
+        "median": 16.75,
+        "p95": 381.55,
+        "p99": 922.8,
+        "max": 1208.16,
+        "slow": 17
+      },
+      "profile": {
+        "n": 274,
+        "min": 4.7,
+        "median": 19.48,
+        "p95": 271.8,
+        "p99": 799.22,
+        "max": 922.89,
+        "slow": 12
+      },
+      "html": {
+        "n": 275,
+        "min": 1.6,
+        "median": 14.94,
+        "p95": 382.87,
+        "p99": 849.85,
+        "max": 920.84,
+        "slow": 16
+      }
+    },
+    "samples": [
+      {
+        "at": "2026-12-17T07:13:41.573Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 14.18,
+            "mib": 50.39
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 0.25,
+            "mib": 36.77
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 18.74,
+            "mib": 425.2
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 2.84,
+            "mib": 4.6
+          }
+        ],
+        "cpu": 36.01,
+        "mib": 516.96,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      },
+      {
+        "at": "2026-12-17T07:13:56.574Z",
+        "services": [
+          {
+            "name": "mqday10-ce25a830-postgres-1",
+            "cpu": 10.22,
+            "mib": 51.14
+          },
+          {
+            "name": "mqday10-ce25a830-ai-service-1",
+            "cpu": 0.22,
+            "mib": 36.79
+          },
+          {
+            "name": "mqday10-ce25a830-backend-1",
+            "cpu": 27.3,
+            "mib": 425.6
+          },
+          {
+            "name": "mqday10-ce25a830-frontend-1",
+            "cpu": 4.06,
+            "mib": 4.62
+          }
+        ],
+        "cpu": 41.8,
+        "mib": 518.15,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4
+      }
+    ]
+  }
+]

@@ -13,7 +13,7 @@ MADEASI is a final-year B.Tech project designed to unify patient health records 
 | :--- | :--- |
 | **Frontend** | React 19, Vite, Tailwind CSS 4, React Router, Lucide React |
 | **Backend** | Java 25, Spring Boot 4.2.0, Spring Data JPA, Maven |
-| **Database** | PostgreSQL 17.11 |
+| **Database** | PostgreSQL 17 (17.12 in Docker) |
 | **AI Service** | Python, FastAPI, Uvicorn |
 
 ---
@@ -35,20 +35,34 @@ MADEASI/
 
 ## Prerequisites
 
-Ensure the following tools are installed before running the services:
+Direct development uses the following tools. The Compose stack only needs Docker Engine and Compose.
 
-- **Node.js** (v18+ recommended) and **npm**
+- **Node.js** (24 tested) and **npm**
 - **Java JDK** (JDK 25) and **Maven** (or the included `./mvnw` wrapper)
 - **Python** (3.10+) and **pip**
-- **PostgreSQL** (15+)
+- **PostgreSQL** (17 tested)
 
 ---
 
 ## Getting Started
 
-> **Day 8 verification · 16 December 2026**
+> **17 December 2026 · Day 9 · Local release candidate**
 >
-> PostgreSQL 17.11 connectivity, schema initialization, migration, four-role browser workflows and Spring Boot to FastAPI triage passed locally. The final regression passed 101 backend, 4 frontend and 5 AI tests. Docker runtime checks and external integrations remain open. See the [Day 8 report](DAY_8_COMPLETION_REPORT.md) and [test instructions](TEST_REPORT.md).
+> The containerized four-role demonstration has been exercised with synthetic data. See the [release verdict](FINAL_VERIFICATION_REPORT.md), [Day 9 results](DAY_9_COMPLETION_REPORT.md), [security checks](SECURITY_VERIFICATION_REPORT.md), [timings](PERFORMANCE_TEST_REPORT.md) and [Day 10 checklist](REMAINING_TASKS.md). Production approval remains open.
+
+### Local Docker Desktop
+
+Use the [isolated verification procedure](INSTALLATION_GUIDE.md#b-prepare-an-isolated-verification-run) to replay Day 9 with a disposable environment and the browser test. For a persistent local demo, choose an unused Compose project name and an empty project volume. Check ports 5173 and 8080 first. Copy `.env.example` to an untracked `.env` only if the file is absent. Provide different strong passwords for the initializer and application, and a random signing key of at least 32 bytes. Check for inherited shell variables, especially `DB_PASSWORD` and `DB_URL`, which override file values.
+
+```powershell
+docker compose -p madeasi-demo config --quiet
+docker compose -p madeasi-demo up -d --build --wait
+docker compose -p madeasi-demo ps
+```
+
+Open [the local UI](http://127.0.0.1:5173). Nginx proxies `/api/` to Spring Boot. [API health](http://127.0.0.1:8080/actuator/health) is available on loopback. PostgreSQL and FastAPI stay internal. Use `docker compose -p madeasi-demo down` to stop this demo and retain its named data volume. New database roles and initialization scripts run only on a fresh volume. Keep the same settings when reusing it. Only patients can self-register. A system administrator provisions staff accounts.
+
+### Running the services directly
 
 Set up PostgreSQL and supply the connection settings described in [environment setup](ENVIRONMENT_SETUP.md) before starting the backend. Spring Boot validates the schema at startup. Apply the [active appointment slot migration](database/migrations/02_active_appointment_slot_index.sql) to older databases before booking. Keep secrets outside source control.
 
@@ -56,7 +70,7 @@ Set up PostgreSQL and supply the connection settings described in [environment s
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 

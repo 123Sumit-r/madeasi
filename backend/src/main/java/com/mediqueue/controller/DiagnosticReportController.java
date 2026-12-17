@@ -89,7 +89,7 @@ public class DiagnosticReportController {
     }
 
     @GetMapping("/patient/{patientId}")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.canAccessPatient(authentication, #patientId)")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.canReadHistory(authentication, #patientId, 'DIAGNOSTICS_ONLY')")
     public ResponseEntity<PagedResponse<DiagnosticReportResponse>> getPatientReports(
             @PathVariable Long patientId,
             @RequestParam(required = false) ReportSourceType sourceType,

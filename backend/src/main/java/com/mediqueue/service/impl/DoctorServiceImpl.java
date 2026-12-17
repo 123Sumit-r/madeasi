@@ -3,6 +3,7 @@ package com.mediqueue.service.impl;
 import com.mediqueue.entity.Doctor;
 import com.mediqueue.entity.Hospital;
 import com.mediqueue.entity.User;
+import com.mediqueue.entity.enums.UserRole;
 import com.mediqueue.exception.DuplicateResourceException;
 import com.mediqueue.exception.InvalidOperationException;
 import com.mediqueue.exception.ResourceNotFoundException;
@@ -53,6 +54,9 @@ public class DoctorServiceImpl implements DoctorService {
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
         Hospital hospital = hospitalRepository.findById(hospitalId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hospital", "id", hospitalId));
+        if (user.getRole() != UserRole.DOCTOR) {
+            throw new InvalidOperationException("Account must have the DOCTOR role");
+        }
         doctor.setUser(user);
         doctor.setHospital(hospital);
         return doctorRepository.save(doctor);

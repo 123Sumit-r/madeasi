@@ -122,6 +122,32 @@ class AppointmentWorkflowTest {
     }
 
     @Test
+    void fractionalSecondsCannotCreateASecondBookingWithinTheSameSlot() {
+        LocalDate day = LocalDate.now().plusDays(1);
+        LocalTime offGrid = LocalTime.of(10, 0, 0, 500_000_000);
+        when(patientRepository.findById(3L)).thenReturn(Optional.of(patient));
+        when(doctorRepository.findById(7L)).thenReturn(Optional.of(doctor));
+        when(hospitalRepository.findById(2L)).thenReturn(Optional.of(hospital));
+
+        Appointment request = new Appointment();
+        request.setAppointmentDate(day);
+        request.setSlotTime(offGrid);
+        assertThatThrownBy(() -> service.createAppointment(request, 3L, 7L, 2L))
+                .isInstanceOf(InvalidOperationException.class).hasMessageContaining("30-minute slot");
+
+        Appointment existing = new Appointment();
+        existing.setDoctor(doctor);
+        existing.setHospital(hospital);
+        existing.setStatus(AppointmentStatus.WAITING);
+        existing.setAppointmentDate(day);
+        existing.setSlotTime(LocalTime.NOON);
+        when(appointmentRepository.findById(55L)).thenReturn(Optional.of(existing));
+        assertThatThrownBy(() -> service.rescheduleAppointment(55L, day, offGrid))
+                .isInstanceOf(InvalidOperationException.class).hasMessageContaining("30-minute slot");
+        assertThat(existing.getSlotTime()).isEqualTo(LocalTime.NOON);
+    }
+
+    @Test
     void cancelAndRescheduleEnforceLifecycleRulesAndReallocateTokenOnDateChange() {
         LocalDate day1 = LocalDate.now().plusDays(1);
         LocalDate day2 = LocalDate.now().plusDays(2);

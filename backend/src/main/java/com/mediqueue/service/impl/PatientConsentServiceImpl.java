@@ -62,6 +62,9 @@ public class PatientConsentServiceImpl implements PatientConsentService {
         if (doctorId != null) {
             Doctor doctor = doctorRepository.findById(doctorId)
                     .orElseThrow(() -> new ResourceNotFoundException("Doctor", "id", doctorId));
+            if (doctor.getHospital() == null || !hospitalId.equals(doctor.getHospital().getId())) {
+                throw new InvalidOperationException("Doctor does not belong to this hospital");
+            }
             consent.setDoctor(doctor);
         }
 
@@ -84,8 +87,10 @@ public class PatientConsentServiceImpl implements PatientConsentService {
 
     @Override
     public List<PatientConsent> getActiveConsentsForHospital(Long patientId, Long hospitalId) {
+        OffsetDateTime now = OffsetDateTime.now();
         return patientConsentRepository.findByPatientIdAndHospitalIdAndStatus(
-                patientId, hospitalId, ConsentStatus.GRANTED);
+                patientId, hospitalId, ConsentStatus.GRANTED).stream()
+                .filter(c -> c.isActiveAt(now)).toList();
     }
 
     @Override
@@ -99,8 +104,7 @@ public class PatientConsentServiceImpl implements PatientConsentService {
 
     @Override
     public boolean hasActiveConsent(Long patientId, Long hospitalId) {
-        return patientConsentRepository.existsByPatientIdAndHospitalIdAndStatus(
-                patientId, hospitalId, ConsentStatus.GRANTED);
+        return !getActiveConsentsForHospital(patientId, hospitalId).isEmpty();
     }
 
     @Override
@@ -111,7 +115,7 @@ public class PatientConsentServiceImpl implements PatientConsentService {
         return patientConsentRepository
                 .findFirstByPatientIdAndHospitalIdAndConsentScopeAndStatusOrderByGrantedAtDesc(
                         patientId, hospitalId, scope, ConsentStatus.GRANTED)
-                .filter(c -> c.getExpiresAt() == null || c.getExpiresAt().isAfter(OffsetDateTime.now()))
+                .filter(c -> c.isActiveAt(OffsetDateTime.now()))
                 .isPresent();
     }
 

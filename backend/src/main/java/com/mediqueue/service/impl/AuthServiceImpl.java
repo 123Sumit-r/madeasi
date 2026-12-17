@@ -48,9 +48,9 @@ public class AuthServiceImpl implements AuthService {
         String normalizedPhone = request.phone().trim();
         UserRole role = request.role() != null ? request.role() : UserRole.PATIENT;
 
-        if (role == UserRole.SYSTEM_ADMIN) {
+        if (role != UserRole.PATIENT) {
             throw new InvalidOperationException(
-                    "Self-registration is not allowed for SYSTEM_ADMIN role");
+                    "Only patients may self-register. Staff accounts require administrator provisioning.");
         }
         if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
             throw new DuplicateResourceException("User", "email", normalizedEmail);

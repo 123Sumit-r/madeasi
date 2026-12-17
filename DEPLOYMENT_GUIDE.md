@@ -1,7 +1,6 @@
 # MADEASI / MediQueue — Deployment Preparation Guide
 
-> [!NOTE]
-> Container definitions (`docker-compose.yml`, `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf`, `ai-service/Dockerfile`) and `.env.example` are prepared in the repository. Live container builds and multi-service runtime deployment remain **NOT TESTED** cleanly end-to-end pending live PostgreSQL credentials (`DB_PASSWORD`).
+> Local Compose verification completed on 17 December 2026. See [Docker verification](DOCKER_VERIFICATION_REPORT.md) for isolated setup and [remaining work](REMAINING_TASKS.md) for production gates.
 
 ## 1. Pre-Deployment Configuration Checklist
 
@@ -22,12 +21,12 @@
 ```powershell
 # Terminal 1 — Apply DB schema/migrations (once)
 $env:PGPASSWORD = "<your-postgres-password>"
-psql -h localhost -p 5432 -U postgres -d madeasi_db -f C:\mediqueue\database\schema\01_madeasi_core_schema.sql
-psql -h localhost -p 5432 -U postgres -d madeasi_db -f C:\mediqueue\database\migrations\02_active_appointment_slot_index.sql
+psql -h localhost -p 5432 -U postgres -d mediqueue_db -f C:\mediqueue\database\schema\01_madeasi_core_schema.sql
+psql -h localhost -p 5432 -U postgres -d mediqueue_db -f C:\mediqueue\database\migrations\02_active_appointment_slot_index.sql
 
 # Terminal 2 — Python FastAPI AI Microservice (port 8000)
 cd C:\mediqueue\ai-service
-.\.venv\Scripts\uvicorn app.main:app --host 0.0.0.0 --port 8000
+.\.venv\Scripts\uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 # Terminal 3 — Spring Boot Backend (port 8080)
 cd C:\mediqueue\backend
@@ -43,8 +42,4 @@ npm run dev
 
 ## 3. Running via Docker Compose
 
-```powershell
-cd C:\mediqueue
-# Populate local .env from .env.example first
-docker compose up --build
-```
+Follow the [local demo instructions](README.md#local-docker-desktop) or the [disposable verification procedure](DOCKER_VERIFICATION_REPORT.md). The Compose file binds to loopback only. Keep production credentials and real patient data out of this setup.

@@ -1,3 +1,5 @@
+> For the 17 December 2026 results, see [Day 9](DAY_9_COMPLETION_REPORT.md) and the [Docker test procedure](DOCKER_VERIFICATION_REPORT.md). The Vite and host database steps below are historical.
+
 # MADEASI / MediQueue Day 8 test report
 
 **16 December 2026 · Local Windows runs · PostgreSQL 17.11**

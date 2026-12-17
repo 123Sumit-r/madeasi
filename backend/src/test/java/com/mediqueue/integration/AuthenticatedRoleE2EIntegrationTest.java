@@ -28,7 +28,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class AuthenticatedRoleE2EIntegrationTest {
 
-    private static final String PASSWORD = "E2eVerification#2026";
+    private static final String PASSWORD = UUID.randomUUID().toString();
 
     @LocalServerPort private int port;
     @Autowired private PasswordEncoder passwordEncoder;
@@ -57,6 +57,20 @@ class AuthenticatedRoleE2EIntegrationTest {
     void patientDoctorHospitalAdminAndSystemAdminAuthenticateAndCompleteAuthorizedFlows() throws Exception {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
 
+        User systemAdmin = new User();
+        systemAdmin.setEmail("system-admin." + suffix + "@example.test");
+        systemAdmin.setPhone("+9199" + suffix.replaceAll("[a-f]", "9"));
+        systemAdmin.setPasswordHash(passwordEncoder.encode(PASSWORD));
+        systemAdmin.setRole(UserRole.SYSTEM_ADMIN);
+        systemAdmin.setIsActive(true);
+        systemAdmin.setIsVerified(true);
+        systemAdmin = userRepository.saveAndFlush(systemAdmin);
+        userIds.add(systemAdmin.getId());
+
+        JsonNode systemAdminAuth = login(systemAdmin.getEmail());
+        String systemAdminToken = systemAdminAuth.path("accessToken").asText();
+        assertAuthenticatedAs(systemAdminToken, "SYSTEM_ADMIN");
+
         JsonNode patientAuth = register("patient", suffix, UserRole.PATIENT);
         String patientToken = patientAuth.path("accessToken").asText();
         long patientUserId = patientAuth.at("/user/id").asLong();
@@ -68,7 +82,7 @@ class AuthenticatedRoleE2EIntegrationTest {
         assertThat(patient.statusCode()).isEqualTo(201);
         patientId = patient.body().path("id").asLong();
 
-        JsonNode hospitalAdminAuth = register("hospital-admin", suffix, UserRole.HOSPITAL_ADMIN);
+        JsonNode hospitalAdminAuth = provision(systemAdminToken, "hospital-admin", suffix, UserRole.HOSPITAL_ADMIN);
         String hospitalAdminToken = hospitalAdminAuth.path("accessToken").asText();
         long hospitalAdminUserId = hospitalAdminAuth.at("/user/id").asLong();
         assertAuthenticatedAs(hospitalAdminToken, "HOSPITAL_ADMIN");
@@ -81,7 +95,7 @@ class AuthenticatedRoleE2EIntegrationTest {
         assertThat(hospital.statusCode()).isEqualTo(201);
         hospitalId = hospital.body().path("id").asLong();
 
-        JsonNode doctorAuth = register("doctor", suffix, UserRole.DOCTOR);
+        JsonNode doctorAuth = provision(systemAdminToken, "doctor", suffix, UserRole.DOCTOR);
         String doctorToken = doctorAuth.path("accessToken").asText();
         long doctorUserId = doctorAuth.at("/user/id").asLong();
         assertAuthenticatedAs(doctorToken, "DOCTOR");
@@ -96,22 +110,21 @@ class AuthenticatedRoleE2EIntegrationTest {
         assertThat(doctorProfile.statusCode()).isEqualTo(200);
         assertThat(doctorProfile.body().path("id").asLong()).isEqualTo(doctorId);
 
-        User systemAdmin = new User();
-        systemAdmin.setEmail("system-admin." + suffix + "@example.test");
-        systemAdmin.setPhone("+9199" + suffix.replaceAll("[a-f]", "9"));
-        systemAdmin.setPasswordHash(passwordEncoder.encode(PASSWORD));
-        systemAdmin.setRole(UserRole.SYSTEM_ADMIN);
-        systemAdmin.setIsActive(true);
-        systemAdmin.setIsVerified(true);
-        systemAdmin = userRepository.saveAndFlush(systemAdmin);
-        userIds.add(systemAdmin.getId());
-
-        JsonNode systemAdminAuth = login(systemAdmin.getEmail());
-        String systemAdminToken = systemAdminAuth.path("accessToken").asText();
-        assertAuthenticatedAs(systemAdminToken, "SYSTEM_ADMIN");
         HttpJsonResponse users = get("/api/v1/users?role=PATIENT&activeOnly=true", systemAdminToken);
         assertThat(users.statusCode()).isEqualTo(200);
         assertThat(users.body().path("content").isArray()).isTrue();
+    }
+
+    private JsonNode provision(String token, String prefix, String suffix, UserRole role) throws Exception {
+        String email = prefix + "." + suffix + "@example.test";
+        String body = """
+                {"email":"%s","phone":"+9188%s","password":"%s","role":"%s"}
+                """.formatted(email, phoneDigits(prefix, suffix), PASSWORD, role);
+        assertThat(post("/api/v1/auth/register", null, body).statusCode()).isEqualTo(400);
+        HttpJsonResponse response = post("/api/v1/users", token, body);
+        assertThat(response.statusCode()).isEqualTo(201);
+        userIds.add(response.body().path("id").asLong());
+        return login(email);
     }
 
     private JsonNode register(String rolePrefix, String suffix, UserRole role) throws Exception {

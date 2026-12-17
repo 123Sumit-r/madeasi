@@ -1,0 +1,10 @@
+*
+!requirements.txt
+!app/
+**/__pycache__
+**/*.pyc
+**/.env*
+**/*.key
+**/*.pem
+
+!constraints-linux.txt

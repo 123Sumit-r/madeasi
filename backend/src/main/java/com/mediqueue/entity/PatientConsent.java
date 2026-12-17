@@ -122,6 +122,11 @@ public class PatientConsent {
         this.grantedAt = grantedAt;
     }
 
+    public boolean isActiveAt(OffsetDateTime now) {
+        return status == ConsentStatus.GRANTED && revokedAt == null
+                && (expiresAt == null || expiresAt.isAfter(now));
+    }
+
     public OffsetDateTime getExpiresAt() {
         return expiresAt;
     }

@@ -80,7 +80,7 @@ public class HealthRecordController {
     }
 
     @GetMapping("/patient/{patientId}")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.canAccessPatient(authentication, #patientId)")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.canReadHistory(authentication, #patientId, 'RECORDS_ONLY')")
     public ResponseEntity<PagedResponse<HealthRecordResponse>> getPatientHealthHistory(
             @PathVariable Long patientId,
             @PageableDefault(size = 20) Pageable pageable) {

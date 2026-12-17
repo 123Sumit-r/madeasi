@@ -59,17 +59,28 @@ class AuthAndJwtServiceTest {
                 "Doctor@Madeasi.org",
                 "+919876543210",
                 "SecretPass#2026",
-                UserRole.DOCTOR
+                UserRole.PATIENT
         ));
 
         assertThat(response.tokenType()).isEqualTo("Bearer");
         assertThat(response.user().id()).isEqualTo(42L);
         assertThat(response.user().email()).isEqualTo("doctor@madeasi.org");
-        assertThat(response.user().role()).isEqualTo(UserRole.DOCTOR);
+        assertThat(response.user().role()).isEqualTo(UserRole.PATIENT);
         assertThat(jwtService.extractSubject(response.accessToken())).isEqualTo("doctor@madeasi.org");
         assertThat(jwtService.extractUserId(response.accessToken())).isEqualTo(42L);
-        assertThat(jwtService.extractRole(response.accessToken())).isEqualTo("DOCTOR");
+        assertThat(jwtService.extractRole(response.accessToken())).isEqualTo("PATIENT");
         assertThat(jwtService.isTokenValid(response.accessToken(), "doctor@madeasi.org")).isTrue();
+    }
+
+    @Test
+    void publicSignupRejectsAllStaffRoles() {
+        for (UserRole role : UserRole.values()) {
+            if (role != UserRole.PATIENT) {
+                assertThatThrownBy(() -> authService.register(new RegisterRequest(
+                        "staff@example.test", "+919000000000", java.util.UUID.randomUUID().toString(), role)))
+                        .isInstanceOf(InvalidOperationException.class);
+            }
+        }
     }
 
     @Test

@@ -86,7 +86,7 @@ public class AppointmentController {
     }
 
     @GetMapping("/patient/{patientId}")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.canAccessPatient(authentication, #patientId)")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.canReadHistory(authentication, #patientId, 'FULL_HISTORY')")
     public ResponseEntity<PagedResponse<AppointmentResponse>> getPatientAppointments(
             @PathVariable Long patientId,
             @PageableDefault(size = 20) Pageable pageable) {

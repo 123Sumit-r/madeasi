@@ -1,0 +1,25 @@
+Browser 159.0.8154.59
+Checking registration
+Checking patient login
+Checking patient login
+Checking hospital search with initial hospital already selected
+Checking hospital search with initial hospital already selected
+Checking book and conflict
+HTTP 409 /api/v1/appointments
+Checking reschedule and cancel
+Checking triage
+Checking hospital login
+Checking doctor availability and capacity
+Checking services
+Checking hospital queue by date
+Checking doctor login
+Checking queue and status
+Checking completion reflected in patient and hospital views
+Checking admin login
+Checking hospital directory and audit
+Checking user verification and suspension
+Checking patient login
+Checking expired session on reload with simulated client clock
+Checking browser errors and layout checks
+PASS four-role workflow, 40 layout checks
+Fixture cleanup verified

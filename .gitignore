@@ -86,3 +86,7 @@ out/
 Thumbs.db
 ehthumbs.db
 Desktop.ini
+
+# Local release rehearsal, raw logs and build staging
+.verification-logs/
+release/

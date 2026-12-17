@@ -1,0 +1,931 @@
+{
+  "project": "mqday10-ce25a830",
+  "imageIdSHA256": {
+    "frontend": "d3df454e390dcea0ee3aa73fca1cad6878c5d2825e3675246ad5099620ace12c",
+    "ai-service": "594100736223ee64b363599e7614d0e4d5aeb0360aaeea0d971b93713a52dd1b",
+    "backend": "010c18a289356f58313019da84249c36da9b40a10c653a9ff113c4275629f696",
+    "postgres": "9becf93a62df43c0b5584dc6cd18b10aeaa43a148193e3a3f851e337bdafbeac"
+  },
+  "scoutVersion": "1.28.0",
+  "filteredFindings": {
+    "frontend": {
+      "scout": [
+        {
+          "id": "CVE-2025-64720",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2025-65018",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2025-66293",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-9080",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2025-69419",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-13608",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-89161",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-9547",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2025-49795",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2025-5399",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2025-59375",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2025-6021",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2025-69420",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2025-69421",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2025-9086",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-12064",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-27135",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-28388",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-28389",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-28390",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-31790",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-33416",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-33630",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-34183",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-3805",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-45445",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-5773",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-6276",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-63072",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-63076",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-72897",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-80229",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-80230",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-80231",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-80255",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-82208",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-84784",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-8932",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-9076",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-9545",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-103111",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-33636",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-4775",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-86140",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-107891",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-28387",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-40200",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-8286",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-92392",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-102633",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-113351",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-117610",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-118370",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-82209",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-84782",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-86145",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-25646",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-77214",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-85091",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-115506",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-140044",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-66046",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-76641",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-93990",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2025-15467",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-125350",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-45447",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-87636",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-9947",
+          "severity": "HIGH",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2025-49794",
+          "severity": "CRITICAL",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2025-49796",
+          "severity": "CRITICAL",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-18924",
+          "severity": "CRITICAL",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-34182",
+          "severity": "CRITICAL",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-75803",
+          "severity": "CRITICAL",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-8924",
+          "severity": "CRITICAL",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-8926",
+          "severity": "CRITICAL",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-8927",
+          "severity": "CRITICAL",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-111497",
+          "severity": "CRITICAL",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-4738",
+          "severity": "CRITICAL",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2025-9230",
+          "severity": "CRITICAL",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-10536",
+          "severity": "CRITICAL",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-11856",
+          "severity": "CRITICAL",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-19931",
+          "severity": "CRITICAL",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-31789",
+          "severity": "CRITICAL",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-32767",
+          "severity": "CRITICAL",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-63073",
+          "severity": "CRITICAL",
+          "location": "/lib/apk/db/installed"
+        },
+        {
+          "id": "CVE-2026-9079",
+          "severity": "CRITICAL",
+          "location": "/lib/apk/db/installed"
+        }
+      ],
+      "finalscan": [],
+      "release-scan": []
+    },
+    "ai-service": {
+      "scout": [
+        {
+          "id": "CVE-2026-84243",
+          "severity": "HIGH",
+          "location": "/usr/share/doc/libc-bin/copyright"
+        },
+        {
+          "id": "CVE-2026-107496",
+          "severity": "HIGH",
+          "location": "/usr/share/doc/libssl3t64/copyright"
+        },
+        {
+          "id": "CVE-2026-148636",
+          "severity": "HIGH",
+          "location": "/usr/share/doc/perl-base/copyright"
+        },
+        {
+          "id": "CVE-2026-84786",
+          "severity": "HIGH",
+          "location": "/usr/share/doc/libssl3t64/copyright"
+        },
+        {
+          "id": "CVE-2026-107493",
+          "severity": "HIGH",
+          "location": "/usr/share/doc/libssl3t64/copyright"
+        },
+        {
+          "id": "CVE-2026-136270",
+          "severity": "HIGH",
+          "location": "/usr/share/doc/libc-bin/copyright"
+        },
+        {
+          "id": "CVE-2026-150246",
+          "severity": "HIGH",
+          "location": "/usr/bin/chage"
+        },
+        {
+          "id": "CVE-2026-151129",
+          "severity": "CRITICAL",
+          "location": "/usr/share/doc/perl-base/copyright"
+        },
+        {
+          "id": "CVE-2026-151128",
+          "severity": "CRITICAL",
+          "location": "/usr/share/doc/perl-base/copyright"
+        }
+      ],
+      "finalscan": [],
+      "release-scan": []
+    },
+    "backend": {
+      "scout": [
+        {
+          "id": "CVE-2026-97044",
+          "severity": "HIGH",
+          "location": "/usr/bin/pebble"
+        },
+        {
+          "id": "CVE-2026-97047",
+          "severity": "HIGH",
+          "location": "/usr/bin/pebble"
+        },
+        {
+          "id": "CVE-2026-97048",
+          "severity": "HIGH",
+          "location": "/usr/bin/pebble"
+        },
+        {
+          "id": "CVE-2026-97050",
+          "severity": "HIGH",
+          "location": "/usr/bin/pebble"
+        }
+      ],
+      "finalscan": [
+        {
+          "id": "CVE-2026-97044",
+          "severity": "HIGH",
+          "location": "/usr/bin/pebble"
+        },
+        {
+          "id": "CVE-2026-97047",
+          "severity": "HIGH",
+          "location": "/usr/bin/pebble"
+        },
+        {
+          "id": "CVE-2026-97048",
+          "severity": "HIGH",
+          "location": "/usr/bin/pebble"
+        },
+        {
+          "id": "CVE-2026-97050",
+          "severity": "HIGH",
+          "location": "/usr/bin/pebble"
+        }
+      ],
+      "release-scan": []
+    },
+    "postgres": {
+      "scout": [
+        {
+          "id": "CVE-2025-58187",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2025-58188",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2025-61723",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2025-61725",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2025-61726",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2025-61729",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-25679",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-32280",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-32281",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-32283",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-33811",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-33814",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-33818",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-39820",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-39836",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-42499",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-42504",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-56853",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-56859",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-56862",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-56866",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-78659",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-78660",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-78667",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-78669",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-94439",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-94440",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-97031",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-97032",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-97044",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-97047",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-97048",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-39822",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-78663",
+          "severity": "CRITICAL",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-39821",
+          "severity": "CRITICAL",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-56857",
+          "severity": "CRITICAL",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2025-68121",
+          "severity": "CRITICAL",
+          "location": "/usr/local/bin/gosu"
+        }
+      ],
+      "finalscan": [
+        {
+          "id": "CVE-2025-58187",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2025-58188",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2025-61723",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2025-61725",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2025-61726",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2025-61729",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-25679",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-32280",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-32281",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-32283",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-33811",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-33814",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-33818",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-39820",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-39836",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-42499",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-42504",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-56853",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-56859",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-56862",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-56866",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-78659",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-78660",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-78667",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-78669",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-94439",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-94440",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-97031",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-97032",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-97044",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-97047",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-97048",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-39822",
+          "severity": "HIGH",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-78663",
+          "severity": "CRITICAL",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-39821",
+          "severity": "CRITICAL",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2026-56857",
+          "severity": "CRITICAL",
+          "location": "/usr/local/bin/gosu"
+        },
+        {
+          "id": "CVE-2025-68121",
+          "severity": "CRITICAL",
+          "location": "/usr/local/bin/gosu"
+        }
+      ],
+      "release-scan": []
+    },
+    "npm": {
+      "release-scan": []
+    }
+  }
+}

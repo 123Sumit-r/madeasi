@@ -1,0 +1,7 @@
+AI outage fallback and booking verified
+mqday10-ce25a830-ai-service-1 11867 ms including probes
+mqday10-ce25a830-frontend-1 11099 ms including probes
+mqday10-ce25a830-backend-1 12700 ms including probes
+mqday10-ce25a830-postgres-1 11293 ms including probes
+stack 40368 ms including probes
+Fixture cleanup verified

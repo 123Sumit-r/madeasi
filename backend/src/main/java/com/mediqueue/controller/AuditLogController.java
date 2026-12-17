@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/audit-logs")
-@PreAuthorize("hasAnyRole('SYSTEM_ADMIN', 'HOSPITAL_ADMIN')")
+@PreAuthorize("hasRole('SYSTEM_ADMIN')")
 public class AuditLogController {
 
     private final AuditLogService auditLogService;

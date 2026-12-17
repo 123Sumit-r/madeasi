@@ -1,0 +1,11 @@
+Sort  (cost=8.18..8.19 rows=1 width=275) (actual time=0.160..0.162 rows=16 loops=1)
+  Sort Key: priority_level, token_number
+  Sort Method: quicksort  Memory: 27kB
+  Buffers: shared hit=11
+  ->  Index Scan using idx_appointments_queue on appointments  (cost=0.15..8.17 rows=1 width=275) (actual time=0.048..0.051 rows=16 loops=1)
+        Index Cond: ((hospital_id = 2) AND (doctor_id = 2) AND (appointment_date = '2026-12-19'::date) AND ((status)::text = ANY ('{BOOKED,WAITING,IN_CONSULTATION}'::text[])))
+        Buffers: shared hit=5
+Planning:
+  Buffers: shared hit=300
+Planning Time: 3.998 ms
+Execution Time: 0.254 ms

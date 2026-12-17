@@ -25,6 +25,8 @@ import com.mediqueue.repository.PatientConsentRepository;
 import com.mediqueue.repository.PatientRepository;
 import com.mediqueue.repository.PaymentRepository;
 import com.mediqueue.repository.UserRepository;
+import com.mediqueue.entity.enums.ConsentScope;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -150,14 +152,25 @@ class AccessControlServiceTest {
         when(userRepository.findByEmailIgnoreCase("dr.sharma@madeasi.org"))
                 .thenReturn(Optional.of(docUser));
         when(doctorRepository.findByUserId(40L)).thenReturn(Optional.of(doctor));
-        when(patientConsentRepository.existsByPatientIdAndHospitalIdAndStatus(
-                300L, 5L, ConsentStatus.GRANTED)).thenReturn(false);
+        when(patientConsentRepository.findByPatientIdAndHospitalIdAndStatus(
+                300L, 5L, ConsentStatus.GRANTED)).thenReturn(List.of());
 
         Authentication docAuth = auth("dr.sharma@madeasi.org", "DOCTOR");
         assertThat(accessControl.canAccessPatient(docAuth, 300L)).isFalse();
 
-        when(patientConsentRepository.existsByPatientIdAndHospitalIdAndStatus(
-                300L, 5L, ConsentStatus.GRANTED)).thenReturn(true);
+        PatientConsent grant = new PatientConsent();
+        grant.setConsentScope(ConsentScope.RECORDS_ONLY);
+        when(patientConsentRepository.findByPatientIdAndHospitalIdAndStatus(
+                300L, 5L, ConsentStatus.GRANTED)).thenReturn(List.of(grant));
+        assertThat(accessControl.canReadHistory(docAuth, 300L, "RECORDS_ONLY")).isTrue();
+        assertThat(accessControl.canReadHistory(docAuth, 300L, "DIAGNOSTICS_ONLY")).isFalse();
+        grant.setConsentScope(ConsentScope.FULL_HISTORY);
+        grant.setExpiresAt(OffsetDateTime.now().minusSeconds(1));
+        assertThat(accessControl.canAccessPatient(docAuth, 300L)).isFalse();
+        grant.setExpiresAt(null);
+        grant.setDoctor(new Doctor());
+        assertThat(accessControl.canAccessPatient(docAuth, 300L)).isFalse();
+        grant.setDoctor(doctor);
         assertThat(accessControl.canAccessPatient(docAuth, 300L)).isTrue();
 
         Appointment appt = new Appointment();

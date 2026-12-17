@@ -1,0 +1,10 @@
+Build 31867 ms
+Images ready
+Test image 2162 ms
+PostgreSQL 11510 ms
+Maven 59890 ms
+[
+  '[INFO] Tests run: 103, Failures: 0, Errors: 0, Skipped: 0',
+  '[INFO] BUILD SUCCESS',
+  '[INFO] Total time:  57.976 s'
+]
