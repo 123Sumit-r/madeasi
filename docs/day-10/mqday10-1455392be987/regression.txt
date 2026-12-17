@@ -1,0 +1,6 @@
+﻿Maven 37437 ms
+[
+  '[INFO] Tests run: 103, Failures: 0, Errors: 0, Skipped: 0',
+  '[INFO] BUILD SUCCESS',
+  '[INFO] Total time:  35.408 s'
+]

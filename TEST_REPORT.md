@@ -1,4 +1,16 @@
-> For the 17 December 2026 results, see [Day 9](DAY_9_COMPLETION_REPORT.md) and the [Docker test procedure](DOCKER_VERIFICATION_REPORT.md). The Vite and host database steps below are historical.
+# MADEASI V1.0.0 · Day 10 regression
+
+The optimized build retained **112/112** on 17 December 2026. The original [Day 9 replay](DAY_9_COMPLETION_REPORT.md) is the comparison baseline.
+
+| Suite | Passed | Evidence |
+|---|---:|---|
+| Backend | 103 | [Maven summary](docs/day-10/mqday10-1455392be987/maven.txt) including concurrent slot contention and SQLSTATE 23505 |
+| Frontend | 4 | [Node tests, Oxlint and production build](docs/day-10/mqday10-1455392be987/frontend.txt) |
+| AI | 5 | [Offline runtime image tests](docs/day-10/mqday10-1455392be987/ai.txt) |
+
+The first Maven run had one failure after queue authorization moved into the shared helper. The controller test used a mock with no response for the new method. Its fixture now explicitly allows the requested doctor and hospital pair. The entire suite passed after that test change. The real access service and HTTP suite independently check wrong-role and wrong-hospital requests.
+
+Browser, recovery, security and timing checks are counted separately in the [Day 10 report](DAY_10_COMPLETION_REPORT.md). For a new verification run follow the [installation guide](INSTALLATION_GUIDE.md). The Vite and host database steps below are historical.
 
 # MADEASI / MediQueue Day 8 test report
 

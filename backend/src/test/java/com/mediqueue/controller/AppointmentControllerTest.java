@@ -130,6 +130,7 @@ class AppointmentControllerTest {
         prioritized.setPriorityLevel((short) 1);
 
         when(appointmentService.getAppointmentById(100L)).thenReturn(appt);
+        when(authz.canReadDoctorQueue(any(), eq(7L), eq(2L))).thenReturn(true);
         when(appointmentService.getDoctorQueue(2L, 7L, date, true)).thenReturn(List.of(appt));
         when(appointmentService.countDoctorAppointmentsByStatus(2L, 7L, date, AppointmentStatus.WAITING))
                 .thenReturn(1L);

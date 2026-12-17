@@ -4,6 +4,8 @@ Only use this rehearsal with the fresh project from [installation procedure B](I
 
 ## Verified sequence
 
+The [optimized candidate rehearsal](docs/day-10/mqday10-1455392be987/restore.txt) produced a 74,612-byte custom archive in 178 ms and restored it in 199 ms. All 14 table fingerprints and schema checks matched. The [post-restore checks](docs/day-10/mqday10-1455392be987/runtime.txt) confirmed the unique slot index, 33 validated foreign keys and read grants on all tables in both databases.
+
 The [restore script](verification/restore.cjs) creates a four-account test clinic and a waiting visit, completes a live triage request, records schema definitions and per-table checksums, and performs these operations. The shell equivalents below show the database portion only. The script also checks the archive, data, constraints and application connection and runs the [rollback rehearsal](ROLLBACK_GUIDE.md). Use a fresh project each time.
 
 ```powershell

@@ -2,13 +2,19 @@
 
 **17 December 2026 · PASS on Docker Desktop**. The [Day 9 snapshot](docs/day-10/day9-original/DOCKER_VERIFICATION_REPORT.md) describes the previous images and ports. Use the [current installation guide](INSTALLATION_GUIDE.md) for this build.
 
-## Installation rehearsal
+## Optimized build
+
+Project `mqday10-1455392be987` used a fresh staged source directory and project volume. The [build](docs/day-10/mqday10-1455392be987/build.txt) took 4.171 s with cached layers, the test image took 3.701 s and PostgreSQL reached readiness in 11.192 s. The [backend regression](docs/day-10/mqday10-1455392be987/maven.txt) ran on the isolated clone. [Startup](docs/day-10/mqday10-1455392be987/startup.txt) reached four healthy services in a further 32.794 s. Only loopback ports 5173 and 8080 were published.
+
+The separate diagnostic project `mqday10-30df582500a5` reused the previous images for the [controlled comparison](PERFORMANCE_TEST_REPORT.md#isolating-the-delay). It added temporary Nginx headers and database statement counters. The clean installation used the normal configuration. Both projects have their own named volumes.
+
+## Earlier installation rehearsal
 
 Engine 29.10.2, Compose 5.8.1, Linux containers, WSL 2, 12 CPUs and 7.522 GiB. The only existing project volume at preflight was the retained Day 9 volume. The Windows database was already listening on 5432. The preflight checked 5173 and 8080 and rejected an existing project name. No application connected to host PostgreSQL.
 
 The [local harness](verification/local.cjs) copied required inputs into a new directory without host node_modules, Maven caches, Python environments, compiled output or a real environment file. It passed `docker compose config --quiet` with process-only values and built all four services. A separate Maven build-stage image ran the full suite against an empty database cloned before backend startup. This tests a clean source directory and empty data volume on a machine with cached Docker layers. It does not simulate an offline or cache-free OS installation.
 
-| Final project `mqday10-ce25a830` | Measured result |
+| Earlier project `mqday10-ce25a830` | Measured result |
 | --- | --- |
 | Compose build / test stage export | 31.867 s / 2.162 s |
 | PostgreSQL initialization through healthy | 11.510 s |

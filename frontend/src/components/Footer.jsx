@@ -1,7 +1,15 @@
 import { Link } from 'react-router-dom'
+import { beta } from '../beta/config'
 import { ShieldCheck, HeartPulse, PhoneCall, Mail, MapPin } from 'lucide-react'
 
 function Footer() {
+  if (beta) return (
+    <footer className="border-t border-slate-200 bg-white p-6 text-center text-sm leading-6 text-slate-600">
+      <Link to="/" className="font-bold text-[#123b70]">Testing guide</Link>
+      <Link to="/feedback" className="ml-5 font-bold text-teal-700">Give Feedback</Link>
+      <p className="mt-2">Academic simulation only. No diagnosis or real care. In an emergency, contact local emergency services immediately.</p>
+    </footer>
+  )
   return (
     <footer className="border-t border-slate-200 bg-[#FFFFFF] text-slate-700">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">

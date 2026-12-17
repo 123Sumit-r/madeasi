@@ -1,5 +1,7 @@
 # MADEASI
 
+**Day 11 · V1.0.0-beta.1** — [Local beta setup](PUBLIC_BETA_SETUP_GUIDE.md) · [Verification and verdicts](DAY_11_COMPLETION_REPORT.md) · [Security gates](BETA_SECURITY_REPORT.md) · [Feedback guide](FEEDBACK_SYSTEM_GUIDE.md). The isolated beta uses synthetic accounts only. External access is off. Existing V1.0.0 instructions below apply to the original local environment.
+
 **MADEASI – Unified Digital Healthcare Platform**  
 *One Identity. Every Health Journey.* (Pronounced: *Ma-Day-Ah-See*)
 
@@ -46,9 +48,9 @@ Direct development uses the following tools. The Compose stack only needs Docker
 
 ## Getting Started
 
-> **17 December 2026 · Day 9 · Local release candidate**
+> **17 December 2026 · Day 10 · V1.0.0 local candidate**
 >
-> The containerized four-role demonstration has been exercised with synthetic data. See the [release verdict](FINAL_VERIFICATION_REPORT.md), [Day 9 results](DAY_9_COMPLETION_REPORT.md), [security checks](SECURITY_VERIFICATION_REPORT.md), [timings](PERFORMANCE_TEST_REPORT.md) and [Day 10 checklist](REMAINING_TASKS.md). Production approval remains open.
+> Start with the [Day 10 report](DAY_10_COMPLETION_REPORT.md), [installation instructions](INSTALLATION_GUIDE.md) and [four-role demo](DEMO_GUIDE.md). Use synthetic records only. [Performance](PERFORMANCE_TEST_REPORT.md), [security checks](SECURITY_VERIFICATION_REPORT.md) and [open decisions](REMAINING_TASKS.md) define the release limits.
 
 ### Local Docker Desktop
 

@@ -1,5 +1,19 @@
 # MADEASI changelog
 
+## V1.0.0-beta.1 · 17 December 2026 · Day 11
+
+- Added separate local tester and QA Compose projects, generated keys, fictional provider schedules, patient onboarding and restricted simulation inputs.
+- Added a beta-only feedback API, migration, five ratings, administrator review, duplicate prevention and expiry.
+- Added loopback Nginx controls, an inactive invite-only tunnel template, verification scripts and [local results](DAY_11_COMPLETION_REPORT.md). The prepared V1.0.0 archive is unchanged.
+
+## V1.0.0 local candidate · 17 December 2026 · Day 10
+
+- Restricted public registration to patients. Staff creation uses the system administrator API. Tightened role linkage, access to patient history and audit queries, and consent scope and expiration checks.
+- Reused the configured JWT parser and verified each signed token once per request. The filter checks current account status and matches the verified subject and expiration after the database lookup.
+- Reduced authorization work on queue reads. Doctors must match the requested doctor and hospital in one ownership query. Hospital administrators still require ownership of the hospital. Availability continues to require authentication.
+- Constrained Python runtime versions, updated container build inputs and moved Nginx to its unprivileged port. The host ports remain 5173 and 8080 on loopback.
+- Added local load diagnostics, a sustained 25-user run, access checks, isolated restore and rollback rehearsals and a verified source package. See [Day 10](DAY_10_COMPLETION_REPORT.md).
+
 ## V1.0 release candidate · 17 December 2026 · Day 9
 
 ### Fixed

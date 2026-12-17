@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import Footer from '../../components/Footer'
 import Navbar from '../../components/Navbar'
 import { useAuth } from '../../context/useAuth'
+import { beta } from '../../beta/config'
+import { FeedbackAdmin } from '../../beta/Feedback'
 import {
   loadSystemAdminData,
   updateUserActiveStatus,
@@ -100,6 +102,7 @@ function SystemAdminDashboard() {
             <p className="mt-1 text-sm text-teal-100">Signed in as {user?.email}</p>
           </div>
 
+          {beta && <FeedbackAdmin />}
           {error && (
             <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
               {error}

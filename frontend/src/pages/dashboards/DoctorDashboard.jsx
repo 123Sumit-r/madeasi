@@ -1,3 +1,4 @@
+import { beta } from '../../beta/config'
 import { useEffect, useState } from 'react'
 import Footer from '../../components/Footer'
 import Navbar from '../../components/Navbar'
@@ -359,7 +360,7 @@ function DoctorDashboard() {
                     </div>
                   ) : null}
 
-                  <div className="mt-6 grid gap-6 lg:grid-cols-2">
+                  {!beta && <div className="mt-6 grid gap-6 lg:grid-cols-2">
                     <form onSubmit={handleSaveHealthRecord} className="space-y-3">
                       <h3 className="text-sm font-bold text-slate-900">
                         Create Clinical Health Record
@@ -482,7 +483,7 @@ function DoctorDashboard() {
                         {orderingReport ? 'Ordering...' : 'Order Diagnostic Test'}
                       </button>
                     </form>
-                  </div>
+                  </div>}
                 </section>
               )}
 

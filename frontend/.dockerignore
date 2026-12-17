@@ -4,6 +4,7 @@
 !index.html
 !vite.config.js
 !nginx.conf
+!nginx.beta.conf
 !public/
 !src/
 **/.env*

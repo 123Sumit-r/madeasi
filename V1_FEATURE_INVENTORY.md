@@ -1,6 +1,6 @@
 # MADEASI V1.0.0 feature freeze
 
-The 17 December 2026 freeze covers a local, synthetic four-dashboard demonstration. The classifications describe the evidence for each action. An API or form alone is insufficient evidence of an end-to-end workflow. See [verification](FINAL_VERIFICATION_REPORT.md) and [test counts](docs/day-10/maven.txt).
+The 17 December 2026 freeze covers a local, synthetic four-dashboard demonstration. The classifications describe the evidence for each action. An API or form alone is insufficient evidence of an end-to-end workflow. See [verification](FINAL_VERIFICATION_REPORT.md) and [test counts](docs/day-10/mqday10-1455392be987/maven.txt).
 
 | Area and capability | Classification | Evidence or boundary |
 | --- | --- | --- |

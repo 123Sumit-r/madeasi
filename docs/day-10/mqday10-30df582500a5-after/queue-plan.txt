@@ -1,0 +1,12 @@
+Sort  (cost=1.01..1.01 rows=1 width=275) (actual time=0.060..0.062 rows=16 loops=1)
+  Sort Key: priority_level, token_number
+  Sort Method: quicksort  Memory: 27kB
+  Buffers: shared hit=7
+  ->  Seq Scan on appointments  (cost=0.00..1.00 rows=1 width=275) (actual time=0.012..0.016 rows=16 loops=1)
+        Filter: ((hospital_id = 2) AND (doctor_id = 2) AND (appointment_date = '2026-12-19'::date) AND ((status)::text = ANY ('{BOOKED,WAITING,IN_CONSULTATION}'::text[])))
+        Rows Removed by Filter: 10
+        Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=292
+Planning Time: 2.069 ms
+Execution Time: 0.098 ms

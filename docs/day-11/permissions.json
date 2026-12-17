@@ -1,0 +1,27 @@
+﻿[
+    {
+        "item":  ".env.beta",
+        "protected":  true,
+        "ownerAndSystemOnly":  true
+    },
+    {
+        "item":  ".env.beta-qa",
+        "protected":  true,
+        "ownerAndSystemOnly":  true
+    },
+    {
+        "item":  ".beta-private",
+        "protected":  true,
+        "ownerAndSystemOnly":  true
+    },
+    {
+        "item":  ".beta-private/madeasi-beta1.json",
+        "protected":  true,
+        "ownerAndSystemOnly":  true
+    },
+    {
+        "item":  ".beta-private/madeasi-beta1-qa.json",
+        "protected":  true,
+        "ownerAndSystemOnly":  true
+    }
+]

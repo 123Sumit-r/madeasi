@@ -70,7 +70,7 @@ public class AppointmentController {
     }
 
     @GetMapping("/availability")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.isHospitalAdmin(authentication, #hospitalId) or @authz.isDoctorInHospital(authentication, #doctorId, #hospitalId) or isAuthenticated()")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<List<LocalTime>> getAvailableSlots(
             @RequestParam Long hospitalId,
             @RequestParam Long doctorId,
@@ -95,7 +95,7 @@ public class AppointmentController {
     }
 
     @GetMapping("/queue")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.isHospitalAdmin(authentication, #hospitalId) or @authz.isDoctorInHospital(authentication, #doctorId, #hospitalId)")
+    @PreAuthorize("@authz.canReadDoctorQueue(authentication, #doctorId, #hospitalId)")
     public ResponseEntity<List<AppointmentResponse>> getDoctorQueue(
             @RequestParam Long hospitalId,
             @RequestParam Long doctorId,
@@ -121,7 +121,7 @@ public class AppointmentController {
     }
 
     @GetMapping("/queue/count")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.isHospitalAdmin(authentication, #hospitalId) or @authz.isDoctorInHospital(authentication, #doctorId, #hospitalId)")
+    @PreAuthorize("@authz.canReadDoctorQueue(authentication, #doctorId, #hospitalId)")
     public ResponseEntity<Map<String, Long>> countDoctorAppointmentsByStatus(
             @RequestParam Long hospitalId,
             @RequestParam Long doctorId,

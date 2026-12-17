@@ -1,0 +1,61 @@
+{
+  "at": "2026-12-17T18:18:07.902Z",
+  "origin": "http://127.0.0.1:18111",
+  "releaseSHA256": "449631567f339f194c0d17fbd0b8cfb7fd00d659ad4f875643358b3ac126486d",
+  "restartVerified": true,
+  "volumeCountUnchanged": 10,
+  "qaAppLayersAndCommandMatch": true,
+  "qaPostgresBinaryAndEntrypointMatch": true,
+  "services": {
+    "backend": {
+      "image": "sha256:f1a2791f065f7e2443831b0769c7241bb0d529e0de52cd3214e559d772126a06",
+      "qaImage": "sha256:22ec5e5c493a246ab0662d67d7449ed67c884c64b603c9ba4c2725fe15c50fbf",
+      "healthy": true,
+      "ports": {},
+      "networks": [
+        "madeasi-beta1_private"
+      ]
+    },
+    "postgres": {
+      "image": "sha256:1fe8c199caed20b5f0ef9c0364015876e77695b82834a9d50a238bc22a212d63",
+      "qaImage": "sha256:9638ae22e1cee6ba3d083fa3a979e07330e0d3edc4ca941302c63df7c3a44aea",
+      "healthy": true,
+      "ports": {},
+      "networks": [
+        "madeasi-beta1_private"
+      ]
+    },
+    "frontend": {
+      "image": "sha256:81234b2ba08fc179248a06f6f94100bbc715edb5851548ad8ba57aaea2ca7f8e",
+      "qaImage": "sha256:f19adf87d610c64c2e6be4323ad222dbe12d4bd898471d85a377a4107d1d95b1",
+      "healthy": true,
+      "ports": {
+        "8081/tcp": [
+          {
+            "HostIp": "127.0.0.1",
+            "HostPort": "18111"
+          }
+        ]
+      },
+      "networks": [
+        "madeasi-beta1_edge",
+        "madeasi-beta1_private"
+      ]
+    },
+    "ai-service": {
+      "image": "sha256:8026e073888e8f14f75ae0c318e28cefd746dd6bbe67b0c9dc14783cc306147f",
+      "qaImage": "sha256:95ecdebdce048f89b27526590a0c295d123598bd1a61803498396053c36adb39",
+      "healthy": true,
+      "ports": {},
+      "networks": [
+        "madeasi-beta1_private"
+      ]
+    }
+  },
+  "counts": "5|15|15|0|0",
+  "root": 200,
+  "inbox": 401,
+  "actuator": 404,
+  "privateNetwork": true,
+  "volume": "madeasi-beta1_records"
+}

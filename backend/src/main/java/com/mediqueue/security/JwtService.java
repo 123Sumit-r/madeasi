@@ -2,6 +2,7 @@ package com.mediqueue.security;
 
 import com.mediqueue.entity.User;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.io.DecodingException;
@@ -20,12 +21,14 @@ public class JwtService {
     private static final Logger log = LoggerFactory.getLogger(JwtService.class);
 
     private final SecretKey signingKey;
+    private final JwtParser parser;
     private final long expirationMs;
 
     public JwtService(
             @Value("${app.jwt.secret:}") String jwtSecret,
             @Value("${app.jwt.expiration-ms:86400000}") long expirationMs) {
         this.signingKey = buildSigningKey(jwtSecret);
+        this.parser = Jwts.parser().verifyWith(signingKey).build();
         this.expirationMs = expirationMs;
     }
 
@@ -78,7 +81,10 @@ public class JwtService {
     }
 
     public boolean isTokenValid(String token, String expectedUsername) {
-        Claims claims = parseClaims(token);
+        return matchesUser(parseClaims(token), expectedUsername);
+    }
+
+    boolean matchesUser(Claims claims, String expectedUsername) {
         String subject = claims.getSubject();
         Date expiration = claims.getExpiration();
         return subject != null
@@ -91,11 +97,7 @@ public class JwtService {
         return expirationMs;
     }
 
-    private Claims parseClaims(String token) {
-        return Jwts.parser()
-                .verifyWith(signingKey)
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
+    Claims parseClaims(String token) {
+        return parser.parseSignedClaims(token).getPayload();
     }
 }

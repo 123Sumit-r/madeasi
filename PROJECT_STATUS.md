@@ -1,17 +1,21 @@
 # MADEASI / MediQueue V1.0 status
 
-**17 December 2026 · Day 9 · Target 15 January 2027**
+**17 December 2026 · Day 11** — The separate [V1.0.0-beta.1 candidate](DAY_11_COMPLETION_REPORT.md) runs locally on loopback. Verification covered 118 automated tests, 40 viewport checks and 7,355 requests with zero errors. The [security review](BETA_SECURITY_REPORT.md) and owner approval gates apply before any external session. No public URL exists.
 
-**Local release candidate verified for a synthetic demonstration. Production sign-off remains open.** The Docker blocker is resolved. The Day 9 stack used a new volume, the production frontend build behind Nginx, Spring Boot 4.2.0, PostgreSQL 17.12 and FastAPI on Python 3.12.
+## Preserved Day 10 status
+
+**17 December 2026 · Day 10 · Target 15 January 2027**
+
+**Local release candidate for a synthetic demonstration. Production sign-off remains open.** See the [Day 10 report](DAY_10_COMPLETION_REPORT.md) for the optimized build, verification and release limits.
 
 | Area | Status |
 | --- | --- |
-| Regression | [Day 9 replay](DAY_9_COMPLETION_REPORT.md#current-build-replay) passed 103 backend, 4 frontend and 5 AI tests. Lint and frontend build passed. |
+| Regression | [112/112](TEST_REPORT.md) passed, including 103 backend, 4 frontend and 5 AI tests. Lint and frontend build passed. |
 | Browser | Patient, doctor, hospital administrator and system administrator workflows passed in Chrome. 40 layout checks and 21 masked screenshots. |
 | Data integrity | Concurrent booking protection, stale conflict, cancellation and reuse, plus persistence across a four-service restart verified locally. |
-| Release risk | The 25-user burst exceeded the provisional 300 ms p95 target. Staff onboarding, cross-hospital access, production operations and external providers still need review. |
+| Release risk | The [latency investigation](PERFORMANCE_TEST_REPORT.md) found host timing variability. Staff onboarding, cross-hospital access, production operations and external providers still need review. |
 
-[Day 9 results](DAY_9_COMPLETION_REPORT.md) · [Final verdict](FINAL_VERIFICATION_REPORT.md) · [Day 10 tasks](REMAINING_TASKS.md) · [Changelog](CHANGELOG.md)
+[Day 10 results](DAY_10_COMPLETION_REPORT.md) · [Final verdict](FINAL_VERIFICATION_REPORT.md) · [Open work](REMAINING_TASKS.md) · [Changelog](CHANGELOG.md)
 
 <details>
 <summary>Historical Day 8 snapshot</summary>

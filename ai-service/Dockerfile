@@ -3,6 +3,8 @@ WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 COPY requirements.txt constraints-linux.txt ./
 RUN pip install --no-cache-dir -r requirements.txt -c constraints-linux.txt
+ARG BETA_RUNTIME=false
+RUN if [ "$BETA_RUNTIME" = "true" ]; then python -m pip uninstall -y pip; fi
 COPY app ./app
 RUN adduser -D -u 10001 aiuser
 USER 10001

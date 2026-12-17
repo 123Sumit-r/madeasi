@@ -1,0 +1,2 @@
+﻿Git file list 3040 excluded Maven cache 2573
+Inspected items 507 flags 0 []

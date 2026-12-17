@@ -1,0 +1,4 @@
+﻿PASS staff denial, administrative writes, four-role queue and restricted audit matrix
+PASS cross-patient, unrelated hospital admin, role linkage, password storage and fractional slot checks
+PASS origin preflight and four headers
+Fixture cleanup verified

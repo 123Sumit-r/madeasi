@@ -11,15 +11,20 @@ import DoctorDashboard from './pages/dashboards/DoctorDashboard'
 import HospitalAdminDashboard from './pages/dashboards/HospitalAdminDashboard'
 import SystemAdminDashboard from './pages/dashboards/SystemAdminDashboard'
 import NotFound from './pages/NotFound'
+import { beta } from './beta/config'
+import { Banner, DemoRegister, Welcome } from './beta/Welcome'
+import { Feedback } from './beta/Feedback'
 
 function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        {beta && <Banner />}
         <Routes>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={beta ? <Welcome /> : <Home />} />
+          {beta && <Route path="/feedback" element={<ProtectedRoute><Feedback /></ProtectedRoute>} />}
           <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
+          <Route path="/register" element={beta ? <DemoRegister /> : <Register />} />
           <Route
             path="/profile"
             element={

@@ -1,0 +1,78 @@
+{
+  "at": "2026-12-17T18:14:46.486Z",
+  "tool": "Docker Scout cves, local images",
+  "images": {
+    "backend": {
+      "id": "sha256:f1a2791f065f7e2443831b0769c7241bb0d529e0de52cd3214e559d772126a06",
+      "user": "10001",
+      "ports": {},
+      "readOnly": true,
+      "privileged": false,
+      "drop": [
+        "ALL"
+      ],
+      "resultCount": 0,
+      "findings": []
+    },
+    "ai-service": {
+      "id": "sha256:8026e073888e8f14f75ae0c318e28cefd746dd6bbe67b0c9dc14783cc306147f",
+      "user": "10001",
+      "ports": {},
+      "readOnly": true,
+      "privileged": false,
+      "drop": [
+        "ALL"
+      ],
+      "resultCount": 0,
+      "findings": []
+    },
+    "postgres": {
+      "id": "sha256:1fe8c199caed20b5f0ef9c0364015876e77695b82834a9d50a238bc22a212d63",
+      "user": "postgres",
+      "ports": {},
+      "readOnly": false,
+      "privileged": false,
+      "drop": null,
+      "resultCount": 0,
+      "findings": []
+    },
+    "frontend": {
+      "id": "sha256:81234b2ba08fc179248a06f6f94100bbc715edb5851548ad8ba57aaea2ca7f8e",
+      "user": "nginx",
+      "ports": {
+        "8081/tcp": [
+          {
+            "HostIp": "127.0.0.1",
+            "HostPort": "18111"
+          }
+        ]
+      },
+      "readOnly": true,
+      "privileged": false,
+      "drop": [
+        "ALL"
+      ],
+      "resultCount": 0,
+      "findings": []
+    }
+  },
+  "version": "version: v1.28.0",
+  "npm": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "dependencies": {
+      "prod": 11,
+      "dev": 96,
+      "optional": 66,
+      "peer": 0,
+      "peerOptional": 0,
+      "total": 106
+    }
+  }
+}

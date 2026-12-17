@@ -1,0 +1,6 @@
+﻿Compose 32794 ms
+NAME                                IMAGE                             COMMAND                  SERVICE      CREATED          STATUS                    PORTS
+mqday10-1455392be987-ai-service-1   mqday10-1455392be987-ai-service   "uvicorn app.main:ap…"   ai-service   33 seconds ago   Up 32 seconds (healthy)   8000/tcp
+mqday10-1455392be987-backend-1      mqday10-1455392be987-backend      "java -jar /app/app.…"   backend      33 seconds ago   Up 21 seconds (healthy)   127.0.0.1:8080->8080/tcp
+mqday10-1455392be987-frontend-1     mqday10-1455392be987-frontend     "nginx -g 'daemon of…"   frontend     33 seconds ago   Up 10 seconds (healthy)   127.0.0.1:5173->8081/tcp
+mqday10-1455392be987-postgres-1     mqday10-1455392be987-postgres     "docker-entrypoint.s…"   postgres     2 minutes ago    Up 2 minutes (healthy)    5432/tcp

@@ -2,15 +2,15 @@
 
 **Decision — proceed with a local synthetic demonstration. Hold external release.**
 
-The tested Windows Docker Desktop stack passed the application and persistence checks. The current evidence supports the four-role academic demo. A queue latency outlier and outstanding operational, staff access and clinical decisions prevent an unconditional release claim.
+The Windows Docker Desktop stack passed the application, persistence and sustained load checks for the four-role demonstration. The [Day 10 report](DAY_10_COMPLETION_REPORT.md) covers the candidate, evidence and release limits.
 
 | Evidence | Result |
 | --- | --- |
-| [Regression](DAY_9_COMPLETION_REPORT.md#current-build-replay) | 112/112 passed on the current build with no failures, errors or skips. |
-| [Compose](DOCKER_VERIFICATION_REPORT.md) | Four locally built services passed health checks. The Day 9 replay verified persistence through a 43.19 s restart. |
-| [Chrome](DAY_9_COMPLETION_REPORT.md#current-build-replay) | Four dashboards, access restrictions, registration, logout, appointment lifecycle, queue controls, live triage, 40 responsive checks and 21 captures. |
+| [Regression](TEST_REPORT.md) | 112/112 passed on the current build with no failures, errors or skips. |
+| [Compose](DOCKER_VERIFICATION_REPORT.md) | Four locally built services passed health checks. [Restore and rollback](docs/day-10/mqday10-1455392be987/restore.txt) passed on the isolated copy. |
+| [Chrome](docs/day-10/mqday10-1455392be987/browser.txt) | Four dashboards, access restrictions, registration, logout, appointment lifecycle, queue controls, live triage, 40 responsive checks and [21 captures](docs/screenshots/mqday10-1455392be987/). |
 | [Security](SECURITY_VERIFICATION_REPORT.md) | Tested authentication, disabled accounts, authorization, CORS, headers and isolation passed. Independent review remains open. |
-| [Performance](PERFORMANCE_TEST_REPORT.md) | All 450 requests in the short replay finished under 300 ms. The separate 25-user burst reached 329.13 ms p95. Capacity and a guaranteed latency ceiling remain unverified. |
+| [Performance](PERFORMANCE_TEST_REPORT.md) | The 450-request comparison passed. The optimized build served 28,139 requests in five minutes with 25 users, zero errors and 23.91 ms p95. |
 
 The [Day 10 checklist](REMAINING_TASKS.md) separates local release work from production readiness. No external deployment, GitHub push or real patient testing was performed.
 

@@ -197,16 +197,26 @@ public class AccessControlService {
                 .orElse(false);
     }
 
+    public boolean canReadDoctorQueue(Authentication auth, Long doctorId, Long hospitalId) {
+        if (isSystemAdmin(auth)) {
+            return true;
+        }
+        if (doctorId == null || hospitalId == null) {
+            return false;
+        }
+        if (hasRole(auth, "ROLE_HOSPITAL_ADMIN")) {
+            return isHospitalAdmin(auth, hospitalId);
+        }
+        return isDoctorInHospital(auth, doctorId, hospitalId);
+    }
+
     public boolean isDoctorInHospital(Authentication auth, Long doctorId, Long hospitalId) {
         if (isSystemAdmin(auth)) {
             return true;
         }
-        if (doctorId == null || hospitalId == null || !isDoctorOwner(auth, doctorId)) {
-            return false;
-        }
-        return doctorRepository.findById(doctorId)
-                .map(doc -> doc.getHospital() != null && hospitalId.equals(doc.getHospital().getId()))
-                .orElse(false);
+        String email = emailOf(auth);
+        return doctorId != null && hospitalId != null && email != null && hasRole(auth, "ROLE_DOCTOR")
+                && doctorRepository.existsByIdAndHospitalIdAndUserEmailIgnoreCase(doctorId, hospitalId, email);
     }
 
     public boolean isAnyDoctorAtHospital(Authentication auth, Long hospitalId) {

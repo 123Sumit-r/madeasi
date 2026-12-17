@@ -80,13 +80,15 @@ if ($LASTEXITCODE) { throw 'Installation or regression failed' }
 node verification/local.cjs start
 if ($LASTEXITCODE) { throw 'Readiness failed' }
 node verification/recovery.cjs
-node verification/performance.cjs
+node verification/performance.cjs sustained
 node verification/security.cjs
 ```
 
 Run each step individually. Stop on a nonzero exit. The harness stages an allowlisted build tree in `.verification-logs/clean-<id>`, checks collisions, generates secrets, builds images, starts a new database, clones the empty UI schema for Maven, then starts the app. It records no plaintext credential file. Scripts recover test connection settings in memory from the named local containers. A Docker administrator can inspect these settings. Keep raw logs private.
 
-Complete the [restore and rollback check](ROLLBACK_GUIDE.md) with a known prior local image, then run `node frontend/e2e/day8.cjs` as described in the [demo guide](DEMO_GUIDE.md). Verification scripts expect empty fixture tables and must run serially. Each uses scoped synthetic cleanup. Run in a separate extraction to preserve the supplied evidence. If interrupted, use a new project identifier and retain the interrupted volume for inspection.
+Complete the [restore and rollback check](ROLLBACK_GUIDE.md) with a known prior local image, then run `node frontend/e2e/day8.cjs` as described in the [demo guide](DEMO_GUIDE.md). Run `node verification/local.cjs verify-clean` to check the UI and Maven databases. The restored copy intentionally retains its synthetic rows. Scripts expect empty fixture tables and must run serially. If interrupted, use a new project identifier and retain the interrupted volume for inspection.
+
+The sustained workload runs the 450-request comparison, then 25 users for five minutes. Omit `sustained` for the earlier 5/10/25 schedule. Maven summaries go to `docs/day-10/<project>/` and timing data to `docs/day-10/<project>-<mode>/`. Run from a clean extraction to preserve previous evidence. See the [diagnostic comparison](PERFORMANCE_TEST_REPORT.md#isolating-the-delay) for the separate instrumented run.
 
 ### Additional suites and shutdown
 
@@ -109,3 +111,15 @@ docker stop "$env:E2E_PROJECT-frontend-1" "$env:E2E_PROJECT-backend-1" "$env:E2E
 ```
 
 For a startup failure, check `docker ps -a` and the affected health probe. A running container may still be starting. For Nginx, run `docker exec "$env:E2E_PROJECT-frontend-1" nginx -t`. Existing database volumes do not reapply initialization or password changes. Use another fresh project rather than clearing an existing volume. This package is for loopback demonstrations only.
+
+## C. Verify the source package
+
+Keep the supplied SHA-256 sidecar with the ZIP. From the directory containing both files, check the digest before extraction.
+
+```powershell
+$zip='MADEASI-V1.0.0-local.zip'
+$expected=((Get-Content -Raw "$zip.sha256") -split '\s+')[0]
+if ((Get-FileHash -Algorithm SHA256 $zip).Hash -ne $expected) { throw 'Package digest mismatch' }
+```
+
+To rebuild from a reviewed source tree, run `./verification/package.ps1` from PowerShell. The script selects source, documentation, evidence, test scripts and blank environment templates. It checks every entry against the local file hash and creates the ZIP and sidecar in `release/`. Use a new `-Name` to keep a previous archive. File timestamps are preserved, so different extractions can produce different ZIP hashes. Verify the checksum for the exact archive being used.

@@ -1,0 +1,13 @@
+# Template only. Copy outside the repository after owner approval.
+tunnel: REPLACE_TUNNEL_UUID
+credentials-file: 'C:\Users\REPLACE_USER\.cloudflared\REPLACE_TUNNEL_UUID.json'
+ingress:
+  - hostname: beta.example.invalid
+    service: http://127.0.0.1:18111
+    originRequest:
+      access:
+        required: true
+        teamName: REPLACE_ACCESS_TEAM
+        audTag:
+          - REPLACE_APPLICATION_AUD
+  - service: http_status:404

@@ -16,6 +16,9 @@ import {
   searchHospitals,
 } from '../../services/dashboardService'
 
+import { beta, demoSymptoms } from '../../beta/config'
+import { FeedbackLink } from '../../beta/Welcome'
+
 const todayIso = () => new Date().toISOString().split('T')[0]
 
 const formatSlotLabel = (slot) => (slot ? String(slot).slice(0, 5) : 'Walk-in')
@@ -187,7 +190,7 @@ function PatientDashboard() {
         slotTime: bookingForm.slotTime || null,
         appointmentType: bookingForm.appointmentType,
         isEmergencyPriority: bookingForm.appointmentType === 'EMERGENCY_PRIORITY',
-        chiefComplaint: bookingForm.chiefComplaint.trim() || 'General consultation',
+        chiefComplaint: beta ? 'Demo visit' : bookingForm.chiefComplaint.trim() || 'General consultation',
       })
       await refreshDashboard()
       await handleDoctorOrDateChange(
@@ -381,6 +384,7 @@ function PatientDashboard() {
             <p className="mt-1 text-sm text-teal-100">
               MADEASI Health ID: {data?.patient?.madeasiHealthId || 'Profile initializing'}
             </p>
+            {beta && <div className="mt-4"><FeedbackLink light /></div>}
           </div>
 
           {error && (
@@ -443,7 +447,7 @@ function PatientDashboard() {
                     Book Outpatient Appointment
                   </h2>
                   <p className="mt-1 text-xs text-slate-500">
-                    Search verified hospitals, pick an available doctor, and reserve an open slot.
+                    {beta ? 'Fictional providers · Daily 09:00–17:00 · 30-minute demo visits.' : 'Search verified hospitals, pick an available doctor, and reserve an open slot.'}
                   </p>
 
                   <form onSubmit={handleHospitalSearch} className="mt-4 flex gap-2">
@@ -605,16 +609,17 @@ function PatientDashboard() {
                           <option value="REGULAR_OPD">Regular OPD</option>
                           <option value="FOLLOW_UP">Follow-Up</option>
                           <option value="TELECONSULT">Teleconsult</option>
-                          <option value="EMERGENCY_PRIORITY">Emergency Priority</option>
+                          {!beta && <option value="EMERGENCY_PRIORITY">Emergency Priority</option>}
                         </select>
                       </div>
                       <div>
                         <label className="block text-xs font-semibold text-slate-600">
-                          Chief Complaint
+                          {beta ? 'Simulation' : 'Chief Complaint'}
                         </label>
                         <input
                           type="text"
-                          value={bookingForm.chiefComplaint}
+                          readOnly={beta}
+                          value={beta ? 'Demo visit' : bookingForm.chiefComplaint}
                           onChange={(e) =>
                             setBookingForm((prev) => ({
                               ...prev,
@@ -648,7 +653,7 @@ function PatientDashboard() {
                     AI Preliminary Symptom Triage
                   </h2>
                   <p className="mt-1 text-xs text-slate-500">
-                    Provides non-diagnostic routing guidance and urgency estimation only.
+                    {beta ? 'Fictional examples only. This is not a diagnosis. Never use this tool for medical decisions. For an emergency, contact local emergency services immediately.' : 'Provides non-diagnostic routing guidance and urgency estimation only.'}
                   </p>
 
                   <form onSubmit={handleAssessTriage} className="mt-4 space-y-3">
@@ -656,7 +661,11 @@ function PatientDashboard() {
                       <label className="block text-xs font-semibold text-slate-600">
                         Symptoms Description
                       </label>
-                      <textarea
+                      {beta ? <select aria-label="Fictional symptoms" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                        value={triageForm.symptoms} onChange={e=>setTriageForm(prev=>({...prev,symptoms:e.target.value}))}>
+                        <option value="">Choose a fictional example</option>
+                        {demoSymptoms.map(s=><option key={s}>{s}</option>)}
+                      </select> : <textarea
                         rows={3}
                         value={triageForm.symptoms}
                         onChange={(e) =>
@@ -664,7 +673,7 @@ function PatientDashboard() {
                         }
                         placeholder="Describe symptoms and onset (no personal identifiers needed)..."
                         className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                      />
+                      />}
                     </div>
 
                     <div className="grid gap-3 sm:grid-cols-3">
@@ -908,7 +917,7 @@ function PatientDashboard() {
                   <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">
                     Data Sharing Consents
                   </h2>
-                  <form onSubmit={handleGrantConsent} className="mt-3 flex flex-wrap gap-2">
+                  {!beta && <form onSubmit={handleGrantConsent} className="mt-3 flex flex-wrap gap-2">
                     <select
                       value={consentForm.hospitalId}
                       onChange={(e) =>
@@ -942,7 +951,7 @@ function PatientDashboard() {
                     >
                       {consentBusy ? 'Granting...' : 'Grant'}
                     </button>
-                  </form>
+                  </form>}
 
                   {consents.length === 0 ? (
                     <p className="mt-3 text-sm text-slate-500">No hospital consents granted.</p>

@@ -1,0 +1,9 @@
+﻿dump 178 ms
+Archive bytes 74612 SHA256 0f4e49416916f97e3f96e7bdbceba1138a4860f07eb60af81550a4a97e50c136
+restore 199 ms
+Identical rows and schema, 33 validated FKs ai_triage_logs=1 appointments=1 audit_logs=1 diagnostic_reports=0 doctors=1 feedback=0 health_records=0 hospital_services=0 hospitals=1 notifications=0 patient_consents=0 patients=1 payments=0 users=4
+candidate sha256:57b455630f7775eff6eeab036d44d877b1ae5bf4ef62aeb12dea662c87c15361 6936 ms to startup 14072 ms through probes UP, doctor login, queue and configured TTL verified
+rollback sha256:010c18a289356f58313019da84249c36da9b40a10c653a9ff113c4275629f696 10527 ms to startup 11763 ms through probes UP, doctor login, queue and configured TTL verified
+return sha256:57b455630f7775eff6eeab036d44d877b1ae5bf4ef62aeb12dea662c87c15361 10573 ms to startup 11690 ms through probes UP, doctor login, queue and configured TTL verified
+Original test application still serving
+Fixture cleanup verified

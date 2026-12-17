@@ -1,5 +1,6 @@
 package com.mediqueue.security;
 
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -44,10 +45,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         try {
-            String subject = jwtService.extractSubject(token);
+            Claims claims = jwtService.parseClaims(token);
+            String subject = claims.getSubject();
             if (subject != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                 UserDetails userDetails = userDetailsService.loadUserByUsername(subject);
-                if (userDetails.isEnabled() && jwtService.isTokenValid(token, userDetails.getUsername())) {
+                if (userDetails.isEnabled() && jwtService.matchesUser(claims, userDetails.getUsername())) {
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(
                                     userDetails,

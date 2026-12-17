@@ -1,0 +1,835 @@
+[
+  {
+    "vu": 5,
+    "duration": 30.11,
+    "errors": 0,
+    "aborted": false,
+    "n": 560,
+    "min": 1.09,
+    "median": 11.8,
+    "p95": 26.76,
+    "p99": 40.8,
+    "max": 49.48,
+    "slow": 0,
+    "rps": 18.6,
+    "perRoute": {
+      "queue": {
+        "n": 224,
+        "min": 6.76,
+        "median": 14.89,
+        "p95": 30.68,
+        "p99": 46.13,
+        "max": 49.48,
+        "slow": 0
+      },
+      "identity": {
+        "n": 112,
+        "min": 5.75,
+        "median": 11.07,
+        "p95": 21.21,
+        "p99": 30.9,
+        "max": 40.8,
+        "slow": 0
+      },
+      "profile": {
+        "n": 112,
+        "min": 6.6,
+        "median": 13.01,
+        "p95": 27.31,
+        "p99": 34.66,
+        "max": 40.04,
+        "slow": 0
+      },
+      "html": {
+        "n": 112,
+        "min": 1.09,
+        "median": 3.6,
+        "p95": 10.62,
+        "p99": 11.65,
+        "max": 15.82,
+        "slow": 0
+      }
+    },
+    "samples": [
+      {
+        "at": "2026-12-17T18:10:30.930Z",
+        "services": [
+          {
+            "name": "madeasi-beta1-qa-frontend-1",
+            "cpu": 4.65,
+            "mib": 4.26
+          },
+          {
+            "name": "madeasi-beta1-qa-backend-1",
+            "cpu": 48.46,
+            "mib": 376
+          },
+          {
+            "name": "madeasi-beta1-qa-postgres-1",
+            "cpu": 3.47,
+            "mib": 118.1
+          },
+          {
+            "name": "madeasi-beta1-qa-ai-service-1",
+            "cpu": 0.17,
+            "mib": 37.73
+          }
+        ],
+        "cpu": 56.75,
+        "mib": 536.09,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          0.04,
+          2323.91
+        ]
+      },
+      {
+        "at": "2026-12-17T18:10:38.318Z",
+        "services": [
+          {
+            "name": "madeasi-beta1-qa-frontend-1",
+            "cpu": 0.74,
+            "mib": 4.3
+          },
+          {
+            "name": "madeasi-beta1-qa-backend-1",
+            "cpu": 37.7,
+            "mib": 374.8
+          },
+          {
+            "name": "madeasi-beta1-qa-postgres-1",
+            "cpu": 1.24,
+            "mib": 118.9
+          },
+          {
+            "name": "madeasi-beta1-qa-ai-service-1",
+            "cpu": 0.17,
+            "mib": 37.7
+          }
+        ],
+        "cpu": 39.85,
+        "mib": 535.7,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          7368.47,
+          9711.59
+        ]
+      },
+      {
+        "at": "2026-12-17T18:10:45.674Z",
+        "services": [
+          {
+            "name": "madeasi-beta1-qa-frontend-1",
+            "cpu": 1.03,
+            "mib": 5.18
+          },
+          {
+            "name": "madeasi-beta1-qa-backend-1",
+            "cpu": 39.06,
+            "mib": 396.6
+          },
+          {
+            "name": "madeasi-beta1-qa-postgres-1",
+            "cpu": 2.28,
+            "mib": 118.6
+          },
+          {
+            "name": "madeasi-beta1-qa-ai-service-1",
+            "cpu": 11.6,
+            "mib": 38.09
+          }
+        ],
+        "cpu": 53.97,
+        "mib": 558.47,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          14748.13,
+          17067.19
+        ]
+      },
+      {
+        "at": "2026-12-17T18:10:52.076Z",
+        "services": [
+          {
+            "name": "madeasi-beta1-qa-frontend-1",
+            "cpu": 0.97,
+            "mib": 4.34
+          },
+          {
+            "name": "madeasi-beta1-qa-backend-1",
+            "cpu": 14.3,
+            "mib": 401.1
+          },
+          {
+            "name": "madeasi-beta1-qa-postgres-1",
+            "cpu": 1.93,
+            "mib": 118.6
+          },
+          {
+            "name": "madeasi-beta1-qa-ai-service-1",
+            "cpu": 0.17,
+            "mib": 37.97
+          }
+        ],
+        "cpu": 17.37,
+        "mib": 562.01,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          22099.63,
+          23469.01
+        ]
+      },
+      {
+        "at": "2026-12-17T18:10:59.440Z",
+        "services": [
+          {
+            "name": "madeasi-beta1-qa-frontend-1",
+            "cpu": 0.73,
+            "mib": 4.75
+          },
+          {
+            "name": "madeasi-beta1-qa-backend-1",
+            "cpu": 14.98,
+            "mib": 402.1
+          },
+          {
+            "name": "madeasi-beta1-qa-postgres-1",
+            "cpu": 4.6,
+            "mib": 118.5
+          },
+          {
+            "name": "madeasi-beta1-qa-ai-service-1",
+            "cpu": 0.23,
+            "mib": 37.68
+          }
+        ],
+        "cpu": 20.54,
+        "mib": 563.03,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          28503.2,
+          30833.36
+        ]
+      }
+    ],
+    "stalls": [],
+    "slowRequests": []
+  },
+  {
+    "vu": 10,
+    "duration": 30.15,
+    "errors": 0,
+    "aborted": false,
+    "n": 1130,
+    "min": 1,
+    "median": 9.92,
+    "p95": 22.86,
+    "p99": 32.14,
+    "max": 37.75,
+    "slow": 0,
+    "rps": 37.48,
+    "perRoute": {
+      "queue": {
+        "n": 452,
+        "min": 5.75,
+        "median": 12.58,
+        "p95": 26.74,
+        "p99": 33.59,
+        "max": 36.44,
+        "slow": 0
+      },
+      "identity": {
+        "n": 226,
+        "min": 4.05,
+        "median": 9.03,
+        "p95": 19.4,
+        "p99": 26.83,
+        "max": 37.75,
+        "slow": 0
+      },
+      "profile": {
+        "n": 226,
+        "min": 4.95,
+        "median": 11.74,
+        "p95": 23.11,
+        "p99": 30.96,
+        "max": 32.1,
+        "slow": 0
+      },
+      "html": {
+        "n": 226,
+        "min": 1,
+        "median": 2.97,
+        "p95": 10.32,
+        "p99": 12.76,
+        "max": 19.55,
+        "slow": 0
+      }
+    },
+    "samples": [
+      {
+        "at": "2026-12-17T18:11:01.419Z",
+        "services": [
+          {
+            "name": "madeasi-beta1-qa-frontend-1",
+            "cpu": 4.71,
+            "mib": 4.89
+          },
+          {
+            "name": "madeasi-beta1-qa-backend-1",
+            "cpu": 65.25,
+            "mib": 402
+          },
+          {
+            "name": "madeasi-beta1-qa-postgres-1",
+            "cpu": 4.18,
+            "mib": 118.3
+          },
+          {
+            "name": "madeasi-beta1-qa-ai-service-1",
+            "cpu": 31.15,
+            "mib": 38.21
+          }
+        ],
+        "cpu": 105.29,
+        "mib": 563.4,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          0.02,
+          1977.81
+        ]
+      },
+      {
+        "at": "2026-12-17T18:11:08.736Z",
+        "services": [
+          {
+            "name": "madeasi-beta1-qa-frontend-1",
+            "cpu": 1.55,
+            "mib": 4.25
+          },
+          {
+            "name": "madeasi-beta1-qa-backend-1",
+            "cpu": 31.8,
+            "mib": 402.5
+          },
+          {
+            "name": "madeasi-beta1-qa-postgres-1",
+            "cpu": 6.36,
+            "mib": 123
+          },
+          {
+            "name": "madeasi-beta1-qa-ai-service-1",
+            "cpu": 0.31,
+            "mib": 37.96
+          }
+        ],
+        "cpu": 40.02,
+        "mib": 567.71,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          6991.53,
+          9295.23
+        ]
+      },
+      {
+        "at": "2026-12-17T18:11:16.063Z",
+        "services": [
+          {
+            "name": "madeasi-beta1-qa-frontend-1",
+            "cpu": 2.34,
+            "mib": 4.93
+          },
+          {
+            "name": "madeasi-beta1-qa-backend-1",
+            "cpu": 28.51,
+            "mib": 402.2
+          },
+          {
+            "name": "madeasi-beta1-qa-postgres-1",
+            "cpu": 5.61,
+            "mib": 119.8
+          },
+          {
+            "name": "madeasi-beta1-qa-ai-service-1",
+            "cpu": 0.23,
+            "mib": 37.7
+          }
+        ],
+        "cpu": 36.69,
+        "mib": 564.63,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          14326.49,
+          16621.9
+        ]
+      },
+      {
+        "at": "2026-12-17T18:11:23.179Z",
+        "services": [
+          {
+            "name": "madeasi-beta1-qa-frontend-1",
+            "cpu": 1.63,
+            "mib": 4.86
+          },
+          {
+            "name": "madeasi-beta1-qa-backend-1",
+            "cpu": 18.99,
+            "mib": 407.5
+          },
+          {
+            "name": "madeasi-beta1-qa-postgres-1",
+            "cpu": 4.15,
+            "mib": 119.8
+          },
+          {
+            "name": "madeasi-beta1-qa-ai-service-1",
+            "cpu": 14.93,
+            "mib": 38.28
+          }
+        ],
+        "cpu": 39.7,
+        "mib": 570.44,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          21652.28,
+          23737.6
+        ]
+      },
+      {
+        "at": "2026-12-17T18:11:30.487Z",
+        "services": [
+          {
+            "name": "madeasi-beta1-qa-frontend-1",
+            "cpu": 0.53,
+            "mib": 5.05
+          },
+          {
+            "name": "madeasi-beta1-qa-backend-1",
+            "cpu": 6.38,
+            "mib": 407.6
+          },
+          {
+            "name": "madeasi-beta1-qa-postgres-1",
+            "cpu": 11.32,
+            "mib": 119.5
+          },
+          {
+            "name": "madeasi-beta1-qa-ai-service-1",
+            "cpu": 0.17,
+            "mib": 38.37
+          }
+        ],
+        "cpu": 18.4,
+        "mib": 570.52,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          28764.81,
+          31046.4
+        ]
+      }
+    ],
+    "stalls": [],
+    "slowRequests": []
+  },
+  {
+    "vu": 25,
+    "duration": 60.26,
+    "errors": 0,
+    "aborted": false,
+    "n": 5665,
+    "min": 0.77,
+    "median": 9.74,
+    "p95": 21.96,
+    "p99": 28.61,
+    "max": 59.22,
+    "slow": 0,
+    "rps": 94.01,
+    "perRoute": {
+      "queue": {
+        "n": 2266,
+        "min": 4.13,
+        "median": 11.82,
+        "p95": 23.63,
+        "p99": 29.38,
+        "max": 57.43,
+        "slow": 0
+      },
+      "identity": {
+        "n": 1134,
+        "min": 3.06,
+        "median": 9.12,
+        "p95": 18.74,
+        "p99": 27.07,
+        "max": 44.08,
+        "slow": 0
+      },
+      "profile": {
+        "n": 1133,
+        "min": 3.84,
+        "median": 11.62,
+        "p95": 23.79,
+        "p99": 29.75,
+        "max": 59.22,
+        "slow": 0
+      },
+      "html": {
+        "n": 1132,
+        "min": 0.77,
+        "median": 3.62,
+        "p95": 12.01,
+        "p99": 15.83,
+        "max": 26.74,
+        "slow": 0
+      }
+    },
+    "samples": [
+      {
+        "at": "2026-12-17T18:11:32.546Z",
+        "services": [
+          {
+            "name": "madeasi-beta1-qa-frontend-1",
+            "cpu": 5.98,
+            "mib": 4.3
+          },
+          {
+            "name": "madeasi-beta1-qa-backend-1",
+            "cpu": 83.38,
+            "mib": 407.7
+          },
+          {
+            "name": "madeasi-beta1-qa-postgres-1",
+            "cpu": 11.93,
+            "mib": 119.9
+          },
+          {
+            "name": "madeasi-beta1-qa-ai-service-1",
+            "cpu": 0.18,
+            "mib": 38.36
+          }
+        ],
+        "cpu": 101.47,
+        "mib": 570.26,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          0.01,
+          2057.67
+        ]
+      },
+      {
+        "at": "2026-12-17T18:11:39.842Z",
+        "services": [
+          {
+            "name": "madeasi-beta1-qa-frontend-1",
+            "cpu": 4.86,
+            "mib": 4.93
+          },
+          {
+            "name": "madeasi-beta1-qa-backend-1",
+            "cpu": 80.11,
+            "mib": 408.6
+          },
+          {
+            "name": "madeasi-beta1-qa-postgres-1",
+            "cpu": 15.11,
+            "mib": 119.5
+          },
+          {
+            "name": "madeasi-beta1-qa-ai-service-1",
+            "cpu": 30.41,
+            "mib": 37.86
+          }
+        ],
+        "cpu": 130.49,
+        "mib": 570.89,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          7079.82,
+          9353.82
+        ]
+      },
+      {
+        "at": "2026-12-17T18:11:47.148Z",
+        "services": [
+          {
+            "name": "madeasi-beta1-qa-frontend-1",
+            "cpu": 5.46,
+            "mib": 4.94
+          },
+          {
+            "name": "madeasi-beta1-qa-backend-1",
+            "cpu": 58.24,
+            "mib": 409.4
+          },
+          {
+            "name": "madeasi-beta1-qa-postgres-1",
+            "cpu": 11.47,
+            "mib": 120.6
+          },
+          {
+            "name": "madeasi-beta1-qa-ai-service-1",
+            "cpu": 0.18,
+            "mib": 37.86
+          }
+        ],
+        "cpu": 75.35,
+        "mib": 572.8,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          14372.25,
+          16659.14
+        ]
+      },
+      {
+        "at": "2026-12-17T18:11:54.484Z",
+        "services": [
+          {
+            "name": "madeasi-beta1-qa-frontend-1",
+            "cpu": 6.08,
+            "mib": 5.04
+          },
+          {
+            "name": "madeasi-beta1-qa-backend-1",
+            "cpu": 57.16,
+            "mib": 410.1
+          },
+          {
+            "name": "madeasi-beta1-qa-postgres-1",
+            "cpu": 19.67,
+            "mib": 122.1
+          },
+          {
+            "name": "madeasi-beta1-qa-ai-service-1",
+            "cpu": 19.8,
+            "mib": 46.38
+          }
+        ],
+        "cpu": 102.71,
+        "mib": 583.62,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          21689.39,
+          23995.05
+        ]
+      },
+      {
+        "at": "2026-12-17T18:12:01.209Z",
+        "services": [
+          {
+            "name": "madeasi-beta1-qa-frontend-1",
+            "cpu": 6.23,
+            "mib": 5.48
+          },
+          {
+            "name": "madeasi-beta1-qa-backend-1",
+            "cpu": 74.86,
+            "mib": 410
+          },
+          {
+            "name": "madeasi-beta1-qa-postgres-1",
+            "cpu": 15.17,
+            "mib": 122.7
+          },
+          {
+            "name": "madeasi-beta1-qa-ai-service-1",
+            "cpu": 0.28,
+            "mib": 37.79
+          }
+        ],
+        "cpu": 96.54,
+        "mib": 575.97,
+        "connections": 10,
+        "active": 1,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          29019.27,
+          30720.74
+        ]
+      },
+      {
+        "at": "2026-12-17T18:12:08.507Z",
+        "services": [
+          {
+            "name": "madeasi-beta1-qa-frontend-1",
+            "cpu": 4.56,
+            "mib": 5.32
+          },
+          {
+            "name": "madeasi-beta1-qa-backend-1",
+            "cpu": 39.72,
+            "mib": 410.3
+          },
+          {
+            "name": "madeasi-beta1-qa-postgres-1",
+            "cpu": 9.56,
+            "mib": 122
+          },
+          {
+            "name": "madeasi-beta1-qa-ai-service-1",
+            "cpu": 0.3,
+            "mib": 37.52
+          }
+        ],
+        "cpu": 54.14,
+        "mib": 575.14,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          35744.58,
+          38018.44
+        ]
+      },
+      {
+        "at": "2026-12-17T18:12:15.824Z",
+        "services": [
+          {
+            "name": "madeasi-beta1-qa-frontend-1",
+            "cpu": 5.65,
+            "mib": 5.88
+          },
+          {
+            "name": "madeasi-beta1-qa-backend-1",
+            "cpu": 41.58,
+            "mib": 410.9
+          },
+          {
+            "name": "madeasi-beta1-qa-postgres-1",
+            "cpu": 20.71,
+            "mib": 121.7
+          },
+          {
+            "name": "madeasi-beta1-qa-ai-service-1",
+            "cpu": 18.97,
+            "mib": 48.46
+          }
+        ],
+        "cpu": 86.91,
+        "mib": 586.94,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          43052.07,
+          45335.68
+        ]
+      },
+      {
+        "at": "2026-12-17T18:12:22.162Z",
+        "services": [
+          {
+            "name": "madeasi-beta1-qa-frontend-1",
+            "cpu": 3.7,
+            "mib": 8.54
+          },
+          {
+            "name": "madeasi-beta1-qa-backend-1",
+            "cpu": 59.88,
+            "mib": 413.6
+          },
+          {
+            "name": "madeasi-beta1-qa-postgres-1",
+            "cpu": 7.94,
+            "mib": 122.1
+          },
+          {
+            "name": "madeasi-beta1-qa-ai-service-1",
+            "cpu": 17.67,
+            "mib": 37.4
+          }
+        ],
+        "cpu": 89.19,
+        "mib": 581.64,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          50360.56,
+          51673.42
+        ]
+      },
+      {
+        "at": "2026-12-17T18:12:29.506Z",
+        "services": [
+          {
+            "name": "madeasi-beta1-qa-frontend-1",
+            "cpu": 5.64,
+            "mib": 5.4
+          },
+          {
+            "name": "madeasi-beta1-qa-backend-1",
+            "cpu": 35.71,
+            "mib": 411
+          },
+          {
+            "name": "madeasi-beta1-qa-postgres-1",
+            "cpu": 13.01,
+            "mib": 121.9
+          },
+          {
+            "name": "madeasi-beta1-qa-ai-service-1",
+            "cpu": 0.24,
+            "mib": 37.4
+          }
+        ],
+        "cpu": 54.6,
+        "mib": 575.7,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          56706.06,
+          59017.77
+        ]
+      }
+    ],
+    "stalls": [],
+    "slowRequests": []
+  }
+]

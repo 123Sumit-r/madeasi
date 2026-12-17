@@ -1,15 +1,24 @@
-# Day 10 final release checklist · MADEASI V1.0
+# MADEASI release work
+
+## Day 11 external testing gates
+
+- Verify private key storage and access rights. Approve the study window, retention and invite list. Review [security requirements](BETA_SECURITY_REPORT.md).
+- Obtain separate owner authorization for Cloudflare authentication, hostname, DNS and activation. Configure and test the Access allowlist before invitations.
+- Complete the [remote verification matrix](BETA_TESTING_GUIDE.md) including Android, mobile data, independent Wi-Fi, denial and revocation. Keep public load testing separately gated.
+- Review feedback daily. Obtain approval for eventual data disposal. Keep unrestricted and production healthcare use on hold.
+
+## Day 10 final release checklist · MADEASI V1.0
 
 **Updated 17 December 2026 · Target 15 January 2027**
 
 ## Local demonstration release
 
 - [ ] Confirm the four dashboard roles and scope with the project owner. Hospital administrators review the dated queue. Doctors edit it. The system hospital registry is read-only. `LAB_STAFF` shares a route and has no separately verified workflow.
-- [ ] Agree how the [under-300-ms requirement](documentation/requirements.md) applies to individual requests and percentiles. Repeat queue, booking and profile timings on the intended demo hardware, document outliers and capture a longer run. See [measurements](PERFORMANCE_TEST_REPORT.md).
-- [ ] Review the [change set](CHANGELOG.md), masked screenshots, role grants and dependency versions. Record the exact candidate revision, image digests and resolved dependencies, especially the open-ended Python requirements.
-- [ ] Repeat the [isolated Compose rehearsal](INSTALLATION_GUIDE.md#b-prepare-an-isolated-verification-run) on the selected release revision. The [working tree replay](DAY_9_COMPLETION_REPORT.md#current-build-replay) passed 112 regression tests, four browser roles, conflict and fractional slot tests, live triage, restart and cleanup with disposable data.
-- [ ] Prepare a synthetic demo script and an offline recovery plan. Keep privileged provisioning separate from public registration. Confirm no test log, environment file, local dependency cache or credential enters the release package.
-- [ ] Record owner acceptance and release notes. Obtain explicit authorization before pushing, publishing or deploying.
+- [x] Investigate the 25-user latency miss and repeat a five-minute run. The [measurements](PERFORMANCE_TEST_REPORT.md) include per-route p95 and individual outliers.
+- [x] Record the [change set](CHANGELOG.md), [image IDs](docs/day-10/mqday10-1455392be987/images.json), dependencies, role checks and [candidate evidence](DAY_10_COMPLETION_REPORT.md).
+- [x] Verify clean Compose installation, 112 regression tests, four browser roles, conflict and fractional slot tests, live triage, backup, restore, rollback and cleanup.
+- [x] Prepare a [synthetic demonstration and offline plan](DEMO_GUIDE.md) and a [source package](INSTALLATION_GUIDE.md#c-verify-the-source-package).
+- [ ] Record owner acceptance of the [latency requirement](documentation/requirements.md), scope and local package. Recheck on the presentation hardware if it differs. Obtain explicit authorization before committing, tagging, pushing, publishing or deploying.
 
 ## Before real users or patient data
 

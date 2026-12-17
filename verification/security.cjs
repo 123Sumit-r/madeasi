@@ -34,6 +34,16 @@ require('./fixtures.cjs')(async({api,origin,token,user,patient,admin,doctor,mana
     await deny('audit-logs/actor/'+admin.user.id,h)
     await deny(queue,token)
     for(const t of [d,h,a])await allow(queue,t)
+    const count=queue.replace('queue?', 'queue/count?')+'&status=WAITING'
+    await allow(count,d)
+    await deny(count,token)
+    for(const route of [queue,count]){
+      await deny(route.replace('hospitalId='+hospital.id,'hospitalId=0'),d)
+      await deny(route.replace('doctorId='+profile.id,'doctorId=0'),d)
+    }
+    const slots=queue.replace('queue?', 'availability?')
+    await api(slots,null,null,401)
+    await allow(slots,token)
     await allow('patients/'+patient.id,d)
     await deny('health-records/patient/'+patient.id,d)
     await deny('diagnostic-reports/patient/'+patient.id,d)

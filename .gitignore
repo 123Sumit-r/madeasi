@@ -90,3 +90,7 @@ Desktop.ini
 # Local release rehearsal, raw logs and build staging
 .verification-logs/
 release/
+.env.beta
+.env.beta-qa
+.env.beta-round-*
+.beta-private/

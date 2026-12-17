@@ -17,7 +17,7 @@ The shared runner selects Day 10 from `E2E_PROJECT`. It refuses a populated data
 | 5 | Doctor marks a no-show, starts the other visit, opens the patient summary, closes the workspace and completes the visit. Reload patient and hospital views. | [Doctor](docs/screenshots/day-10/doctor-1366.png) |
 | 6 | System administrator filters users and audit events, changes verification and temporarily deactivates the doctor. Show the read-only hospital registry. | [System](docs/screenshots/day-10/admin-1366.png) |
 
-The script checks restricted routes, sign-out redirects and fixture cleanup. It replaces only the Day 10 screenshot set. Use [the saved captures](docs/screenshots/day-10/) for a presentation without a running stack. For an interactive rehearsal, run the same script with the optional visible setting below. It executes and cleans up automatically. Wait for the final cleanup message before another run.
+The script checks restricted routes, sign-out redirects and fixture cleanup. New captures go to `.verification-logs/<project>/screenshots/`. Use [the saved captures](docs/screenshots/day-10/) for a presentation without a running stack. For an interactive rehearsal, run the same script with the optional visible setting below. It executes and cleans up automatically. Wait for the final cleanup message before another run.
 
 ```powershell
 $env:E2E_VISIBLE='1'
@@ -26,3 +26,7 @@ Remove-Item Env:E2E_VISIBLE
 ```
 
 The clinic name retains the Day Eight fixture label to keep the original search regression comparable. No real provider call, diagnostic order, medical record submission or payment is part of this demonstration.
+
+## If the live demo is interrupted
+
+Use the saved screenshots in the order above. If only the AI service is unavailable, show the fallback indicator and verify that bookings still work. Avoid entering new data if the database or backend is unhealthy. Retain the interrupted project for inspection and use a fresh isolated project once the ports are free. For a database recovery exercise use the [restore procedure](BACKUP_RESTORE_GUIDE.md). The source ZIP includes no container images. Preload the stack before taking the workstation offline.

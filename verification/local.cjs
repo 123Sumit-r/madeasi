@@ -21,7 +21,7 @@ function docker(args,input,extra={}){
     stdio:'pipe',maxBuffer:32*1024*1024,timeout:360000}).trim()}
   catch(e){
     const msg=(e.stdout+'\n'+e.stderr).split('\n').filter(x=>/Tests run:|BUILD FAILURE|^\[ERROR\] [\w.]+Test\.|^ERROR:|^failed to solve|^container .*unhealthy|^Error response from daemon/.test(x))
-    console.error('Docker step failed',args[0],e.status,msg.slice(-6).map(s=>s.slice(0,180)))
+    console.error('Docker step failed',args[0],e.status,msg.filter(s=>!s.startsWith('[INFO] Tests run:')).slice(-6).map(s=>s.slice(0,180)))
     throw new Error('Docker operation failed')
   }
 }
@@ -50,8 +50,11 @@ function regress(){
   const result=timed('Maven',()=>docker(['run','--rm','--network',project+'_default','-e','DB_URL','-e','DB_USERNAME','-e','DB_PASSWORD','-e','JWT_SECRET','-e','AI_SERVICE_URL',project+'-tests','mvn','-B','test'],undefined,{DB_URL:'jdbc:postgresql://postgres:5432/'+reg}))
   const summary=result.split('\n').filter(x=>/Tests run:|BUILD SUCCESS|Total time:|SQLState: 23505/.test(x))
   console.log(summary.slice(-3))
-  const report=day==='9'?stage+'/maven.txt':'docs/day-10/maven.txt'
-  fs.writeFileSync(report,summary.join('\n')+'\n')
+  const reports=day==='9'?stage:'docs/day-10/'+project
+  fs.mkdirSync(reports,{recursive:true})
+  fs.writeFileSync(reports+'/maven.txt',summary.join('\n')+'\n')
+  const total=summary.join('\n').match(/^\[INFO\] Tests run: (\d+), Failures: 0, Errors: 0, Skipped: 0\s*$/m)
+  assert.ok(total && Number(total[1])>=103,'Review the backend regression baseline before continuing')
 }
 function verifyCleanup(){
   attach()

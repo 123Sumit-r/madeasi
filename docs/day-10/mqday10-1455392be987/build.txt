@@ -1,0 +1,4 @@
+﻿Build 4171 ms
+Images ready
+Test image 3701 ms
+PostgreSQL 11192 ms

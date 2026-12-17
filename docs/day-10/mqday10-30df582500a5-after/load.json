@@ -1,0 +1,413 @@
+[
+  {
+    "vu": 25,
+    "duration": 20.21,
+    "errors": 0,
+    "aborted": false,
+    "n": 1863,
+    "min": 1.09,
+    "median": 11.71,
+    "p95": 34.01,
+    "p99": 50.11,
+    "max": 65.41,
+    "slow": 0,
+    "rps": 92.18,
+    "perRoute": {
+      "queue": {
+        "n": 743,
+        "min": 5.05,
+        "median": 14.76,
+        "p95": 39.4,
+        "p99": 53.57,
+        "max": 65.41,
+        "slow": 0
+      },
+      "identity": {
+        "n": 373,
+        "min": 3.71,
+        "median": 10.79,
+        "p95": 28.53,
+        "p99": 46.37,
+        "max": 55.36,
+        "slow": 0
+      },
+      "profile": {
+        "n": 373,
+        "min": 5.11,
+        "median": 13.83,
+        "p95": 34.2,
+        "p99": 51.41,
+        "max": 64,
+        "slow": 0
+      },
+      "html": {
+        "n": 374,
+        "min": 1.09,
+        "median": 4.39,
+        "p95": 16.72,
+        "p99": 31.03,
+        "max": 37.77,
+        "slow": 0
+      }
+    },
+    "samples": [
+      {
+        "at": "2026-12-17T16:41:16.552Z",
+        "services": [
+          {
+            "name": "mqday10-30df582500a5-postgres-1",
+            "cpu": 10.96,
+            "mib": 88.97
+          },
+          {
+            "name": "mqday10-30df582500a5-ai-service-1",
+            "cpu": 0.2,
+            "mib": 52.32
+          },
+          {
+            "name": "mqday10-30df582500a5-backend-1",
+            "cpu": 112.77,
+            "mib": 395.3
+          },
+          {
+            "name": "mqday10-30df582500a5-frontend-1",
+            "cpu": 4.77,
+            "mib": 4.16
+          }
+        ],
+        "cpu": 128.7,
+        "mib": 540.75,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          0.13,
+          2171.19
+        ]
+      },
+      {
+        "at": "2026-12-17T16:41:28.502Z",
+        "services": [
+          {
+            "name": "mqday10-30df582500a5-postgres-1",
+            "cpu": 17.44,
+            "mib": 92.91
+          },
+          {
+            "name": "mqday10-30df582500a5-ai-service-1",
+            "cpu": 0.2,
+            "mib": 52.3
+          },
+          {
+            "name": "mqday10-30df582500a5-backend-1",
+            "cpu": 74.84,
+            "mib": 406
+          },
+          {
+            "name": "mqday10-30df582500a5-frontend-1",
+            "cpu": 4.89,
+            "mib": 4.5
+          }
+        ],
+        "cpu": 97.37,
+        "mib": 555.71,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          12216.84,
+          14120.77
+        ]
+      }
+    ],
+    "nginx": {
+      "n": 1863,
+      "min": 0,
+      "median": 7,
+      "p95": 21,
+      "p99": 30,
+      "max": 47,
+      "slow": 0
+    },
+    "upstream": {
+      "n": 1489,
+      "min": 2,
+      "median": 8,
+      "p95": 22,
+      "p99": 31,
+      "max": 47,
+      "slow": 0
+    },
+    "outside": {
+      "n": 1863,
+      "min": 1.03,
+      "median": 4.7,
+      "p95": 16.31,
+      "p99": 27.6,
+      "max": 38,
+      "slow": 0
+    },
+    "stalls": [],
+    "slowRequests": []
+  },
+  {
+    "vu": 25,
+    "duration": 60.26,
+    "errors": 0,
+    "aborted": false,
+    "n": 5621,
+    "min": 1.08,
+    "median": 11.24,
+    "p95": 25.99,
+    "p99": 38.55,
+    "max": 69.49,
+    "slow": 0,
+    "rps": 93.28,
+    "perRoute": {
+      "queue": {
+        "n": 2247,
+        "min": 3.73,
+        "median": 13.74,
+        "p95": 28.03,
+        "p99": 46.15,
+        "max": 69.49,
+        "slow": 0
+      },
+      "identity": {
+        "n": 1125,
+        "min": 3.05,
+        "median": 10.64,
+        "p95": 22.71,
+        "p99": 34.33,
+        "max": 53.61,
+        "slow": 0
+      },
+      "profile": {
+        "n": 1126,
+        "min": 3.47,
+        "median": 12.96,
+        "p95": 28.24,
+        "p99": 39.85,
+        "max": 68.97,
+        "slow": 0
+      },
+      "html": {
+        "n": 1123,
+        "min": 1.08,
+        "median": 4.99,
+        "p95": 16.87,
+        "p99": 27.86,
+        "max": 47.08,
+        "slow": 0
+      }
+    },
+    "samples": [
+      {
+        "at": "2026-12-17T16:41:36.439Z",
+        "services": [
+          {
+            "name": "mqday10-30df582500a5-postgres-1",
+            "cpu": 13.23,
+            "mib": 93.91
+          },
+          {
+            "name": "mqday10-30df582500a5-ai-service-1",
+            "cpu": 0.16,
+            "mib": 52.27
+          },
+          {
+            "name": "mqday10-30df582500a5-backend-1",
+            "cpu": 94.77,
+            "mib": 406.6
+          },
+          {
+            "name": "mqday10-30df582500a5-frontend-1",
+            "cpu": 6.5,
+            "mib": 4.59
+          }
+        ],
+        "cpu": 114.66,
+        "mib": 557.37,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          0.03,
+          1827.04
+        ]
+      },
+      {
+        "at": "2026-12-17T16:41:48.544Z",
+        "services": [
+          {
+            "name": "mqday10-30df582500a5-postgres-1",
+            "cpu": 16.02,
+            "mib": 93.57
+          },
+          {
+            "name": "mqday10-30df582500a5-ai-service-1",
+            "cpu": 0.19,
+            "mib": 52.77
+          },
+          {
+            "name": "mqday10-30df582500a5-backend-1",
+            "cpu": 75.7,
+            "mib": 415.6
+          },
+          {
+            "name": "mqday10-30df582500a5-frontend-1",
+            "cpu": 5.88,
+            "mib": 5.07
+          }
+        ],
+        "cpu": 97.79,
+        "mib": 567.01,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          11881.25,
+          13932.11
+        ]
+      },
+      {
+        "at": "2026-12-17T16:42:01.111Z",
+        "services": [
+          {
+            "name": "mqday10-30df582500a5-postgres-1",
+            "cpu": 13.25,
+            "mib": 93.89
+          },
+          {
+            "name": "mqday10-30df582500a5-ai-service-1",
+            "cpu": 0.17,
+            "mib": 52.79
+          },
+          {
+            "name": "mqday10-30df582500a5-backend-1",
+            "cpu": 59.22,
+            "mib": 421.5
+          },
+          {
+            "name": "mqday10-30df582500a5-frontend-1",
+            "cpu": 11.29,
+            "mib": 4.98
+          }
+        ],
+        "cpu": 83.93,
+        "mib": 573.16,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          24004.8,
+          26498.62
+        ]
+      },
+      {
+        "at": "2026-12-17T16:42:13.503Z",
+        "services": [
+          {
+            "name": "mqday10-30df582500a5-postgres-1",
+            "cpu": 12.42,
+            "mib": 93.76
+          },
+          {
+            "name": "mqday10-30df582500a5-ai-service-1",
+            "cpu": 0.24,
+            "mib": 52.54
+          },
+          {
+            "name": "mqday10-30df582500a5-backend-1",
+            "cpu": 39.95,
+            "mib": 421.9
+          },
+          {
+            "name": "mqday10-30df582500a5-frontend-1",
+            "cpu": 3.28,
+            "mib": 5.49
+          }
+        ],
+        "cpu": 55.89,
+        "mib": 573.69,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          36558.66,
+          38889.88
+        ]
+      },
+      {
+        "at": "2026-12-17T16:42:25.894Z",
+        "services": [
+          {
+            "name": "mqday10-30df582500a5-postgres-1",
+            "cpu": 13.51,
+            "mib": 93.39
+          },
+          {
+            "name": "mqday10-30df582500a5-ai-service-1",
+            "cpu": 0.27,
+            "mib": 52.8
+          },
+          {
+            "name": "mqday10-30df582500a5-backend-1",
+            "cpu": 63.03,
+            "mib": 423.8
+          },
+          {
+            "name": "mqday10-30df582500a5-frontend-1",
+            "cpu": 5.91,
+            "mib": 5.33
+          }
+        ],
+        "cpu": 82.72,
+        "mib": 575.32,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          48948.93,
+          51281.23
+        ]
+      }
+    ],
+    "nginx": {
+      "n": 5621,
+      "min": 0,
+      "median": 6,
+      "p95": 14,
+      "p99": 23,
+      "max": 57,
+      "slow": 0
+    },
+    "upstream": {
+      "n": 4498,
+      "min": 2,
+      "median": 7,
+      "p95": 15,
+      "p99": 25,
+      "max": 56,
+      "slow": 0
+    },
+    "outside": {
+      "n": 5621,
+      "min": 0.6,
+      "median": 5.31,
+      "p95": 15.09,
+      "p99": 24,
+      "max": 47.08,
+      "slow": 0
+    },
+    "stalls": [],
+    "slowRequests": []
+  }
+]

@@ -1,0 +1,30 @@
+﻿✔ role dashboard routing maps all MADEASI roles accurately (1.688ms)
+✔ JWT expiration helper accepts future exp and rejects past or malformed tokens (0.9033ms)
+✔ dashboardService appointment booking, cancel, and reschedule hit expected REST endpoints (32.6234ms)
+✔ dashboardService AI triage assessment and patient data loader aggregate API responses cleanly (2.1183ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 157.3914
+
+> madeasi-frontend@0.0.0 lint
+> oxlint
+
+
+> madeasi-frontend@0.0.0 build
+> vite build
+
+vite v8.4.0 building client environment for production...
+transforming...
+✓ 2209 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.69 kB │ gzip:   0.40 kB
+dist/assets/index-EbRmApav.css   35.48 kB │ gzip:   6.96 kB
+dist/assets/index-bwYiJJZ1.js   384.85 kB │ gzip: 106.95 kB
+
+✓ built in 1.98s

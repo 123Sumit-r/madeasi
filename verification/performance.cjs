@@ -3,13 +3,18 @@ const {setTimeout:sleep}=require('node:timers/promises')
 const fs=require('node:fs')
 const exec=require('node:util').promisify(require('node:child_process').execFile)
 const round=x=>+x.toFixed(2)
+const mode=process.argv[2] || 'original'
+assert.ok(['original','before','after','sustained'].includes(mode))
+const diagnostic=mode==='before'||mode==='after'
+const runs=diagnostic?[[25,20],[25,60]]:mode==='sustained'?[[25,300]]:[[5,15],[10,300],[25,20]]
 function stats(times){
+  if(!times.length)return {n:0}
   times.sort((a,b)=>a-b)
   const q=p=>round(times[Math.ceil(p*times.length)-1])
   return {n:times.length,min:round(times[0]),median:q(.5),p95:q(.95),p99:q(.99),max:q(1),
     slow:times.filter(t=>t>=300).length}
 }
-require('./fixtures.cjs')(async({names,pg,db,sql,origin,measure,login,read,user,patient,queue,doctor,book,date,triage,ids})=>{
+require('./fixtures.cjs')(async({project,names,pg,db,sql,origin,measure,login,read,user,patient,token,queue,doctor,book,date,triage,ids})=>{
   const active=async()=>{
     const list=await read(queue,doctor.accessToken)
     assert.equal(list.length,16)
@@ -40,7 +45,20 @@ require('./fixtures.cjs')(async({names,pg,db,sql,origin,measure,login,read,user,
   await measure('login',10,1,async()=>assert.equal((await login('patient')).user.id,user.user.id))
   const plan=sql("explain (analyze,buffers) select * from appointments where hospital_id="+ids.hospitalId+
     " and doctor_id="+ids.doctorId+" and appointment_date='"+date+"' and status in ('BOOKED','WAITING','IN_CONSULTATION') order by priority_level,token_number")
-  fs.writeFileSync('docs/day-10/queue-plan.txt',plan+'\n')
+  const output='docs/day-10/'+project+'-'+mode
+  fs.mkdirSync(output,{recursive:true})
+  fs.writeFileSync(output+'/queue-plan.txt',plan+'\n')
+  if(diagnostic){
+    const selects=()=>Number(sql("select coalesce(sum(calls),0) from pg_stat_statements where userid='mq_runtime'::regrole and query ilike 'select %'"))
+    const queries={}
+    for(const [name,call] of Object.entries({queue:active,profile,identity})){
+      const before=selects()
+      for(let i=0;i<20;i++)await call()
+      queries[name]=(selects()-before)/20
+    }
+    console.log('Mean runtime SELECTs per request',queries)
+    fs.writeFileSync(output+'/queries.json',JSON.stringify(queries,null,2)+'\n')
+  }
   async function cli(...args){return (await exec('docker',['--context','desktop-linux',...args],{timeout:16000})).stdout.trim()}
   async function sample(){
     const data=(await cli('stats','--no-stream','--format','{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}',...names)).split(/\r?\n/)
@@ -57,16 +75,42 @@ require('./fixtures.cjs')(async({names,pg,db,sql,origin,measure,login,read,user,
     assert.equal(services.length,4)
     return row
   }
-  const calls={queue:active,identity,profile,html:page}
+  // Keep the workload and content checks identical across diagnostic and release runs.
+  async function request(name){
+    const path={queue,profile:'patients/'+patient.id,identity:'auth/me'}[name]
+    const headers=path?{'Content-Type':'application/json',Authorization:'Bearer '+(name==='queue'?doctor.accessToken:token)}:{}
+    const res=await fetch(origin+(path?'/api/v1/'+path:'/login'),{headers,redirect:'error',signal:AbortSignal.timeout(6000)})
+    assert.equal(res.status,200)
+    if(!path)assert.ok((await res.text()).includes('id="root"'))
+    else {
+      const data=await res.json()
+      if(name==='queue')assert.ok(data.length===16 && data.every((r,i)=>r.tokenNumber===i+1 && r.status==='WAITING'))
+      else assert.equal(name==='identity'?data.id:data.userId,user.user.id)
+    }
+    if(diagnostic){
+      assert.ok(res.headers.has('x-qa-time'))
+      if(path)assert.ok(res.headers.has('x-qa-upstream'))
+      return [+res.headers.get('x-qa-time')*1000,+res.headers.get('x-qa-upstream')*1000]
+    }
+  }
   const result=[]
-  for(const [vu,seconds] of [[5,15],[10,300],[25,20]]){
+  for(const [vu,seconds] of runs){
     const samples=[],times=[],perRoute={queue:[],identity:[],profile:[],html:[]}
+    const nginx=[],upstream=[],outside=[],slow=[],stalls=[]
     let errors=0,stop=false
     const start=performance.now(),end=start+seconds*1000
+    let last=start
+    const clock=setInterval(()=>{
+      const now=performance.now()
+      if(now-last>60)stalls.push({at:round(last-start),gap:round(now-last)})
+      last=now
+    },10)
     const monitor=(async()=>{
       while(!stop && performance.now()<end){
         try{
+          const at=round(performance.now()-start)
           const s=await sample()
+          s.window=[at,round(performance.now()-start)]
           samples.push(s)
           if(s.healthy!==4||s.mib>5600||s.cpu>950||s.connections>45)stop=true
         }catch{stop=true}
@@ -79,21 +123,30 @@ require('./fixtures.cjs')(async({names,pg,db,sql,origin,measure,login,read,user,
       while(!stop && performance.now()<end){
         const name=['queue','identity','queue','profile','html'][n++%5]
         const t=performance.now()
-        try{await calls[name]()}catch{if(++errors>=5)stop=true}
+        let timing
+        try{timing=await request(name)}catch{if(++errors>=5)stop=true}
         const elapsed=performance.now()-t
+        if(timing){
+          nginx.push(timing[0])
+          if(name!=='html')upstream.push(timing[1])
+          outside.push(elapsed-timing[0])
+        }
+        if(elapsed>=300)slow.push({at:round(t-start),name,ms:round(elapsed),nginx:timing?.[0],upstream:timing?.[1]})
         times.push(elapsed);perRoute[name].push(elapsed)
         if(elapsed>5000)stop=true
         await sleep(250)
       }
     }))
     const duration=round((performance.now()-start)/1000)
+    clearInterval(clock)
     const aborted=stop
     stop=true
     await monitor
     const report={vu,duration,errors,aborted,...stats(times),rps:round(times.length/duration),
       perRoute:Object.fromEntries(Object.entries(perRoute).map(([k,v])=>[k,stats(v)])),samples}
-    result.push(report)
-    fs.writeFileSync('docs/day-10/load.json',JSON.stringify(result,null,2)+'\n')
+    if(diagnostic)Object.assign(report,{nginx:stats(nginx),upstream:stats(upstream),outside:stats(outside)})
+    result.push({...report,stalls,slowRequests:slow})
+    fs.writeFileSync(output+'/load.json',JSON.stringify(result,null,2)+'\n')
     console.log(JSON.stringify({...report,samples:samples.length}))
     if(aborted || errors)throw Error('Resource or error limit')
   }

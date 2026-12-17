@@ -1,0 +1,11 @@
+﻿mqday10-1455392be987-postgres-1 healthy, UID 70 loopback port none
+mqday10-1455392be987-ai-service-1 healthy, UID 10001 loopback port none
+mqday10-1455392be987-backend-1 healthy, UID 10001 loopback port 8080
+mqday10-1455392be987-frontend-1 healthy, UID 100 loopback port 5173
+/actuator/health 200
+/actuator/env 401
+/dashboard/doctor 200
+/api/v1/auth/me 401
+mq_d10_ui_1455392be987 valid unique slot index, 33 validated foreign keys, 14 readable tables
+mq_d10_restore_1455392be987 valid unique slot index, 33 validated foreign keys, 14 readable tables
+Runtime role has no superuser, database creation or role creation permissions

@@ -11,6 +11,7 @@ import {
   User as UserIcon,
 } from 'lucide-react'
 import { useAuth } from '../context/useAuth'
+import { beta } from '../beta/config'
 import { getDashboardPathForRole, getRoleLabel } from '../utils/authRoutes'
 
 function Navbar() {
@@ -94,6 +95,7 @@ function Navbar() {
               </span>
             </NavLink>
           )}
+          {beta ? <NavLink to="/feedback" className={desktopNavLinkClass}>Give Feedback</NavLink> : <>
           <a
             href="/#services"
             className="text-sm font-semibold text-slate-700 transition hover:text-[#1685D4]"
@@ -106,6 +108,7 @@ function Navbar() {
           >
             Features
           </a>
+          </>}
         </nav>
 
         <div className="hidden items-center gap-3 lg:flex">
@@ -149,7 +152,7 @@ function Navbar() {
                 }
               >
                 <ShieldCheck className="h-3.5 w-3.5 text-[#13B8A6]" />
-                Register Health ID
+                {beta ? 'Demo patient' : 'Register Health ID'}
               </NavLink>
             </>
           )}
@@ -191,6 +194,7 @@ function Navbar() {
                 Profile
               </NavLink>
             )}
+            {beta ? <NavLink to="/feedback" onClick={closeMobileMenu} className={mobileNavLinkClass}>Give Feedback</NavLink> : <>
             <a
               href="/#services"
               onClick={closeMobileMenu}
@@ -205,6 +209,7 @@ function Navbar() {
             >
               Features
             </a>
+            </>}
 
             <div className="mt-3 flex flex-col gap-2.5 border-t border-slate-100 pt-3">
               {isAuthenticated ? (
@@ -232,7 +237,7 @@ function Navbar() {
                     className="flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#123B70] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0f2e57]"
                   >
                     <UserPlus className="h-4 w-4 text-[#13B8A6]" />
-                    Register Health ID
+                  {beta ? 'Demo patient' : 'Register Health ID'}
                   </NavLink>
                 </>
               )}

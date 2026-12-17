@@ -126,6 +126,17 @@ class AccessControlServiceTest {
         assertThat(accessControl.isHospitalAdmin(adminAAuth, 1L)).isTrue();
         assertThat(accessControl.isHospitalAdmin(adminAAuth, 2L)).isFalse();
         assertThat(accessControl.isHospitalAdmin(auth("root@madeasi.org", "SYSTEM_ADMIN"), 2L)).isTrue();
+        assertThat(accessControl.canReadDoctorQueue(adminAAuth, 7L, 1L)).isTrue();
+        assertThat(accessControl.canReadDoctorQueue(adminAAuth, 7L, 2L)).isFalse();
+        assertThat(accessControl.isDoctorInHospital(adminAAuth, 7L, 1L)).isFalse();
+
+        Authentication doctor = auth("doctor@example.test", "DOCTOR");
+        when(doctorRepository.existsByIdAndHospitalIdAndUserEmailIgnoreCase(7L, 1L, doctor.getName()))
+                .thenReturn(true);
+        assertThat(accessControl.canReadDoctorQueue(doctor, 7L, 1L)).isTrue();
+        assertThat(accessControl.canReadDoctorQueue(doctor, 8L, 1L)).isFalse();
+        assertThat(accessControl.canReadDoctorQueue(doctor, 7L, 2L)).isFalse();
+        assertThat(accessControl.canReadDoctorQueue(auth(doctor.getName(), "PATIENT"), 7L, 1L)).isFalse();
     }
 
     @Test

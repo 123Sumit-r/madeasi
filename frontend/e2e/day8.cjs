@@ -16,10 +16,10 @@ const password = randomBytes(20).toString('hex') + 'Aa!'
 const runId = randomBytes(4).toString('hex')
 const email = role => (role === 'admin' ? 'synthetic.system.administrator.long.address' : role) + '.' + runId + '@example.test'
 const date = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10)
-// Preserve the published Day 9 captures when replaying against a newer build.
-const output = day9 && !day10
+// Replays must not replace screenshots from an earlier candidate.
+const output = day9
   ? path.resolve(__dirname, '../../.verification-logs', process.env.E2E_PROJECT, 'screenshots')
-  : path.resolve(__dirname, '../../docs/screenshots', day10 ? 'day-10' : 'day-8')
+  : path.resolve(__dirname, '../../docs/screenshots/day-8')
 const sizes = [[375,812],[390,844],[768,1024],[1366,768],[1920,1080]]
 const problems = new Set()
 const checks = []
@@ -86,6 +86,7 @@ async function fixtures() {
 }
 
 function cleanup() {
+  if (!seeded) return
   // Match this run only. No truncation or cascading drops.
   const ids = ['admin','hospital','doctor','patient'].map(r => "'" + email(r) + "'").join(',')
   sql(`begin;
@@ -102,6 +103,7 @@ function cleanup() {
     delete from users where id in (select id from qa_users);
     commit;`)
   assert.equal(sql('select count(*) from users'), '0')
+  seeded = false
   console.log('Fixture cleanup verified')
 }
 

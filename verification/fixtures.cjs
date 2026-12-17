@@ -4,8 +4,8 @@ local.attach()
 const {fixtures,api,origin,date,email,password,cleanup,sql}=require('../frontend/e2e/day8.cjs')
 const {measure}=require('../frontend/e2e/day9.cjs')(local.project,local.db)
 async function run(test){
-  const {admin,doctor,manager,hospital,profile}=await fixtures()
   try {
+    const {admin,doctor,manager,hospital,profile}=await fixtures()
     const user=await api('auth/register',{email:email('patient'),phone:'+919000000004',role:'PATIENT',password})
     const token=user.accessToken
     const patient=await api('patients',{userId:user.user.id,madeasiHealthId:'MQ-'+local.id,

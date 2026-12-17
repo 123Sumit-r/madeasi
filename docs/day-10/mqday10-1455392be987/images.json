@@ -1,0 +1,36 @@
+{
+    "project":  "mqday10-1455392be987",
+    "comparedTo":  "mqday10-ce25a830",
+    "services":  {
+                     "frontend":  {
+                                      "image":  "sha256:a22d75b879144d98f460de233729aa68aeea1c18c866e10ef197b994b9eab8a1",
+                                      "earlierImage":  "sha256:d3df454e390dcea0ee3aa73fca1cad6878c5d2825e3675246ad5099620ace12c",
+                                      "matchingInitialLayers":  4,
+                                      "layers":  4,
+                                      "earlierLayers":  4
+                                  },
+                     "postgres":  {
+                                      "image":  "sha256:f56e9be1bfdf6d7366861ae523119adb506bd94e0bb74250ffcc67fa7b416fd5",
+                                      "earlierImage":  "sha256:9becf93a62df43c0b5584dc6cd18b10aeaa43a148193e3a3f851e337bdafbeac",
+                                      "matchingInitialLayers":  1,
+                                      "layers":  1,
+                                      "earlierLayers":  1
+                                  },
+                     "ai-service":  {
+                                        "image":  "sha256:144f55d3992c64324c9a6c5c13c326afd137749463dc9d6f1b7d74e4d3005d63",
+                                        "earlierImage":  "sha256:594100736223ee64b363599e7614d0e4d5aeb0360aaeea0d971b93713a52dd1b",
+                                        "matchingInitialLayers":  9,
+                                        "layers":  9,
+                                        "earlierLayers":  9
+                                    },
+                     "backend":  {
+                                     "image":  "sha256:57b455630f7775eff6eeab036d44d877b1ae5bf4ef62aeb12dea662c87c15361",
+                                     "earlierImage":  "sha256:010c18a289356f58313019da84249c36da9b40a10c653a9ff113c4275629f696",
+                                     "matchingInitialLayers":  2,
+                                     "layers":  3,
+                                     "earlierLayers":  3
+                                 }
+                 },
+    "backendLibraries":  89,
+    "libraryDifferences":  0
+}

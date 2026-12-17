@@ -4,6 +4,7 @@ import { LogIn, ShieldCheck, Stethoscope, Lock, Mail, AlertCircle, Loader2 } fro
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import { useAuth } from '../context/useAuth'
+import { beta } from '../beta/config'
 import { getDashboardPathForRole } from '../utils/authRoutes'
 
 function Login() {
@@ -59,7 +60,7 @@ function Login() {
               Sign In to MADEASI
             </h1>
             <p className="mt-1 text-xs text-slate-500">
-              One Identity. Every Health Journey.
+              {beta ? 'Use only your generated demo login or an assigned staff account.' : 'One Identity. Every Health Journey.'}
             </p>
           </div>
 
@@ -121,7 +122,7 @@ function Login() {
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   placeholder={
-                    accountTab === 'patient'
+                    beta ? 'Your demo email' : accountTab === 'patient'
                       ? 'patient@madeasi.org or +919876543210'
                       : 'doctor@hospital.org'
                   }

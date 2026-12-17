@@ -1,0 +1,972 @@
+[
+  {
+    "vu": 25,
+    "duration": 20.26,
+    "errors": 0,
+    "aborted": false,
+    "n": 1773,
+    "min": 2.38,
+    "median": 21.11,
+    "p95": 71.53,
+    "p99": 97.38,
+    "max": 130.8,
+    "slow": 0,
+    "rps": 87.51,
+    "perRoute": {
+      "queue": {
+        "n": 710,
+        "min": 12.48,
+        "median": 28.23,
+        "p95": 80.75,
+        "p99": 105.81,
+        "max": 130.8,
+        "slow": 0
+      },
+      "identity": {
+        "n": 355,
+        "min": 7.63,
+        "median": 17.56,
+        "p95": 65.6,
+        "p99": 86.8,
+        "max": 125.82,
+        "slow": 0
+      },
+      "profile": {
+        "n": 353,
+        "min": 9.01,
+        "median": 20.79,
+        "p95": 67.18,
+        "p99": 92.25,
+        "max": 108.69,
+        "slow": 0
+      },
+      "html": {
+        "n": 355,
+        "min": 2.38,
+        "median": 6.3,
+        "p95": 36.09,
+        "p99": 56.24,
+        "max": 70.7,
+        "slow": 0
+      }
+    },
+    "samples": [
+      {
+        "at": "2026-12-17T16:38:29.127Z",
+        "services": [
+          {
+            "name": "mqday10-30df582500a5-postgres-1",
+            "cpu": 26.66,
+            "mib": 89.36
+          },
+          {
+            "name": "mqday10-30df582500a5-ai-service-1",
+            "cpu": 0.28,
+            "mib": 53.04
+          },
+          {
+            "name": "mqday10-30df582500a5-backend-1",
+            "cpu": 270.29,
+            "mib": 462.3
+          },
+          {
+            "name": "mqday10-30df582500a5-frontend-1",
+            "cpu": 11.7,
+            "mib": 4.18
+          }
+        ],
+        "cpu": 308.93,
+        "mib": 608.88,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          0.13,
+          2671.03
+        ]
+      },
+      {
+        "at": "2026-12-17T16:38:41.876Z",
+        "services": [
+          {
+            "name": "mqday10-30df582500a5-postgres-1",
+            "cpu": 34.27,
+            "mib": 93.28
+          },
+          {
+            "name": "mqday10-30df582500a5-ai-service-1",
+            "cpu": 0.26,
+            "mib": 52
+          },
+          {
+            "name": "mqday10-30df582500a5-backend-1",
+            "cpu": 257.97,
+            "mib": 492.2
+          },
+          {
+            "name": "mqday10-30df582500a5-frontend-1",
+            "cpu": 7.74,
+            "mib": 5.43
+          }
+        ],
+        "cpu": 300.24,
+        "mib": 642.91,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          12768.03,
+          15420.19
+        ]
+      }
+    ],
+    "nginx": {
+      "n": 1773,
+      "min": 0,
+      "median": 14,
+      "p95": 48,
+      "p99": 73,
+      "max": 120,
+      "slow": 0
+    },
+    "upstream": {
+      "n": 1418,
+      "min": 5,
+      "median": 16,
+      "p95": 51,
+      "p99": 74,
+      "max": 120,
+      "slow": 0
+    },
+    "outside": {
+      "n": 1773,
+      "min": 2,
+      "median": 6.65,
+      "p95": 31.86,
+      "p99": 58.65,
+      "max": 112.82,
+      "slow": 0
+    },
+    "stalls": [
+      {
+        "at": 10697.35,
+        "gap": 64.95
+      }
+    ],
+    "slowRequests": []
+  },
+  {
+    "vu": 25,
+    "duration": 60.34,
+    "errors": 0,
+    "aborted": false,
+    "n": 5211,
+    "min": 1.93,
+    "median": 18.77,
+    "p95": 69.23,
+    "p99": 398.09,
+    "max": 537.48,
+    "slow": 64,
+    "rps": 86.36,
+    "perRoute": {
+      "queue": {
+        "n": 2087,
+        "min": 6.85,
+        "median": 23.39,
+        "p95": 84.19,
+        "p99": 422,
+        "max": 537.48,
+        "slow": 29
+      },
+      "identity": {
+        "n": 1042,
+        "min": 5.68,
+        "median": 15.93,
+        "p95": 60.09,
+        "p99": 328.9,
+        "max": 522.25,
+        "slow": 11
+      },
+      "profile": {
+        "n": 1040,
+        "min": 7.38,
+        "median": 18.18,
+        "p95": 63.8,
+        "p99": 414.43,
+        "max": 469.32,
+        "slow": 16
+      },
+      "html": {
+        "n": 1042,
+        "min": 1.93,
+        "median": 8.86,
+        "p95": 49.86,
+        "p99": 279.48,
+        "max": 462.77,
+        "slow": 8
+      }
+    },
+    "samples": [
+      {
+        "at": "2026-12-17T16:38:48.972Z",
+        "services": [
+          {
+            "name": "mqday10-30df582500a5-postgres-1",
+            "cpu": 18.52,
+            "mib": 93.28
+          },
+          {
+            "name": "mqday10-30df582500a5-ai-service-1",
+            "cpu": 0.38,
+            "mib": 52.02
+          },
+          {
+            "name": "mqday10-30df582500a5-backend-1",
+            "cpu": 115.32,
+            "mib": 507.4
+          },
+          {
+            "name": "mqday10-30df582500a5-frontend-1",
+            "cpu": 5.52,
+            "mib": 5.23
+          }
+        ],
+        "cpu": 139.74,
+        "mib": 657.93,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          0.06,
+          2055.6
+        ]
+      },
+      {
+        "at": "2026-12-17T16:39:01.820Z",
+        "services": [
+          {
+            "name": "mqday10-30df582500a5-postgres-1",
+            "cpu": 18.54,
+            "mib": 93.3
+          },
+          {
+            "name": "mqday10-30df582500a5-ai-service-1",
+            "cpu": 0.79,
+            "mib": 52.8
+          },
+          {
+            "name": "mqday10-30df582500a5-backend-1",
+            "cpu": 188.58,
+            "mib": 519.1
+          },
+          {
+            "name": "mqday10-30df582500a5-frontend-1",
+            "cpu": 10.31,
+            "mib": 5.52
+          }
+        ],
+        "cpu": 218.22,
+        "mib": 670.72,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          12131.14,
+          14903.83
+        ]
+      },
+      {
+        "at": "2026-12-17T16:39:14.665Z",
+        "services": [
+          {
+            "name": "mqday10-30df582500a5-postgres-1",
+            "cpu": 19.14,
+            "mib": 93.29
+          },
+          {
+            "name": "mqday10-30df582500a5-ai-service-1",
+            "cpu": 0.31,
+            "mib": 52.86
+          },
+          {
+            "name": "mqday10-30df582500a5-backend-1",
+            "cpu": 82.96,
+            "mib": 535.4
+          },
+          {
+            "name": "mqday10-30df582500a5-frontend-1",
+            "cpu": 17.65,
+            "mib": 5.85
+          }
+        ],
+        "cpu": 120.06,
+        "mib": 687.4,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          24984.67,
+          27748.99
+        ]
+      },
+      {
+        "at": "2026-12-17T16:39:26.879Z",
+        "services": [
+          {
+            "name": "mqday10-30df582500a5-postgres-1",
+            "cpu": 20.2,
+            "mib": 93.21
+          },
+          {
+            "name": "mqday10-30df582500a5-ai-service-1",
+            "cpu": 38.54,
+            "mib": 60.09
+          },
+          {
+            "name": "mqday10-30df582500a5-backend-1",
+            "cpu": 39.14,
+            "mib": 535.8
+          },
+          {
+            "name": "mqday10-30df582500a5-frontend-1",
+            "cpu": 4.02,
+            "mib": 5.48
+          }
+        ],
+        "cpu": 101.9,
+        "mib": 694.58,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          37795.43,
+          39962.91
+        ]
+      },
+      {
+        "at": "2026-12-17T16:39:39.102Z",
+        "services": [
+          {
+            "name": "mqday10-30df582500a5-postgres-1",
+            "cpu": 24.8,
+            "mib": 93.58
+          },
+          {
+            "name": "mqday10-30df582500a5-ai-service-1",
+            "cpu": 39.22,
+            "mib": 52.38
+          },
+          {
+            "name": "mqday10-30df582500a5-backend-1",
+            "cpu": 87.38,
+            "mib": 536.2
+          },
+          {
+            "name": "mqday10-30df582500a5-frontend-1",
+            "cpu": 8.44,
+            "mib": 5.51
+          }
+        ],
+        "cpu": 159.84,
+        "mib": 687.67,
+        "connections": 10,
+        "active": 0,
+        "locks": 0,
+        "healthy": 4,
+        "window": [
+          50061.71,
+          52185.66
+        ]
+      }
+    ],
+    "nginx": {
+      "n": 5211,
+      "min": 0,
+      "median": 9,
+      "p95": 26,
+      "p99": 42,
+      "max": 89,
+      "slow": 0
+    },
+    "upstream": {
+      "n": 4169,
+      "min": 2,
+      "median": 10,
+      "p95": 28,
+      "p99": 44,
+      "max": 88,
+      "slow": 0
+    },
+    "outside": {
+      "n": 5211,
+      "min": 1.39,
+      "median": 8.39,
+      "p95": 50.72,
+      "p99": 389,
+      "max": 528.48,
+      "slow": 60
+    },
+    "stalls": [
+      {
+        "at": 45194.28,
+        "gap": 75.36
+      },
+      {
+        "at": 47027.44,
+        "gap": 137.52
+      },
+      {
+        "at": 47177.7,
+        "gap": 101.85
+      },
+      {
+        "at": 47279.55,
+        "gap": 180.1
+      },
+      {
+        "at": 47459.65,
+        "gap": 484.12
+      },
+      {
+        "at": 47943.78,
+        "gap": 62.71
+      },
+      {
+        "at": 53519.38,
+        "gap": 88.73
+      },
+      {
+        "at": 53913.54,
+        "gap": 122.51
+      },
+      {
+        "at": 54036.05,
+        "gap": 74.21
+      },
+      {
+        "at": 54110.26,
+        "gap": 194.06
+      },
+      {
+        "at": 54304.32,
+        "gap": 76.27
+      },
+      {
+        "at": 54917.16,
+        "gap": 79.41
+      },
+      {
+        "at": 55052.52,
+        "gap": 80.08
+      },
+      {
+        "at": 55847.39,
+        "gap": 131.86
+      },
+      {
+        "at": 55979.26,
+        "gap": 135.25
+      },
+      {
+        "at": 56114.5,
+        "gap": 311.14
+      },
+      {
+        "at": 56425.65,
+        "gap": 173.68
+      },
+      {
+        "at": 56747.16,
+        "gap": 110.73
+      },
+      {
+        "at": 56857.89,
+        "gap": 153.41
+      },
+      {
+        "at": 57011.3,
+        "gap": 174.48
+      },
+      {
+        "at": 57185.78,
+        "gap": 296.09
+      },
+      {
+        "at": 57481.87,
+        "gap": 154.86
+      },
+      {
+        "at": 59031.87,
+        "gap": 127.13
+      },
+      {
+        "at": 59570.4,
+        "gap": 126.21
+      },
+      {
+        "at": 59884.7,
+        "gap": 124.09
+      },
+      {
+        "at": 60008.8,
+        "gap": 91.15
+      }
+    ],
+    "slowRequests": [
+      {
+        "at": 47281.8,
+        "name": "html",
+        "ms": 324.61,
+        "nginx": 0,
+        "upstream": 0
+      },
+      {
+        "at": 47279.6,
+        "name": "html",
+        "ms": 327.33,
+        "nginx": 0,
+        "upstream": 0
+      },
+      {
+        "at": 47282.94,
+        "name": "identity",
+        "ms": 328.9,
+        "nginx": 6,
+        "upstream": 7
+      },
+      {
+        "at": 47282.22,
+        "name": "html",
+        "ms": 445.93,
+        "nginx": 0,
+        "upstream": 0
+      },
+      {
+        "at": 47282.6,
+        "name": "identity",
+        "ms": 446.18,
+        "nginx": 6,
+        "upstream": 6
+      },
+      {
+        "at": 47282.06,
+        "name": "identity",
+        "ms": 447.34,
+        "nginx": 7,
+        "upstream": 7
+      },
+      {
+        "at": 47282.87,
+        "name": "identity",
+        "ms": 447.33,
+        "nginx": 8,
+        "upstream": 8
+      },
+      {
+        "at": 47283.03,
+        "name": "queue",
+        "ms": 447.85,
+        "nginx": 14,
+        "upstream": 14
+      },
+      {
+        "at": 47281.6,
+        "name": "queue",
+        "ms": 461.48,
+        "nginx": 29,
+        "upstream": 29
+      },
+      {
+        "at": 47282.77,
+        "name": "profile",
+        "ms": 462.39,
+        "nginx": 11,
+        "upstream": 11
+      },
+      {
+        "at": 47283.12,
+        "name": "html",
+        "ms": 462.77,
+        "nginx": 0,
+        "upstream": 0
+      },
+      {
+        "at": 47283.19,
+        "name": "identity",
+        "ms": 467.67,
+        "nginx": 6,
+        "upstream": 5
+      },
+      {
+        "at": 47283.28,
+        "name": "profile",
+        "ms": 469.32,
+        "nginx": 5,
+        "upstream": 5
+      },
+      {
+        "at": 47561.12,
+        "name": "queue",
+        "ms": 410.08,
+        "nginx": 11,
+        "upstream": 11
+      },
+      {
+        "at": 47573.99,
+        "name": "html",
+        "ms": 397.64,
+        "nginx": 0,
+        "upstream": 0
+      },
+      {
+        "at": 47563.54,
+        "name": "queue",
+        "ms": 409.26,
+        "nginx": 9,
+        "upstream": 9
+      },
+      {
+        "at": 47576.44,
+        "name": "queue",
+        "ms": 399.15,
+        "nginx": 27,
+        "upstream": 27
+      },
+      {
+        "at": 47581.07,
+        "name": "profile",
+        "ms": 410.13,
+        "nginx": 6,
+        "upstream": 6
+      },
+      {
+        "at": 47591.49,
+        "name": "profile",
+        "ms": 406.32,
+        "nginx": 7,
+        "upstream": 7
+      },
+      {
+        "at": 47461.14,
+        "name": "queue",
+        "ms": 537.48,
+        "nginx": 9,
+        "upstream": 9
+      },
+      {
+        "at": 47554.41,
+        "name": "queue",
+        "ms": 444.7,
+        "nginx": 9,
+        "upstream": 9
+      },
+      {
+        "at": 47560.76,
+        "name": "queue",
+        "ms": 450.85,
+        "nginx": 38,
+        "upstream": 37
+      },
+      {
+        "at": 47554.7,
+        "name": "queue",
+        "ms": 472.46,
+        "nginx": 38,
+        "upstream": 37
+      },
+      {
+        "at": 47560.63,
+        "name": "queue",
+        "ms": 467.74,
+        "nginx": 37,
+        "upstream": 37
+      },
+      {
+        "at": 47560.87,
+        "name": "queue",
+        "ms": 483.66,
+        "nginx": 62,
+        "upstream": 62
+      },
+      {
+        "at": 53913.55,
+        "name": "profile",
+        "ms": 320.89,
+        "nginx": 44,
+        "upstream": 43
+      },
+      {
+        "at": 53914.4,
+        "name": "profile",
+        "ms": 320.8,
+        "nginx": 45,
+        "upstream": 44
+      },
+      {
+        "at": 53913.81,
+        "name": "queue",
+        "ms": 337,
+        "nginx": 47,
+        "upstream": 46
+      },
+      {
+        "at": 53914.17,
+        "name": "queue",
+        "ms": 337.99,
+        "nginx": 54,
+        "upstream": 54
+      },
+      {
+        "at": 55847.41,
+        "name": "identity",
+        "ms": 522.25,
+        "nginx": 4,
+        "upstream": 4
+      },
+      {
+        "at": 55983,
+        "name": "html",
+        "ms": 387.65,
+        "nginx": 0,
+        "upstream": 0
+      },
+      {
+        "at": 55982.61,
+        "name": "html",
+        "ms": 388.59,
+        "nginx": 0,
+        "upstream": 0
+      },
+      {
+        "at": 55983.38,
+        "name": "identity",
+        "ms": 398.09,
+        "nginx": 4,
+        "upstream": 5
+      },
+      {
+        "at": 55983.32,
+        "name": "queue",
+        "ms": 399,
+        "nginx": 10,
+        "upstream": 10
+      },
+      {
+        "at": 55982.47,
+        "name": "queue",
+        "ms": 414.03,
+        "nginx": 10,
+        "upstream": 10
+      },
+      {
+        "at": 55983.21,
+        "name": "identity",
+        "ms": 414.3,
+        "nginx": 6,
+        "upstream": 6
+      },
+      {
+        "at": 55983.47,
+        "name": "profile",
+        "ms": 416.09,
+        "nginx": 9,
+        "upstream": 9
+      },
+      {
+        "at": 55983.43,
+        "name": "queue",
+        "ms": 417.15,
+        "nginx": 12,
+        "upstream": 12
+      },
+      {
+        "at": 55980.2,
+        "name": "queue",
+        "ms": 422,
+        "nginx": 12,
+        "upstream": 12
+      },
+      {
+        "at": 55980.47,
+        "name": "queue",
+        "ms": 422.39,
+        "nginx": 12,
+        "upstream": 12
+      },
+      {
+        "at": 55983.51,
+        "name": "profile",
+        "ms": 420.29,
+        "nginx": 6,
+        "upstream": 6
+      },
+      {
+        "at": 55983.55,
+        "name": "profile",
+        "ms": 423.47,
+        "nginx": 4,
+        "upstream": 4
+      },
+      {
+        "at": 55983.6,
+        "name": "queue",
+        "ms": 424.03,
+        "nginx": 6,
+        "upstream": 6
+      },
+      {
+        "at": 56114.97,
+        "name": "queue",
+        "ms": 447.19,
+        "nginx": 15,
+        "upstream": 15
+      },
+      {
+        "at": 56114.92,
+        "name": "queue",
+        "ms": 448.64,
+        "nginx": 10,
+        "upstream": 10
+      },
+      {
+        "at": 56114.85,
+        "name": "identity",
+        "ms": 449.26,
+        "nginx": 14,
+        "upstream": 13
+      },
+      {
+        "at": 56114.76,
+        "name": "profile",
+        "ms": 449.74,
+        "nginx": 16,
+        "upstream": 15
+      },
+      {
+        "at": 56114.53,
+        "name": "profile",
+        "ms": 454.05,
+        "nginx": 15,
+        "upstream": 14
+      },
+      {
+        "at": 56230.58,
+        "name": "profile",
+        "ms": 338.53,
+        "nginx": 16,
+        "upstream": 15
+      },
+      {
+        "at": 56921.24,
+        "name": "profile",
+        "ms": 414.43,
+        "nginx": 7,
+        "upstream": 7
+      },
+      {
+        "at": 57168.25,
+        "name": "identity",
+        "ms": 430.61,
+        "nginx": 7,
+        "upstream": 6
+      },
+      {
+        "at": 57168.09,
+        "name": "profile",
+        "ms": 431.41,
+        "nginx": 7,
+        "upstream": 6
+      },
+      {
+        "at": 57167.73,
+        "name": "identity",
+        "ms": 432.24,
+        "nginx": 7,
+        "upstream": 6
+      },
+      {
+        "at": 57168.33,
+        "name": "queue",
+        "ms": 435.33,
+        "nginx": 8,
+        "upstream": 7
+      },
+      {
+        "at": 57168.4,
+        "name": "html",
+        "ms": 435.85,
+        "nginx": 0,
+        "upstream": 0
+      },
+      {
+        "at": 57170.75,
+        "name": "profile",
+        "ms": 433.93,
+        "nginx": 6,
+        "upstream": 6
+      },
+      {
+        "at": 57170.87,
+        "name": "profile",
+        "ms": 438.53,
+        "nginx": 6,
+        "upstream": 6
+      },
+      {
+        "at": 57170.93,
+        "name": "queue",
+        "ms": 439.73,
+        "nginx": 8,
+        "upstream": 8
+      },
+      {
+        "at": 57170.97,
+        "name": "queue",
+        "ms": 440.32,
+        "nginx": 13,
+        "upstream": 13
+      },
+      {
+        "at": 57171.06,
+        "name": "queue",
+        "ms": 440.8,
+        "nginx": 13,
+        "upstream": 14
+      },
+      {
+        "at": 57171.02,
+        "name": "queue",
+        "ms": 441.38,
+        "nginx": 13,
+        "upstream": 14
+      },
+      {
+        "at": 57185.37,
+        "name": "queue",
+        "ms": 431.15,
+        "nginx": 14,
+        "upstream": 14
+      },
+      {
+        "at": 57185.66,
+        "name": "queue",
+        "ms": 431.58,
+        "nginx": 15,
+        "upstream": 15
+      },
+      {
+        "at": 57175.3,
+        "name": "queue",
+        "ms": 442.47,
+        "nginx": 15,
+        "upstream": 15
+      }
+    ]
+  }
+]

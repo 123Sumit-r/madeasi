@@ -1,3 +1,4 @@
+import { beta } from '../../beta/config'
 import { useEffect, useState } from 'react'
 import Footer from '../../components/Footer'
 import Navbar from '../../components/Navbar'
@@ -262,7 +263,7 @@ function HospitalAdminDashboard() {
               </div>
 
               {/* Bed & ICU Capacity Management */}
-              <form
+              {!beta && <form
                 onSubmit={handleSaveBedCapacity}
                 className="mt-8 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm"
               >
@@ -320,7 +321,7 @@ function HospitalAdminDashboard() {
                 >
                   {savingBeds ? 'Saving...' : 'Update Bed Capacity'}
                 </button>
-              </form>
+              </form>}
 
               <div className="mt-8 grid gap-6 lg:grid-cols-2">
                 {/* Doctors Management */}
@@ -343,7 +344,7 @@ function HospitalAdminDashboard() {
                               {doc.specialization} • {doc.department}
                             </p>
                           </div>
-                          <button
+                          {!beta && <button
                             type="button"
                             onClick={() => handleToggleDoctor(doc)}
                             className={`rounded-lg px-3 py-1 font-bold ${
@@ -353,7 +354,7 @@ function HospitalAdminDashboard() {
                             }`}
                           >
                             {doc.isAvailable ? 'Available' : 'Paused'}
-                          </button>
+                          </button>}
                         </div>
                       ))}
                     </div>
@@ -365,7 +366,7 @@ function HospitalAdminDashboard() {
                   <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">
                     Services &amp; Departments ({services.length})
                   </h2>
-                  <form onSubmit={handleCreateService} className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {!beta && <form onSubmit={handleCreateService} className="mt-3 grid gap-2 sm:grid-cols-2">
                     <input
                       type="text"
                       value={serviceForm.serviceName}
@@ -411,7 +412,7 @@ function HospitalAdminDashboard() {
                     >
                       {creatingService ? 'Adding Service...' : 'Add Hospital Service'}
                     </button>
-                  </form>
+                  </form>}
 
                   {services.length === 0 ? (
                     <p className="mt-3 text-sm text-slate-500">No clinical services configured.</p>
@@ -430,7 +431,7 @@ function HospitalAdminDashboard() {
                               Slots: {svc.availableSlots ?? 0} • Fee: ₹{svc.baseFee ?? 0}
                             </p>
                           </div>
-                          <button
+                          {!beta && <button
                             type="button"
                             onClick={() => handleToggleService(svc)}
                             className={`rounded-lg px-3 py-1 font-bold ${
@@ -440,7 +441,7 @@ function HospitalAdminDashboard() {
                             }`}
                           >
                             {svc.isAvailable ? 'Active' : 'Disabled'}
-                          </button>
+                          </button>}
                         </div>
                       ))}
                     </div>

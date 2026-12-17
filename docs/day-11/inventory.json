@@ -1,0 +1,20 @@
+﻿{
+    "ai-service":  {
+                       "maven":  0,
+                       "sample":  [
+                                      "pkg:pypi/fastapi@0.168.1",
+                                      "pkg:pypi/uvicorn@0.58.0"
+                                  ],
+                       "packages":  89,
+                       "pypi":  27
+                   },
+    "backend":  {
+                    "maven":  115,
+                    "sample":  [
+                                   "pkg:maven/org.postgresql/postgresql@42.7.14",
+                                   "pkg:maven/org.springframework.boot/spring-boot@4.2.0"
+                               ],
+                    "packages":  357,
+                    "pypi":  0
+                }
+}

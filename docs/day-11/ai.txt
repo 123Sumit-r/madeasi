@@ -1,0 +1,8 @@
+﻿test_critical_chest_pain_classification_and_disclaimer (test_triage.AiTriageServiceHttpTests.test_critical_chest_pain_classification_and_disclaimer) ... ok
+test_health_and_root_endpoints (test_triage.AiTriageServiceHttpTests.test_health_and_root_endpoints) ... ok
+test_invalid_symptoms_and_pii_fields_are_rejected (test_triage.AiTriageServiceHttpTests.test_invalid_symptoms_and_pii_fields_are_rejected) ... ok
+test_moderate_urgency_wait_prediction (test_triage.AiTriageServiceHttpTests.test_moderate_urgency_wait_prediction) ... ok
+test_timeout_client_behavior_on_slow_port (test_triage.AiTriageServiceHttpTests.test_timeout_client_behavior_on_slow_port) ... ok
+----------------------------------------------------------------------
+Ran 5 tests in 0.642s
+OK
