@@ -17,9 +17,9 @@ Copy `.env.example` to your local `.env` (git-ignored) and configure:
 | `DB_USERNAME` | Backend | `postgres` | PostgreSQL role |
 | `DB_PASSWORD` | Backend | `<set-local-password>` | Required for DB startup & integration tests |
 | `JWT_SECRET` | Backend | `<256-bit-base64-secret>` | Must be a strong static secret in production |
-| `APP_CORS_ALLOWED_ORIGINS` | Backend | `http://localhost:5173,http://localhost:3000` | Comma-separated allowed browser origins |
+| `APP_CORS_ALLOWED_ORIGINS` | Backend | `http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000` | Comma-separated allowed browser origins; includes both local loopback hostnames used by Vite. |
 | `AI_SERVICE_URL` | Backend | `http://localhost:8000` | FastAPI triage microservice URL |
-| `VITE_API_BASE_URL` | Frontend | `http://localhost:8080/api` | Spring Boot REST base URL consumed by `apiClient.js` |
+| `VITE_API_BASE_URL` | Frontend | `/api` | Relative REST path proxied by Vite locally and Nginx in Compose; avoids browser-origin CORS mismatches. |
 
 ## 3. Initial Local Setup Commands
 

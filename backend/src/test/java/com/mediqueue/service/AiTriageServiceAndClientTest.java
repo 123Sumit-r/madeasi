@@ -123,6 +123,18 @@ class AiTriageServiceAndClientTest {
     }
 
     @Test
+    void patientFormOmitsUnsetQueueFieldsAndKeepsZeroDuration() throws Exception {
+        AtomicReference<String> body = new AtomicReference<>();
+        HttpServer mock = startMockAiServer(200, "{\"predicted_urgency\":\"LOW\"}", 0, body);
+        AiServiceClient client = new AiServiceClient(
+                "http://127.0.0.1:" + mock.getAddress().getPort(), 1500, 3000);
+        client.assess(new AiTriageAssessmentRequest(
+                3L, null, "Synthetic symptoms", "ADULT", 0, 2, null, null));
+        assertThat(body.get()).doesNotContain("existing_queue_count", "avg_consultation_mins")
+                .contains("\"duration_days\":0");
+    }
+
+    @Test
     void timeoutFallsBackSafelyAndPersistsFallbackLog() throws Exception {
         HttpServer slowServer = startMockAiServer(200, "{\"predicted_urgency\":\"LOW\"}", 250, null);
         String url = "http://127.0.0.1:" + slowServer.getAddress().getPort();

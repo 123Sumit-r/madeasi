@@ -1,7 +1,45 @@
+# MADEASI / MediQueue Day 8 test report
+
+**16 December 2026 · Local Windows runs · PostgreSQL 17.11**
+
+| Suite | Final result | Evidence |
+| --- | --- | --- |
+| Backend | 101/101 | Maven Surefire, zero failures, errors or skips |
+| Frontend | 4/4 | Node test runner, zero failures or skips |
+| AI service | 5/5 | Python unittest in the restored 3.13 virtual environment |
+| **Comparable regression total** | **110/110** | Original 108 plus two backend regressions |
+| UI integration | 1/1 | [Playwright workflow](frontend/e2e/day8.cjs) with four authenticated roles, two competing sessions and real services |
+| Layout checks within that workflow | 40/40 | Eight states at five CSS viewport sizes |
+| Frontend lint and build | Both passed | oxlint exit 0 and Vite production build, 2,209 modules transformed |
+| Compose runtime | Blocked | Docker client, Compose and engine unavailable |
+
+The initial Day 8 run of all 99 existing backend tests passed after separating JVM warnings from PowerShell errors. The final run added `patientFormOmitsUnsetQueueFieldsAndKeepsZeroDuration` and `closedAppointmentsCannotReenterTheQueue`. Earlier runs, nested assertions and layout checks are excluded from the 110 total.
+
+## Coverage and observations
+
+- The eight existing PostgreSQL tests passed, as did the authenticated four-role HTTP and concurrent booking tests. Both the concurrency case and a browser conflict were exercised. The browser received HTTP 409 on a stale selection, removed the occupied slot and displayed the recovery message.
+- Spring Security tests covered JWT identity, missing or invalid credentials, and disallowed roles. The live proxy returned 401 for anonymous identity access and 403 for a doctor requesting system audit data. Each signed-in role saw a restricted page on another role's route.
+- The browser used a real patient registration and received a live critical test result, warning and disclaimer. FastAPI logged HTTP 200. The browser asserted service availability and no fallback. Python tests also exercised health, moderate urgency, invalid input and timeout behavior.
+- The final browser run found no unexpected HTTP errors, page exceptions or console errors. The expected 409 was handled explicitly. [Day 8 evidence](DAY_8_COMPLETION_REPORT.md) records intermediate failures and remaining limits.
+- Local Maven output is in `.verification-logs/day8-initial2.log` and `.verification-logs/day8-final.log`. Generated logs and Surefire artifacts stay local. Stale fixture XML from Day 7 is outside the Maven totals.
+
+## Repeating the tests
+
+Use Java 25, Maven, Node 24, PostgreSQL 17 and the AI virtual environment. Provision two fresh, empty local test databases and initialize each with [the schema](database/schema/01_madeasi_core_schema.sql) followed by [the slot migration](database/migrations/02_active_appointment_slot_index.sql). Set the database user, password and an ephemeral JWT secret in the service environment. Keep credentials out of command arguments and reports.
+
+1. In a backend shell, point `DB_URL` at the regression database. Run `mvn.cmd -o test` from `backend` with the populated Maven cache. Day 8 used `C:\mediqueue\.m2\repository`.
+2. In `frontend`, run `npm.cmd run lint`, `npm.cmd run build` and `node --test tests/*.test.mjs`. In `ai-service`, run `.\.venv\Scripts\python.exe -B -m unittest discover -s tests -v`.
+3. In a separate backend shell, point `DB_URL` at the empty browser database. Its name must match `mq_d8_ui_` followed by 6 to 16 lowercase hex digits. Set `SERVER_ADDRESS=127.0.0.1` and `AI_SERVICE_URL=http://127.0.0.1:8000`. Start `mvn.cmd -o spring-boot:run` on 8080. Start the two other processes from their own directories with `npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort` and `.\.venv\Scripts\python.exe -B -m uvicorn app.main:app --host 127.0.0.1 --port 8000`.
+4. Use installed Chrome plus Node-resolvable Playwright 1.62.1 and bcryptjs 2.4.3. Day 8 used existing local modules via `NODE_PATH`. The frontend package does not install them. Set `E2E_DB` to the browser database name, `PSQL` to the local psql executable if outside PATH, and supply `DB_USERNAME` and `DB_PASSWORD` through the environment. The runner uses PostgreSQL at 127.0.0.1 port 5432. From the repository root run `node frontend/e2e/day8.cjs`.
+5. The runner seeds a disposable privileged identity and audit row only in an empty fixture database, verifies the API connection through login, and cleans its scoped records in a finally block. Verify cleanup, stop the test processes, and remove only databases created for the run. Screenshots are replaced on subsequent runs.
+
+<details>
+<summary>Archived Day 7 snapshot from before these checks</summary>
+
 # MADEASI / MediQueue — Test Verification Report
 
 **Updated:** 2026-12-16  
-**Scope:** Local backend, live PostgreSQL integration, concurrency, and authenticated API E2E.
+**Scope:** Local backend, live PostgreSQL integration, AI-service restoration, frontend regression, and rendered-browser smoke verification.
 
 ## Current Results
 
@@ -14,6 +52,14 @@
 | Migration validation | PASS | `uq_active_doctor_appointment_slot` was absent initially, applied from the idempotent migration, and then confirmed by the concurrency integration test. |
 | Concurrent booking | PASS | Two simultaneous same-slot service transactions yielded exactly one committed appointment and one PostgreSQL `23505` unique-constraint rejection. |
 | Four-role authenticated API E2E | PASS | PATIENT, DOCTOR, HOSPITAL_ADMIN, and SYSTEM_ADMIN authenticated with JWTs against real random-port Tomcat + PostgreSQL and completed role-authorized flows. |
+| Fresh frontend lint | PASS | `npm.cmd run lint` completed with oxlint exit code 0. |
+| Fresh frontend production build | PASS | `npm.cmd run build` completed successfully (2209 modules transformed). |
+| Fresh frontend Node tests | PASS, 4/4 | `authClient.test.mjs` and `dashboardService.test.mjs` passed. |
+| Restored FastAPI tests | PASS, 5/5 | `python -m unittest discover -s tests -v` passed in the rebuilt isolated environment. |
+| FastAPI health and triage smoke | PASS | `GET /health` returned `{"status":"ok"}`; a critical synthetic symptom request returned `CRITICAL` routing, escalation guidance, and a non-diagnosis disclaimer. |
+| Spring Boot → FastAPI integration | PASS | A synthetic patient assessment through `/api/v1/ai-triage/assess` returned `aiServiceAvailable=true`, `fallbackUsed=false`, and the safety disclaimer. |
+| Rendered browser unauthenticated smoke | PASS | Home page loaded; `/dashboard` redirected to `/login`; empty required login inputs were blocked; invalid credentials reached the backend and produced a 403 response. |
+| Fresh backend regression | PASS, 99/99 | Maven Surefire reports: 99 tests, 0 failures, 0 errors, 0 skipped. |
 
 ## Commands Used
 
@@ -28,4 +74,6 @@ The database password was supplied only through the existing environment variabl
 
 ## Prior Independent Checks
 
-The frontend lint/build/4 Node tests and AI-service 5 tests were last recorded as passing on 2026-12-15. They were not modified or rerun during this PostgreSQL-focused verification.
+The frontend lint/build/4 Node tests and AI-service 5 tests were rerun on 2026-12-16 during Day 7. Authenticated browser role workflows are pending and must not be inferred from API E2E results.
+
+</details>

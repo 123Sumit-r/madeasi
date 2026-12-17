@@ -1,5 +1,6 @@
 package com.mediqueue.service;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.mediqueue.dto.AiTriageAssessmentRequest;
 import com.mediqueue.entity.enums.TriageUrgency;
 import java.time.Duration;
@@ -44,6 +45,8 @@ public class AiServiceClient {
         }
     }
 
+    // Omitted queue values use FastAPI's defaults. Explicit nulls fail validation.
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     private record AiServiceRequest(
             String symptoms, String age_group, Integer duration_days, Integer severity_self_rating,
             Integer existing_queue_count, Integer avg_consultation_mins) {

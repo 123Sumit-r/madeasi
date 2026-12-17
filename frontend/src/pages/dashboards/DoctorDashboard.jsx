@@ -275,36 +275,38 @@ function DoctorDashboard() {
                             {appt.chiefComplaint || 'General consultation'} ({appt.status})
                           </p>
                         </div>
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenConsult(appt)}
-                            className="rounded-xl border border-[#123B70] bg-white px-3 py-1.5 text-xs font-bold text-[#123B70] hover:bg-slate-50"
-                          >
-                            Consult Patient
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleStatusChange(appt.id, 'IN_CONSULTATION')}
-                            className="rounded-xl bg-[#123B70] px-3 py-1.5 text-xs font-semibold text-white"
-                          >
-                            Start
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleStatusChange(appt.id, 'COMPLETED')}
-                            className="rounded-xl bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white"
-                          >
-                            Complete
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleStatusChange(appt.id, 'NO_SHOW')}
-                            className="rounded-xl bg-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700"
-                          >
-                            No Show
-                          </button>
-                        </div>
+                        {['BOOKED', 'WAITING', 'IN_CONSULTATION'].includes(appt.status) && (
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenConsult(appt)}
+                              className="rounded-xl border border-[#123B70] bg-white px-3 py-1.5 text-xs font-bold text-[#123B70] hover:bg-slate-50"
+                            >
+                              Consult Patient
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleStatusChange(appt.id, 'IN_CONSULTATION')}
+                              className="rounded-xl bg-[#123B70] px-3 py-1.5 text-xs font-semibold text-white"
+                            >
+                              Start
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleStatusChange(appt.id, 'COMPLETED')}
+                              className="rounded-xl bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white"
+                            >
+                              Complete
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleStatusChange(appt.id, 'NO_SHOW')}
+                              className="rounded-xl bg-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700"
+                            >
+                              No Show
+                            </button>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>

@@ -39,7 +39,7 @@ function App() {
           <Route
             path="/dashboard/patient"
             element={
-              <ProtectedRoute allowedRoles={['PATIENT', 'SYSTEM_ADMIN']}>
+              <ProtectedRoute allowedRoles={['PATIENT']}>
                 <PatientDashboard />
               </ProtectedRoute>
             }
@@ -47,7 +47,7 @@ function App() {
           <Route
             path="/dashboard/doctor"
             element={
-              <ProtectedRoute allowedRoles={['DOCTOR', 'LAB_STAFF', 'SYSTEM_ADMIN']}>
+              <ProtectedRoute allowedRoles={['DOCTOR', 'LAB_STAFF']}>
                 <DoctorDashboard />
               </ProtectedRoute>
             }
@@ -55,7 +55,7 @@ function App() {
           <Route
             path="/dashboard/hospital"
             element={
-              <ProtectedRoute allowedRoles={['HOSPITAL_ADMIN', 'SYSTEM_ADMIN']}>
+              <ProtectedRoute allowedRoles={['HOSPITAL_ADMIN']}>
                 <HospitalAdminDashboard />
               </ProtectedRoute>
             }

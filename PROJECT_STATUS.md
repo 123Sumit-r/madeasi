@@ -1,8 +1,42 @@
+# MADEASI / MediQueue V1.0 status
+
+**16 December 2026 · Day 8 · Target date 15 January 2027**
+
+**Local demonstration flows passed. Container verification is blocked.** The four dashboards, database-backed API and FastAPI integration ran together on loopback with disposable accounts. The [Day 8 report](DAY_8_COMPLETION_REPORT.md) lists the exact workflows, evidence and changes.
+
+| Area | What was verified |
+| --- | --- |
+| Spring Boot and PostgreSQL 17.11 | Fresh schema plus migration, JWT identity, 401 and 403 handling, four-role API flows, concurrent booking protection |
+| React | Lint, production build, 4 Node tests, authenticated browser workflows for patient, doctor, hospital admin and system admin |
+| AI service | 5 FastAPI tests and a live patient assessment with no fallback |
+| Responsive layout | 40 checks across five viewports including a long account address, forms, navigation, dashboard lists and booking errors |
+| Final automated regression | 101 backend + 4 frontend + 5 AI = 110 passing, plus one separate four-role browser scenario |
+
+The hospital dashboard supports capacity, doctor availability, service management and dated appointment review. The system dashboard supports user controls, registry review, summary counts and audit filtering. Hospital queue editing and system-level hospital editing are absent from those views.
+
+**Release limits.** Docker and Compose are unavailable here. Provider-backed payments and notifications, webhooks, TLS, secret management, backup recovery and operational monitoring still require validation. Clinical validation is outside this engineering assessment.
+
+[Verification details](FINAL_VERIFICATION_REPORT.md) · [Test results](TEST_REPORT.md) · [Day 9 checklist](REMAINING_TASKS.md) · [Day 7 history](DAY_7_COMPLETION_REPORT.md)
+
+<details>
+<summary>Archived Day 7 snapshot from before these checks</summary>
+
 # MADEASI / MediQueue — Project Status Report
 
 **Last Updated:** 2026-12-16  
 **Target Deadline:** 15 January 2027  
-**Overall Readiness:** Backend and local PostgreSQL verification complete; browser and Compose runtime verification remain environment-limited.
+**Overall Readiness:** Local frontend, backend, PostgreSQL, and AI service verification is active. Core automated regression and unauthenticated rendered-browser checks pass; authenticated role walkthroughs and responsive evidence remain in progress.
+
+## Day 7 Progress (2026-12-16)
+
+- Restored the FastAPI virtual environment after its Python 3.12 base interpreter was removed from the machine. The replacement is an isolated Python 3.13 environment created from the locally installed pgAdmin Python distribution.
+- FastAPI health and critical-symptom assessment endpoints are live on `127.0.0.1:8000`; all 5 AI tests pass.
+- A real synthetic-patient Spring Boot `POST /api/v1/ai-triage/assess` request reached FastAPI successfully (`aiServiceAvailable=true`, `fallbackUsed=false`) and returned the required safety disclaimer.
+- Fixed a browser-blocking CORS integration defect: the frontend now uses the existing relative `/api` proxy by default rather than hardcoding `localhost:8080`.
+- Rendered-browser checks confirm the home page, protected-route redirect, required login-field validation, and backend-generated invalid-login response.
+- Fresh regression: frontend lint/build/4 tests, backend 99 tests, and AI 5 tests all pass.
+
+Authenticated PATIENT, DOCTOR, HOSPITAL_ADMIN, and SYSTEM_ADMIN browser workflows, responsive evidence, screenshots, and Compose runtime verification are not yet complete. See `DAY_7_COMPLETION_REPORT.md` for the exact boundary.
 
 ## Completed Verification
 
@@ -27,3 +61,5 @@
 3. Keep applying `database/migrations/02_active_appointment_slot_index.sql` to any existing database created before 2026-12-16; fresh Compose volumes already receive it during initialization.
 
 See `FINAL_VERIFICATION_REPORT.md` and `TEST_REPORT.md` for exact results.
+
+</details>

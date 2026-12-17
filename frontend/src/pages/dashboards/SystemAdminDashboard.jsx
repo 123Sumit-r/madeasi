@@ -88,7 +88,7 @@ function SystemAdminDashboard() {
     <div className="min-h-screen flex flex-col bg-[#F7FAFC]">
       <Navbar />
 
-      <main className="flex-1 py-10">
+      <main className="flex-1 py-10 wrap-anywhere">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="rounded-3xl bg-gradient-to-r from-[#123B70] to-[#0D9488] p-8 text-white shadow-lg">
             <span className="inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-wider">

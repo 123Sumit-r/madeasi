@@ -70,11 +70,10 @@ function Login() {
                 setAccountTab('patient')
                 setErrorMessage('')
               }}
-              className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all ${
-                accountTab === 'patient'
+              className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all ${accountTab === 'patient'
                   ? 'bg-white text-[#123B70] shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
-              }`}
+                }`}
             >
               <ShieldCheck className="h-4 w-4 text-[#13B8A6]" />
               Patient
@@ -85,11 +84,10 @@ function Login() {
                 setAccountTab('staff')
                 setErrorMessage('')
               }}
-              className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all ${
-                accountTab === 'staff'
+              className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all ${accountTab === 'staff'
                   ? 'bg-white text-[#123B70] shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
-              }`}
+                }`}
             >
               <Stethoscope className="h-4 w-4 text-[#1685D4]" />
               Doctor / Admin

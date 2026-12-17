@@ -44,6 +44,7 @@ function PatientDashboard() {
     chiefComplaint: '',
   })
   const [bookingBusy, setBookingBusy] = useState(false)
+  const [slotConflict, setSlotConflict] = useState(false)
 
   // Reschedule workflow state
   const [rescheduleTargetId, setRescheduleTargetId] = useState(null)
@@ -55,7 +56,7 @@ function PatientDashboard() {
   // AI triage state
   const [triageForm, setTriageForm] = useState({
     symptoms: '',
-    ageGroup: 'adult',
+    ageGroup: 'ADULT',
     durationDays: '2',
     severitySelfRating: '2',
   })
@@ -103,41 +104,54 @@ function PatientDashboard() {
     }
   }, [user?.id])
 
+  // The initial hospital is selected after the hospital search completes. Load its
+  // doctors from the selected id as well as after a manual hospital change.
+  useEffect(() => {
+    if (!bookingForm.hospitalId) {
+      return undefined
+    }
+
+    let active = true
+    getAvailableDoctorsByHospital(Number(bookingForm.hospitalId))
+      .then((list) => {
+        if (active) setDoctors(list || [])
+      })
+      .catch((err) => {
+        if (active) setError(err.message || 'Failed to load doctors for selected hospital')
+      })
+
+    return () => {
+      active = false
+    }
+  }, [bookingForm.hospitalId])
+
   const handleHospitalSearch = async (e) => {
     e.preventDefault()
     setError('')
     try {
       const results = await searchHospitals(hospitalQuery.trim())
       setHospitals(results || [])
-      if (results?.length > 0) {
-        const nextId = String(results[0].id)
-        setBookingForm((prev) => ({ ...prev, hospitalId: nextId, doctorId: '', slotTime: '' }))
-        setDoctors([])
-        setSlots([])
-        setSlotsLoaded(false)
-      }
+      setConsentForm((prev) =>
+        results?.some((h) => String(h.id) === prev.hospitalId) ? prev : { ...prev, hospitalId: '' }
+      )
+      handleHospitalChange(results?.length ? String(results[0].id) : '')
+      if (!results?.length) setError('No hospitals found. Try another name.')
     } catch (err) {
       setError(err.message || 'Hospital search failed')
     }
   }
 
-  const handleHospitalChange = async (hospitalId) => {
+  const handleHospitalChange = (hospitalId) => {
+    setSlotConflict(false)
+    // The loading effect only runs when the hospital actually changes.
+    if (hospitalId !== bookingForm.hospitalId) setDoctors([])
     setBookingForm((prev) => ({ ...prev, hospitalId, doctorId: '', slotTime: '' }))
     setSlots([])
     setSlotsLoaded(false)
-    if (!hospitalId) {
-      setDoctors([])
-      return
-    }
-    try {
-      const list = await getAvailableDoctorsByHospital(Number(hospitalId))
-      setDoctors(list || [])
-    } catch (err) {
-      setError(err.message || 'Failed to load doctors for selected hospital')
-    }
   }
 
   const handleDoctorOrDateChange = async (nextHospitalId, nextDoctorId, nextDate) => {
+    setSlotConflict(false)
     setSlots([])
     setSlotsLoaded(false)
     if (!nextHospitalId || !nextDoctorId || !nextDate) return
@@ -186,7 +200,17 @@ function PatientDashboard() {
         `Appointment booked cleanly for ${created.appointmentDate} (Token #${created.tokenNumber ?? '-'}).`
       )
     } catch (err) {
-      setError(err.message || 'Could not book appointment')
+      if (err.status === 409 && bookingForm.slotTime) {
+        setBookingForm((prev) => ({ ...prev, slotTime: '' }))
+        await handleDoctorOrDateChange(
+          bookingForm.hospitalId,
+          bookingForm.doctorId,
+          bookingForm.appointmentDate
+        )
+        setSlotConflict(true)
+      } else {
+        setError(err.message || 'Could not book appointment')
+      }
     } finally {
       setBookingBusy(false)
     }
@@ -258,6 +282,7 @@ function PatientDashboard() {
   const handleAssessTriage = async (e) => {
     e.preventDefault()
     if (!data?.patient?.id) return
+    setTriageResult(null)
     if (!triageForm.symptoms.trim()) {
       setError('Describe your symptoms to run preliminary AI triage.')
       return
@@ -270,7 +295,7 @@ function PatientDashboard() {
         patientId: data.patient.id,
         symptoms: triageForm.symptoms.trim(),
         ageGroup: triageForm.ageGroup.trim() || undefined,
-        durationDays: Number(triageForm.durationDays) || undefined,
+        durationDays: triageForm.durationDays === '' ? undefined : Number(triageForm.durationDays),
         severitySelfRating: Number(triageForm.severitySelfRating) || undefined,
       })
       setTriageResult(result)
@@ -543,9 +568,10 @@ function PatientDashboard() {
                                 <button
                                   key={slot}
                                   type="button"
-                                  onClick={() =>
+                                  onClick={() => {
+                                    setSlotConflict(false)
                                     setBookingForm((prev) => ({ ...prev, slotTime: slot }))
-                                  }
+                                  }}
                                   className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${
                                     selected
                                       ? 'border-teal-600 bg-teal-600 text-white'
@@ -601,9 +627,14 @@ function PatientDashboard() {
                       </div>
                     </div>
 
+                    {slotConflict && (
+                      <p role="alert" className="text-sm font-medium text-red-700">
+                        That slot is no longer available. Choose another time.
+                      </p>
+                    )}
                     <button
                       type="submit"
-                      disabled={bookingBusy || !data?.patient?.id}
+                      disabled={bookingBusy || slotConflict || !data?.patient?.id}
                       className="w-full rounded-xl bg-[#123B70] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#0f2e57] disabled:opacity-60"
                     >
                       {bookingBusy ? 'Booking...' : 'Confirm Appointment'}
@@ -648,9 +679,9 @@ function PatientDashboard() {
                           }
                           className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                         >
-                          <option value="pediatric">Pediatric</option>
-                          <option value="adult">Adult</option>
-                          <option value="senior">Senior</option>
+                          <option value="CHILD">Pediatric</option>
+                          <option value="ADULT">Adult</option>
+                          <option value="SENIOR">Senior</option>
                         </select>
                       </div>
                       <div>
@@ -1022,7 +1053,7 @@ function PatientDashboard() {
                           key={item.id}
                           className="rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3 text-xs"
                         >
-                          <div className="flex items-center justify-between">
+                          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                             <span className="font-bold text-slate-900">
                               {item.predictedUrgency} — {item.recommendedDepartment}
                             </span>

@@ -150,6 +150,9 @@ public class AppointmentServiceImpl implements AppointmentService {
             throw new InvalidOperationException("Appointment status is required");
         }
         Appointment appointment = getAppointmentById(id);
+        if (appointment.getStatus() != status && !ACTIVE_QUEUE_STATUSES.contains(appointment.getStatus())) {
+            throw new InvalidOperationException("A closed appointment cannot change status");
+        }
         appointment.setStatus(status);
         if (status == AppointmentStatus.IN_CONSULTATION && appointment.getCheckedInAt() == null) {
             appointment.setCheckedInAt(OffsetDateTime.now());
@@ -212,9 +215,10 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Transactional
     public Appointment cancelAppointment(Long id) {
         Appointment appointment = getAppointmentById(id);
-        if (appointment.getStatus() == AppointmentStatus.COMPLETED
-                || appointment.getStatus() == AppointmentStatus.IN_CONSULTATION) {
-            throw new InvalidOperationException("A consultation that has started or completed cannot be cancelled");
+        if (appointment.getStatus() == AppointmentStatus.CANCELLED) return appointment;
+        if (appointment.getStatus() != AppointmentStatus.BOOKED
+                && appointment.getStatus() != AppointmentStatus.WAITING) {
+            throw new InvalidOperationException("Only booked or waiting appointments can be cancelled");
         }
         appointment.setStatus(AppointmentStatus.CANCELLED);
         return appointmentRepository.save(appointment);
@@ -227,9 +231,9 @@ public class AppointmentServiceImpl implements AppointmentService {
             throw new InvalidOperationException("A new appointment date and slot time are required");
         }
         Appointment appointment = getAppointmentById(id);
-        if (appointment.getStatus() == AppointmentStatus.COMPLETED
-                || appointment.getStatus() == AppointmentStatus.IN_CONSULTATION) {
-            throw new InvalidOperationException("A consultation that has started or completed cannot be rescheduled");
+        if (appointment.getStatus() != AppointmentStatus.BOOKED
+                && appointment.getStatus() != AppointmentStatus.WAITING) {
+            throw new InvalidOperationException("Only booked or waiting appointments can be rescheduled");
         }
         validateAppointmentTarget(appointment.getDoctor(), appointment.getHospital().getId(), appointmentDate, slotTime);
         if (appointmentRepository.existsByHospitalIdAndDoctorIdAndAppointmentDateAndSlotTimeAndStatusNotAndIdNot(

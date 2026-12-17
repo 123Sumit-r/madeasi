@@ -111,7 +111,7 @@ function Navbar() {
         <div className="hidden items-center gap-3 lg:flex">
           {isAuthenticated ? (
             <>
-              <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-[#123B70]">
+              <span className="max-w-xs wrap-anywhere rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-[#123B70]">
                 {user?.email} &bull; {user?.role}
               </span>
               <button
@@ -211,7 +211,7 @@ function Navbar() {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700"
+                  className="flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-semibold wrap-anywhere text-red-700"
                 >
                   <LogOut className="h-4 w-4" />
                   Sign Out ({user?.email})

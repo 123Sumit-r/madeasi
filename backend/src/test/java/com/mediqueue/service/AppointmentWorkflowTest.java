@@ -106,6 +106,22 @@ class AppointmentWorkflowTest {
     }
 
     @Test
+    void closedAppointmentsCannotReenterTheQueue() {
+        Appointment closed = new Appointment();
+        when(appointmentRepository.findById(55L)).thenReturn(Optional.of(closed));
+        for (AppointmentStatus status : List.of(
+                AppointmentStatus.CANCELLED, AppointmentStatus.COMPLETED, AppointmentStatus.NO_SHOW)) {
+            closed.setStatus(status);
+            assertThatThrownBy(() -> service.updateAppointmentStatus(55L, AppointmentStatus.IN_CONSULTATION))
+                    .isInstanceOf(InvalidOperationException.class);
+            assertThatThrownBy(() -> service.rescheduleAppointment(
+                    55L, LocalDate.now().plusDays(1), LocalTime.NOON))
+                    .isInstanceOf(InvalidOperationException.class);
+            assertThat(closed.getStatus()).isEqualTo(status);
+        }
+    }
+
+    @Test
     void cancelAndRescheduleEnforceLifecycleRulesAndReallocateTokenOnDateChange() {
         LocalDate day1 = LocalDate.now().plusDays(1);
         LocalDate day2 = LocalDate.now().plusDays(2);

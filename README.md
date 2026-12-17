@@ -38,7 +38,7 @@ MADEASI/
 Ensure the following tools are installed before running the services:
 
 - **Node.js** (v18+ recommended) and **npm**
-- **Java JDK** (JDK 21+) and **Maven** (or the included `./mvnw` wrapper)
+- **Java JDK** (JDK 25) and **Maven** (or the included `./mvnw` wrapper)
 - **Python** (3.10+) and **pip**
 - **PostgreSQL** (15+)
 
@@ -46,7 +46,11 @@ Ensure the following tools are installed before running the services:
 
 ## Getting Started
 
-> **Verification status:** Application implementation is complete. The latest local verification passed the frontend suite, 89 backend offline tests, and 5 FastAPI tests. Live PostgreSQL integration and authenticated multi-service E2E remain blocked pending database credentials; see `FINAL_VERIFICATION_REPORT.md`.
+> **Day 8 verification · 16 December 2026**
+>
+> PostgreSQL 17.11 connectivity, schema initialization, migration, four-role browser workflows and Spring Boot to FastAPI triage passed locally. The final regression passed 101 backend, 4 frontend and 5 AI tests. Docker runtime checks and external integrations remain open. See the [Day 8 report](DAY_8_COMPLETION_REPORT.md) and [test instructions](TEST_REPORT.md).
+
+Set up PostgreSQL and supply the connection settings described in [environment setup](ENVIRONMENT_SETUP.md) before starting the backend. Spring Boot validates the schema at startup. Apply the [active appointment slot migration](database/migrations/02_active_appointment_slot_index.sql) to older databases before booking. Keep secrets outside source control.
 
 ### 1. Frontend (`frontend/`)
 

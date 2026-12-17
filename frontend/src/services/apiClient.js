@@ -7,7 +7,10 @@ export function setUnauthorizedHandler(handler) {
 }
 
 export function getApiBaseUrl() {
-  const configured = import.meta.env?.VITE_API_BASE_URL || 'http://localhost:8080/api'
+  // Use the existing Vite/Nginx `/api` proxy by default. A relative URL keeps the
+  // browser on its rendered origin and avoids CORS failures when the app is opened
+  // through 127.0.0.1 instead of localhost.
+  const configured = import.meta.env?.VITE_API_BASE_URL || '/api'
   return configured.replace(/\/$/, '')
 }
 

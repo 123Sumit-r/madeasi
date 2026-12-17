@@ -1,3 +1,35 @@
+# MADEASI / MediQueue V1.0 verification verdict
+
+**16 December 2026 · Day 8**
+
+**Local test scope passed. Container and production sign-off remain open.**
+
+The [test report](TEST_REPORT.md) documents the commands, 110 passing regression tests and a separate four-role browser run. The [Day 8 report](DAY_8_COMPLETION_REPORT.md) links to the screenshots and records the changes.
+
+## Local evidence
+
+| Boundary | Result |
+| --- | --- |
+| Existing database | Read-only connectivity check succeeded against `mediqueue_db` on PostgreSQL 17.11 before and after testing. |
+| Disposable PostgreSQL | Both empty databases initialized from the project schema and migration. The active-slot index already existed in the fresh schema and the idempotent migration completed safely. Hibernate validated the schema. |
+| Services | Vite root HTTP 200 on 5173, Spring Boot actuator health HTTP 200 with UP on 8080, FastAPI health HTTP 200 with ok on 8000. |
+| Authentication | Anonymous API access returned 401. A doctor received 403 on the audit API. All four dashboards accepted valid credentials and restricted another role's route. |
+| Booking | Two simultaneous backend transactions produced one booking. Two browser sessions competing for the same slot produced one booking and one visible 409 conflict. Rescheduling, cancellation, slot reuse, no-show and completion passed. |
+| AI | A live browser request reached FastAPI through Vite and Spring Boot. An omitted queue estimate used the service default. The result displayed the service indicator, critical test classification and disclaimer. |
+| Browser | Chrome 158.0.8127.108, 40 layout checks and 21 PNGs. The test uses loopback traffic, generated identities and masked account details. |
+| Cleanup | All 14 public tables in each Day 8 database contained zero records. The two disposable databases were removed and the three test processes stopped. The pre-existing PostgreSQL service remained running. |
+
+## Verification limits
+
+The browser used Vite and the locally restored Python 3.13 environment. The production frontend bundle compiled. Nginx routing and the Python 3.12 container remain untested. The responsive checks used CSS viewport sizes in headless Chrome. They are not physical-device, cross-browser or accessibility certification.
+
+Docker CLI and standalone Compose were absent from PATH, the usual Docker Desktop executable and engine pipe were absent, and no Docker service was found. A local SnakeYAML parse found all four services, three Dockerfiles and both SQL mount sources. Compose interpolation and schema validation, image builds, volume initialization, runtime health, logs, networking and in-container workflows could not run. Existing volumes were untouched.
+
+Audit display was tested with a seeded synthetic event. Automatic audit generation for every action, payment settlement, outbound messages, webhooks, clinical accuracy and production operations remain outside the verified scope. See [remaining work](REMAINING_TASKS.md).
+
+<details>
+<summary>Archived Day 7 snapshot from before these checks</summary>
+
 # MADEASI / MediQueue — Final Verification Report
 
 **Verification date:** 2026-12-16  
@@ -33,3 +65,23 @@ Both tests use the configured local PostgreSQL database. The E2E test performs r
 - Docker/Compose and browser executables are not available in this session, so Compose startup and rendered React browser interaction were not run.
 - Previous frontend lint/build/Node tests and FastAPI tests remain recorded as passing on 2026-12-15; they were not changed by this database-focused verification.
 - No credentials were printed, written to project files, pushed, or otherwise exposed.
+
+## Day 7 Addendum — AI Restoration and Frontend Browser Smoke (2026-12-16)
+
+### Verified
+
+- The previous AI-service environment was broken because its `pyvenv.cfg` referenced a missing user-installed CPython 3.12 executable. `py -0p` confirmed that no Python interpreter was registered.
+- The environment was safely rebuilt in `ai-service/.venv` with the locally available pgAdmin CPython 3.13 distribution and its bundled `virtualenv`; project requirements were installed without changing `requirements.txt`.
+- FastAPI started on `127.0.0.1:8000`; health, direct triage, all 5 service tests, and the complete Spring Boot-to-FastAPI triage path passed.
+- A confirmed frontend integration defect was fixed. The client had hardcoded `http://localhost:8080/api` as its fallback base URL, while the rendered app was tested at `http://127.0.0.1:5173`. That origin mismatch caused browser login to fail as `Failed to fetch`. The fallback and sample environment value now use the already-configured relative `/api` proxy.
+- After the fix, the rendered browser reached the backend for invalid credentials and showed the actual `403` result. Protected-route redirect and empty-field validation also passed.
+- Fresh frontend lint/build/4 tests and backend 99 tests passed.
+
+### Not Yet Verified in a Rendered Browser
+
+- Signed-in PATIENT, DOCTOR, HOSPITAL_ADMIN, and SYSTEM_ADMIN dashboards and workflows.
+- Appointment lifecycle, duplicate-booking UI feedback, logout/session persistence, responsive viewports, browser-console/network review, and durable screenshots.
+
+No claim of completion is made for those items. Details and the follow-up checklist are in `DAY_7_COMPLETION_REPORT.md`.
+
+</details>
