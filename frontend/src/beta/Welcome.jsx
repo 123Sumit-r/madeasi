@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { accounts } from '../account/policy'
 import { ArrowRight, CalendarDays, FlaskConical, MessageSquareText, ShieldCheck, TicketCheck } from 'lucide-react'
 import { useAuth } from '../context/useAuth'
 import { createPatientProfile } from '../services/authService'
@@ -21,7 +22,7 @@ export function Banner() {
 export function Welcome() {
   const { isAuthenticated } = useAuth()
   const steps = [
-    [ShieldCheck, 'Create a test identity', 'Use the generated alias and password. No real email, phone or health ID is needed.'],
+    [ShieldCheck, 'Create a test identity', accounts?'Save the generated login. Confirm the message in your test inbox before booking.':'Use the generated alias and password. No real email, phone or health ID is needed.'],
     [CalendarDays, 'Find an appointment', 'Search for Juniper Demo Hospital. Choose a doctor, future date and available time.'],
     [TicketCheck, 'Follow your token', 'Check the simulated queue, change your slot or cancel. Try a fictional AI example.'],
     [MessageSquareText, 'Tell us what worked', 'Rate five parts of the experience. Describe a bug or suggest a change without sharing private details.'],
@@ -29,7 +30,7 @@ export function Welcome() {
   return <div className="min-h-screen bg-slate-50 text-[#103459]"><Navbar />
     <main className="mx-auto max-w-6xl px-5 py-8 sm:py-14">
       <section className="grid items-center gap-8 rounded-3xl bg-[#123b70] p-6 text-white sm:p-12 lg:grid-cols-[1.5fr_1fr]">
-        <div><span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-teal-200"><FlaskConical size={16}/> V1.0.0-beta.1</span>
+        <div><span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-teal-200"><FlaskConical size={16}/> {accounts?'V1.1 development':'V1.0.0-beta.1'}</span>
           <h1 className="mt-5 text-4xl font-extrabold tracking-tight sm:text-5xl">Try a hospital visit<br/>from home.</h1>
           <p className="mt-4 max-w-lg leading-7 text-blue-100">Explore how MADEASI handles outpatient appointments and queues. Nothing you book here reserves real care.</p>
           <div className="mt-7 flex flex-wrap gap-3"><Link className="inline-flex items-center gap-2 rounded-xl bg-teal-300 px-4 py-3 text-sm font-bold text-blue-950" to={isAuthenticated?'/dashboard':'/register'}>{isAuthenticated?'Open dashboard':'Create demo patient'}<ArrowRight size={16}/></Link><FeedbackLink light /></div>
@@ -45,14 +46,17 @@ export function Welcome() {
     </main><Footer /></div>
 }
 export function DemoRegister() {
+  const navigate=useNavigate()
   const { register, isAuthenticated } = useAuth()
-  const [identity] = useState(demoIdentity)
+  const [identity] = useState(() => demoIdentity(accounts && window.location.origin === 'http://127.0.0.1:18113'
+    ? window.location.hash : ''))
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   async function create(){
     setBusy(true)
     try {
       const auth=await register(identity)
+      if(accounts){navigate('/verification-pending',{replace:true});return}
       const {fullName,madeasiHealthId,dateOfBirth,gender}=identity
       await createPatientProfile({userId:auth.user.id,fullName,madeasiHealthId,dateOfBirth,gender},auth.accessToken)
     } catch { setError('Setup could not finish. Contact your beta coordinator before trying again.') }
@@ -61,7 +65,7 @@ export function DemoRegister() {
   return <div className="min-h-screen bg-slate-50 text-[#123b70]"><Navbar/>
     <main className="mx-auto max-w-xl px-4 py-12"><section className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-9">
       <ShieldCheck className="text-teal-700" size={32}/><h1 className="mt-4 text-2xl font-bold">Your demo patient</h1>
-      {(!isAuthenticated || busy || error) && <><p className="mt-3 text-sm leading-6 text-slate-600">Save this generated login privately before continuing. Use it only for this beta. No messages will be sent.</p>
+      {(!isAuthenticated || busy || error) && <><p className="mt-3 text-sm leading-6 text-slate-600">Save this generated login privately before continuing. Use it only for this beta. {accounts?'Check your test inbox for a verification link.':'No messages will be sent.'}</p>
         <div className="my-5 grid gap-4 rounded-xl bg-slate-50 p-4 text-sm">
           <p>Demo email <code data-testid="demo-email" className="mt-1 block break-all font-semibold">{identity.email}</code></p>
           <details><summary className="cursor-pointer font-semibold">Show demo password</summary><code data-testid="demo-password" className="mt-2 block break-all">{identity.password}</code></details>

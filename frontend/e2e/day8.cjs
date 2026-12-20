@@ -11,13 +11,19 @@ const db = process.env.E2E_DB || ''
 const day10 = process.env.E2E_PROJECT?.startsWith('mqday10-')
 const day9 = process.env.E2E_PROJECT ? require('./day9.cjs')(process.env.E2E_PROJECT, db) : null
 if (!day9) assert.match(db, /^mq_d8_ui_[a-f0-9]{6,16}$/)
-const origin = 'http://127.0.0.1:5173'
+const localAccounts = process.env.E2E_LOCAL_ACCOUNTS === '1'
+if (localAccounts) {
+  assert.ok(!day9 && process.env.PGPORT === '15439')
+  assert.equal(process.env.DB_URL, 'jdbc:postgresql://127.0.0.1:15439/' + db)
+}
+const origin = localAccounts ? 'http://localhost:5173' : 'http://127.0.0.1:5173'
 const password = randomBytes(20).toString('hex') + 'Aa!'
+const patientPassword = localAccounts ? randomBytes(6).toString('base64url') : password
 const runId = randomBytes(4).toString('hex')
 const email = role => (role === 'admin' ? 'synthetic.system.administrator.long.address' : role) + '.' + runId + '@example.test'
 const date = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10)
 // Replays must not replace screenshots from an earlier candidate.
-const output = day9
+const output = localAccounts ? path.resolve(__dirname, '../../.verification-logs/local-ui') : day9
   ? path.resolve(__dirname, '../../.verification-logs', process.env.E2E_PROJECT, 'screenshots')
   : path.resolve(__dirname, '../../docs/screenshots/day-8')
 const sizes = [[375,812],[390,844],[768,1024],[1366,768],[1920,1080]]
@@ -110,6 +116,7 @@ function cleanup() {
 const button = (p, name) => p.getByRole('button',{name,exact:true})
 const see = (p, text) => p.getByText(text,{exact:typeof text === 'string'}).first().waitFor()
 async function screenshot(p, label, fullPage = true) {
+  if (localAccounts) return
   if (fullPage) await p.evaluate(() => scrollTo({top:0,behavior:'instant'}))
   await p.screenshot({
     path:path.join(output,label+'.png'), fullPage,animations:'disabled',
@@ -182,7 +189,7 @@ async function login(browser, role) {
     await layout(p,'login',false)
   }
   await p.locator('form input[type=text]').fill(email(role))
-  await p.locator('form input[type=password]').fill(password)
+  await p.locator('form input[type=password]').fill(role === 'patient' ? patientPassword : password)
   if (day10 && role==='doctor') {
     await p.route('**/api/v1/auth/login', async route=>{
       await new Promise(resolve=>setTimeout(resolve,350))
@@ -223,6 +230,10 @@ async function register(browser) {
     assert.ok(await p.locator('form input:invalid').count())
   }
   await layout(p,'register',false)
+  if (localAccounts) {
+    await require('./local-accounts.cjs')({p, origin, email:email('patient'), sql, step, see, password:patientPassword})
+    return logout(p)
+  }
   for(const [name,value] of Object.entries({
     email:email('patient'),phone:'+919000000004',fullName:'Test Patient',dob:'1990-01-01',
     password,confirmPassword:password
@@ -386,9 +397,10 @@ async function governance(browser) {
   await p.locator('main select').first().selectOption('DOCTOR')
   await see(p,email('doctor'))
   step('user verification and suspension')
-  await button(p,'Verify').click()
-  await button(p,'Unverify').click()
-  await button(p,'Verify').waitFor()
+  const review = action => button(p, localAccounts ? new RegExp('Admin review .* ' + action + '$') : action)
+  await review('Verify').click()
+  await review('Unverify').click()
+  await review('Verify').waitFor()
   const session = day9 && await api('auth/login',{identifier:email('doctor'),password},null,200)
   await button(p,'Deactivate').click()
   if (session) {
@@ -436,6 +448,11 @@ async function run() {
     assert.equal(problems.size,0,[...problems].join(', '))
     console.log('PASS four-role workflow,',checks.length,'layout checks')
   } catch(e) {
+    if (localAccounts) {
+      console.error('Failed at', stage, e.name, e.stack.match(/(?:local-accounts|day8)\.cjs:\d+/g))
+      process.exitCode=1
+      return
+    }
     console.error('Failed at',stage,e.name,e.message.split('\n')[0].replace(password,'[hidden]').replace(/\S+@example\.test/g,'[email]'))
     console.error(e.stack.split('\n').filter(l=>l.includes('day8.cjs:')).slice(0,3))
     for(const c of browser.contexts()) for(const p of c.pages()) {

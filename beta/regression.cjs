@@ -1,4 +1,4 @@
-const {qa,sql,pg,docker,project,file}=require('./manage.cjs')
+const {qa,sql,pg,docker,project,file,accountsMode}=require('./manage.cjs')
 const fs=require('node:fs'), assert=require('node:assert/strict')
 const {randomBytes}=require('node:crypto')
 assert.ok(qa,'Use --qa')
@@ -14,7 +14,9 @@ const runner=docker(['create','--rm','--network',project+'_private',...Object.ke
 docker(['network','connect',project+'_edge',runner])
 const result=docker(['start','-a',runner])
 const summary=result.split('\n').filter(l=>/Tests run:|BUILD SUCCESS|Total time:/.test(l))
-fs.mkdirSync('docs/day-11',{recursive:true})
-fs.writeFileSync('docs/day-11/maven.txt',summary.join('\n')+'\n')
+const out=accountsMode?(process.argv.includes('--day12')?'docs/day-12':'docs/day-13'):'docs/day-11'
+fs.mkdirSync(out,{recursive:true})
+fs.writeFileSync(out+'/maven.txt',summary.join('\n')+'\n')
 console.log(summary.slice(-3))
-assert.match(result,/Tests run: 107, Failures: 0, Errors: 0, Skipped: 0/)
+const counts=summary.at(-3).match(/Tests run: (\d+), Failures: 0, Errors: 0, Skipped: 0/)
+assert.ok(counts&&Number(counts[1])>=107)

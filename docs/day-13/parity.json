@@ -1,0 +1,14 @@
+{
+  "at": "2026-12-17T19:10:28.660Z",
+  "match": {
+    "frontend": true,
+    "postgres": true,
+    "backend": true,
+    "ai-service": true,
+    "mailpit": true
+  },
+  "release": "449631567f339f194c0d17fbd0b8cfb7fd00d659ad4f875643358b3ac126486d",
+  "originalVolumeCount": 10,
+  "allVolumes": 12,
+  "allScansMatchRuntimeIDs": true
+}

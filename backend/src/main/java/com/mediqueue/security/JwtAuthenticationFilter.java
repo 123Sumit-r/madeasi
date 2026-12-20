@@ -49,7 +49,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String subject = claims.getSubject();
             if (subject != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                 UserDetails userDetails = userDetailsService.loadUserByUsername(subject);
-                if (userDetails.isEnabled() && jwtService.matchesUser(claims, userDetails.getUsername())) {
+                if (userDetails.isEnabled() && jwtService.matchesUser(claims, userDetails.getUsername())
+                        && jwtService.currentPassword(claims,userDetails.getPassword())) {
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(
                                     userDetails,

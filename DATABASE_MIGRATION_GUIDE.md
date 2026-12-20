@@ -1,5 +1,9 @@
 # MADEASI / MediQueue — Database Migration Guide
 
+For the original Windows application, install [07_local_accounts.sql](database/migrations/07_local_accounts.sql) on the existing core schema. [Local instructions and preservation checks](LOCAL_AUTHENTICATION.md) describe the upgrade. Migrations 04 through 06 belong to the separate beta.
+
+For the Day 14 patient profile, apply [08_local_patient_profile.sql](database/migrations/08_local_patient_profile.sql) after 07 using the same local PostgreSQL connection and role. This migration has already run on the original Windows installation. It adds a private extension table keyed by patient ID. The first profile save creates its row. Existing patient and user data require no backfill. Include the table in private backups. Do not run the migration on Docker Beta.
+
 ## 1. Migration Strategy
 
 MediQueue uses plain, deterministic PostgreSQL DDL scripts paired with Hibernate schema validation (`spring.jpa.hibernate.ddl-auto=validate`) in `backend/src/main/resources/application.properties`. No secondary migration engine (Flyway/Liquibase) is configured in `backend/pom.xml`.

@@ -1,3 +1,4 @@
+import PasswordInput from '../account/PasswordInput'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -17,6 +18,7 @@ import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import { useAuth } from '../context/useAuth'
 import { createPatientProfile } from '../services/authService'
+import { accounts, minimum, passwordIssue } from '../account/policy'
 import { getDashboardPathForRole } from '../utils/authRoutes'
 
 function generateHealthIdCandidate() {
@@ -57,12 +59,9 @@ function Register() {
     event.preventDefault()
     setError('')
 
-    if (formData.password.length < 8) {
-      setError('Password must be at least 8 characters long.')
-      return
-    }
-    if (formData.password !== formData.confirmPassword) {
-      setError('Passwords do not match.')
+    const issue = passwordIssue(formData.password,formData.confirmPassword)
+    if (issue) {
+      setError(issue)
       return
     }
     if (formData.role === 'PATIENT' && (!formData.fullName.trim() || !formData.dob)) {
@@ -72,33 +71,29 @@ function Register() {
 
     setSubmitting(true)
     try {
+      const patient = {
+        madeasiHealthId: generateHealthIdCandidate(),
+        fullName: formData.fullName.trim(),
+        dateOfBirth: formData.dob,
+        gender: formData.gender,
+        bloodGroup: formData.bloodGroup,
+      }
       const authResponse = await register({
         email: formData.email.trim(),
         phone: formData.phone.trim(),
         password: formData.password,
         role: formData.role,
+        patient: accounts ? patient : undefined,
       })
-
-      let patientProfile = null
-      if (formData.role === 'PATIENT' && authResponse?.user?.id) {
-        const healthId = generateHealthIdCandidate()
-        patientProfile = await createPatientProfile(
-          {
-            userId: authResponse.user.id,
-            madeasiHealthId: healthId,
-            fullName: formData.fullName.trim(),
-            dateOfBirth: formData.dob,
-            gender: formData.gender,
-            bloodGroup: formData.bloodGroup,
-          },
-          authResponse.accessToken
-        )
-      }
-
+      // With verification enabled the server saves both records before issuing a session.
+      const patientProfile = accounts ? patient : await createPatientProfile(
+        { ...patient, userId: authResponse.user.id }, authResponse.accessToken
+      )
+      setFormData(previous => ({ ...previous, password: '', confirmPassword: '' }))
       setRegisteredResult({
         user: authResponse.user,
         patientProfile,
-        dashboardPath: getDashboardPathForRole(authResponse.user?.role),
+        dashboardPath: accounts ? '/verification-pending' : getDashboardPathForRole(authResponse.user?.role),
       })
     } catch (err) {
       if (err?.validationErrors) {
@@ -187,6 +182,9 @@ function Register() {
                     Signed in as <strong>{registeredResult.user?.email}</strong> (
                     {registeredResult.user?.role})
                   </p>
+                  {accounts && <p className="mt-3 text-sm text-emerald-900">
+                    Check your inbox and verify your email to view your records and book appointments.
+                  </p>}
                   {registeredResult.patientProfile && (
                     <>
                       <p className="mt-3 text-xs text-emerald-700">
@@ -202,7 +200,7 @@ function Register() {
                       to={registeredResult.dashboardPath}
                       className="rounded-xl bg-[#123B70] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#0f2e57]"
                     >
-                      Open My Dashboard
+                      {accounts ? 'Continue to verification' : 'Open My Dashboard'}
                     </Link>
                     <Link
                       to="/profile"
@@ -367,17 +365,18 @@ function Register() {
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                       <label htmlFor="reg-pw" className="block text-xs font-bold text-slate-700">
-                        Password (min 8 chars)
+                        Password ({minimum}+ characters, up to 72 UTF-8 bytes)
                       </label>
                       <div className="relative mt-1">
-                        <input
+                        <PasswordInput
                           id="reg-pw"
-                          type="password"
+                          label="password"
                           name="password"
                           value={formData.password}
                           onChange={handleChange}
-                          placeholder="Min 8 characters"
-                          minLength={8}
+                          placeholder={`At least ${minimum} characters`}
+                          minLength={minimum}
+                          autoComplete="new-password"
                           className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 pl-10 text-sm text-slate-900 focus:border-[#1685D4] focus:ring-2 focus:ring-[#1685D4]/20 focus:outline-none"
                           required
                         />
@@ -393,14 +392,15 @@ function Register() {
                         Confirm Password
                       </label>
                       <div className="relative mt-1">
-                        <input
+                        <PasswordInput
                           id="reg-pw-confirm"
-                          type="password"
+                          label="confirm password"
                           name="confirmPassword"
                           value={formData.confirmPassword}
                           onChange={handleChange}
                           placeholder="Re-enter password"
-                          minLength={8}
+                          minLength={minimum}
+                          autoComplete="new-password"
                           className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 pl-10 text-sm text-slate-900 focus:border-[#1685D4] focus:ring-2 focus:ring-[#1685D4]/20 focus:outline-none"
                           required
                         />

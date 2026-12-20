@@ -6,6 +6,7 @@ COPY . .
 ARG VITE_API_BASE_URL=/api
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 ARG VITE_BETA=false
+ARG VITE_ACCOUNTS=false
 RUN if [ "$VITE_BETA" = "true" ]; then cp nginx.beta.conf nginx.conf; fi
 RUN npm run build
 

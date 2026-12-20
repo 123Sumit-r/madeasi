@@ -4,11 +4,16 @@ import { ShieldCheck, RefreshCw, LogOut, User as UserIcon } from 'lucide-react'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import { useAuth } from '../context/useAuth'
+import { accounts } from '../account/policy'
+import { beta } from '../beta/config'
+import PatientProfile from '../account/PatientProfile'
+import { EmailBadge } from '../account/Verification'
 import { getDashboardPathForRole, getRoleLabel } from '../utils/authRoutes'
 
 function Profile() {
   const { user, refreshUser, logout } = useAuth()
   const [refreshing, setRefreshing] = useState(false)
+  const patient = accounts && !beta && user?.role === 'PATIENT'
 
   const handleRefresh = async () => {
     setRefreshing(true)
@@ -16,12 +21,7 @@ function Profile() {
     setRefreshing(false)
   }
 
-  return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-[#123B70]">
-      <Navbar />
-
-      <main className="flex-1 py-10">
-        <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
+  const accountCard = (
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
             <div className="flex flex-col justify-between gap-4 border-b border-slate-100 pb-6 sm:flex-row sm:items-center">
               <div className="flex items-center gap-4">
@@ -29,7 +29,8 @@ function Profile() {
                   <UserIcon className="h-7 w-7" />
                 </div>
                 <div>
-                  <h1 className="text-xl font-bold text-[#123B70]">{user?.email}</h1>
+                  <h1 className="wrap-anywhere text-xl font-bold text-[#123B70]">{user?.email}</h1>
+                  {accounts && <EmailBadge user={user}/>}
                   <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#13B8A6]/15 px-2.5 py-0.5 text-xs font-semibold text-[#13B8A6]">
                     <ShieldCheck className="h-3.5 w-3.5" />
                     {getRoleLabel(user?.role)} ({user?.role})
@@ -63,10 +64,10 @@ function Profile() {
                 <dt className="font-semibold text-slate-500">User ID</dt>
                 <dd className="mt-1 font-mono text-sm font-bold text-[#123B70]">{user?.id}</dd>
               </div>
-              <div className="rounded-xl bg-slate-50 p-4">
+              {!patient && <div className="rounded-xl bg-slate-50 p-4">
                 <dt className="font-semibold text-slate-500">Mobile Phone</dt>
                 <dd className="mt-1 text-sm font-bold text-[#123B70]">{user?.phone}</dd>
-              </div>
+              </div>}
               <div className="rounded-xl bg-slate-50 p-4">
                 <dt className="font-semibold text-slate-500">Account Active</dt>
                 <dd className="mt-1 text-sm font-bold text-[#123B70]">
@@ -74,7 +75,7 @@ function Profile() {
                 </dd>
               </div>
               <div className="rounded-xl bg-slate-50 p-4">
-                <dt className="font-semibold text-slate-500">Verification Status</dt>
+                <dt className="font-semibold text-slate-500">{accounts?'Administrative review':'Verification Status'}</dt>
                 <dd className="mt-1 text-sm font-bold text-[#123B70]">
                   {user?.isVerified ? 'Verified' : 'Pending Verification'}
                 </dd>
@@ -102,6 +103,19 @@ function Profile() {
               </Link>
             </div>
           </div>
+  )
+  return (
+    <div className="flex min-h-screen flex-col bg-slate-50 text-[#123B70]">
+      <Navbar />
+      <main className="flex-1 py-10">
+        <div className={`mx-auto px-4 sm:px-6 lg:px-8 ${patient ? 'max-w-5xl' : 'max-w-3xl'}`}>
+          {patient ? <>
+            <PatientProfile key={user.id} user={user} />
+            <details className="mt-6">
+              <summary className="mb-3 cursor-pointer text-sm font-bold">Account details and sign out</summary>
+              {accountCard}
+            </details>
+          </> : accountCard}
         </div>
       </main>
 

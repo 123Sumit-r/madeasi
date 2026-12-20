@@ -1,0 +1,66 @@
+const {api,assert,request,sql,compose,day,pass,identity,step,mail,register,signin,forgot,reset,hash,chrome,recoveryUI,finish,fail,wait}=require('./account-qa.cjs')
+async function test(){
+  const a=await identity(),b=await identity()
+  const first=await register(a),other=await register(b)
+  const resetPath='auth/reset-password'
+  await forgot('malformed',400)
+  const msg=await forgot(a.email)
+  assert.deepEqual(await forgot((await identity()).email),msg)
+  const previous=await mail(a.email,'Reset your password','reset-password')
+  assert.equal(sql("select count(*) from password_reset_tokens where token_hash='"+hash(previous.token)+"' and expires_at-created_at between interval '899 seconds' and interval '901 seconds'"),'1')
+  step('Generic response, address validation, hashed 15-minute token and trusted link')
+  await forgot(a.email)
+  const expired=await mail(a.email,'Reset your password','reset-password')
+  await api(resetPath,null,reset(previous.token,pass()),400)
+  sql("update password_reset_tokens set expires_at=now()-interval '1 second' where token_hash='"+hash(expired.token)+"'")
+  await api(resetPath,null,reset(expired.token,pass()),400)
+  await api(resetPath,null,reset('q'.repeat(43),pass()),400)
+  await api(resetPath,null,reset('<invalid>',pass()),400)
+  step('Revoked, expired, unknown and malformed tokens denied')
+  await forgot(a.email)
+  const valid=await mail(a.email,'Reset your password','reset-password')
+  await api(resetPath,null,reset(valid.token,'password123456789'),400)
+  await api(resetPath,null,{...reset(valid.token,pass()),confirmPassword:pass()},400)
+  const next=pass()
+  const pair=await Promise.all([0,1].map(()=>request(resetPath,null,{...reset(valid.token,next),userId:other.user.id})))
+  assert.deepEqual(pair.map(r=>r.status).sort(),[204,400])
+  await mail(a.email,'Password changed')
+  await api('auth/me',first.accessToken,null,401)
+  await api('auth/me',other.accessToken)
+  await signin(a,401)
+  await signin({...a,password:next})
+  await signin(b)
+  assert.equal(sql("select count(*) from users where id="+first.user.id+" and password_hash like '$2%'"),'1')
+  step('Weak password and mismatch denied, concurrent 204/400, bcrypt, JWT invalidation and other account intact')
+  const x=await identity(), original=await register(x)
+  await chrome(async p=>{
+    const changed=await recoveryUI(p,x,original.accessToken)
+    await signin(changed)
+  })
+  compose('stop','mailpit')
+  try{
+    await forgot(b.email)
+    for(let i=0;i<10 && sql("select count(*) from account_events where event='RESET_MAIL_FAILED' and user_id="+other.user.id)==='0';i++)await wait(500)
+    assert.equal(sql("select count(*) from account_events where event='RESET_MAIL_FAILED' and user_id="+other.user.id),'1')
+    assert.equal(sql("select count(*) from password_reset_tokens where user_id="+other.user.id+" and not revoked"),'0')
+  }finally{compose('up','-d','--wait','mailpit')}
+  // The JVM can cache the negative service lookup while Mailpit is stopped.
+  await wait(12000)
+  await forgot(b.email)
+  await mail(b.email,'Reset your password','reset-password')
+  step('SMTP outage stays generic, failed link revoked, retry delivered')
+  const unknown=(await identity()).email
+  let limited=false
+  for(let n=0;n<41;n++){
+    const r=await request('auth/forgot-password',null,{email:unknown})
+    if(r.status===429){limited=true;break}
+    assert.equal(r.status,202)
+  }
+  assert.ok(limited)
+  await wait(600)
+  assert.ok(Number(sql("select count(*) from account_events where event='RESET_SUPPRESSED'"))>0)
+  step('Address suppression and shared request rate limit')
+  finish('recovery')
+}
+assert.ok([12,13].includes(day))
+test().catch(fail)

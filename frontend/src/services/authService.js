@@ -1,20 +1,32 @@
 import { apiRequest } from './apiClient'
+import { accounts } from '../account/policy'
 
-export async function registerUser({ email, phone, password, role }) {
-  return apiRequest('/v1/auth/register', {
+async function withStatus(user,token) {
+  if (!accounts) return user
+  const status=await apiRequest('/v1/auth/verification-status',{token})
+  return {...user,...status}
+}
+async function session(path,options) {
+  const auth=await apiRequest(path,options)
+  return {...auth,user:await withStatus(auth.user,auth.accessToken)}
+}
+
+export async function registerUser({ email, phone, password, role, patient }) {
+  return session('/v1/auth/register', {
     method: 'POST',
     body: {
       email,
       phone,
       password,
       role: role || 'PATIENT',
+      patient,
     },
     skipAuth: true,
   })
 }
 
 export async function loginUser({ identifier, password }) {
-  return apiRequest('/v1/auth/login', {
+  return session('/v1/auth/login', {
     method: 'POST',
     body: {
       identifier,
@@ -25,10 +37,10 @@ export async function loginUser({ identifier, password }) {
 }
 
 export async function fetchCurrentUser(token) {
-  return apiRequest('/v1/auth/me', {
+  return withStatus(await apiRequest('/v1/auth/me', {
     method: 'GET',
     token,
-  })
+  }),token)
 }
 
 export async function createPatientProfile(patientPayload, token) {

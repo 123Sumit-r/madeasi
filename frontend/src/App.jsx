@@ -1,3 +1,4 @@
+import { useLayoutEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -14,6 +15,27 @@ import NotFound from './pages/NotFound'
 import { beta } from './beta/config'
 import { Banner, DemoRegister, Welcome } from './beta/Welcome'
 import { Feedback } from './beta/Feedback'
+import { accounts, takeLink } from './account/policy'
+import { Recovery } from './account/Recovery'
+import { Pending, VerifyEmail, EmailVerified } from './account/Verification'
+
+// Opening a second link on the same route may only change the URL fragment.
+// Keep the token in this route's memory and reset all form state when it changes.
+function AccountLink({reset = false}) {
+  const [link, setLink] = useState({token:'', revision:0})
+  useLayoutEffect(() => {
+    function readLink() {
+      if (!window.location.hash && !window.location.search) return
+      const token = takeLink(window.location, window.history)
+      setLink(previous => ({token, revision:previous.revision + 1}))
+    }
+    readLink()
+    window.addEventListener('hashchange', readLink)
+    return () => window.removeEventListener('hashchange', readLink)
+  }, [])
+  return reset ? <Recovery key={link.revision} reset token={link.token} /> :
+    <VerifyEmail key={link.revision} token={link.token} />
+}
 
 function App() {
   return (
@@ -24,6 +46,11 @@ function App() {
           <Route path="/" element={beta ? <Welcome /> : <Home />} />
           {beta && <Route path="/feedback" element={<ProtectedRoute><Feedback /></ProtectedRoute>} />}
           <Route path="/login" element={<Login />} />
+          {accounts && <Route path="/forgot-password" element={<Recovery />} />}
+          {accounts && <Route path="/reset-password" element={<AccountLink key="reset" reset />} />}
+          {accounts && <Route path="/verification-pending" element={<ProtectedRoute><Pending /></ProtectedRoute>} />}
+          {accounts && <Route path="/verify-email" element={<AccountLink key="verify" />} />}
+          {accounts && <Route path="/email-verified" element={<ProtectedRoute><EmailVerified /></ProtectedRoute>} />}
           <Route path="/register" element={beta ? <DemoRegister /> : <Register />} />
           <Route
             path="/profile"

@@ -4,13 +4,17 @@ const {randomBytes} = require('node:crypto')
 const {execFileSync} = require('node:child_process')
 process.chdir(require('node:path').resolve(__dirname,'..'))
 const qa = process.argv.includes('--qa')
+const accountsMode=process.argv.includes('--accounts')
+const mailpit=accountsMode && process.argv.includes('--mailpit')
+const inboxPort=qa?18116:18115
 const round=process.argv.find(a=>a.startsWith('--round='))
 if(round)assert.ok(!qa && /^--round=[a-z][a-z0-9]{2,15}$/.test(round),'Use a short lowercase round name outside QA')
 const suffix=qa?'-qa':round?'-round-'+round.slice(8):''
-const project = 'madeasi-beta1'+suffix
-const port = qa?18112:18111
+assert.ok(!accountsMode||!round)
+const project = (accountsMode?'madeasi-v11':'madeasi-beta1')+suffix
+const port = accountsMode?(qa?18114:18113):(qa?18112:18111)
 const origin = 'http://127.0.0.1:'+port
-const file = '.env.beta'+suffix
+const file = accountsMode?'.beta-private/'+project+'.env':'.env.beta'+suffix
 const staff = '.beta-private/'+project+'.json'
 const random = () => randomBytes(36).toString('hex')
 const service = name=>project+'-'+name+'-1'
@@ -24,11 +28,13 @@ function docker(args,input,extra={}){
     }).trim()
   } catch(e) {
     const safe=(String(e.stdout)+'\n'+String(e.stderr)).split('\n').filter(x=>/Tests run:|BUILD FAILURE|^\[ERROR\] .*\.java:\[|^failed to solve|unhealthy|^ERROR:  (Wrong seed|Unexpected staff)|^Error response from daemon:|^service .*failed/.test(x))
-    console.error('Failed',args[0],e.status,safe.slice(-6).map(x=>x.slice(0,160)))
+    console.error('Failed',args[0],e.status,[...safe.filter(x=>/Failures: [1-9]|Errors: [1-9]/.test(x)).slice(0,5),...safe.slice(-6)].map(x=>x.slice(0,160)))
     throw Error('Docker operation failed. Check health and prerequisites.')
   }
 }
-const compose=(...args)=>docker(['compose','-p',project,'--env-file',file,'-f','docker-compose.beta.yml',...args],undefined,{BETA_PORT:String(port)})
+const compose=(...args)=>docker(['compose','-p',project,'--env-file',file,'-f','docker-compose.beta.yml',
+  ...(accountsMode?['-f','docker-compose.accounts.yml']:[]),...(mailpit?['--profile','mailpit']:[]),...args],undefined,
+  {BETA_PORT:String(port),INBOX_PORT:String(inboxPort),LOCAL_EMAIL_PROVIDER:mailpit?'smtp':'mock'})
 function guard(){
   const data=JSON.parse(docker(['inspect',pg]))[0]
   assert.ok(data.Config.Labels['com.docker.compose.project']===project &&
@@ -62,20 +68,27 @@ function seed(){
   console.log('Verified seed: hospitals, doctors, services, staff',counts)
 }
 function main(action){
-  assert.ok(process.argv.slice(3).every(arg=>arg==='--qa'||arg===round),'Unexpected beta argument')
+  assert.ok(process.argv.slice(3).every(arg=>arg==='--qa'||arg==='--accounts'||(mailpit&&arg==='--mailpit')||arg===round),'Unexpected beta argument')
   switch(action){
     case 'init': return init()
     case 'up':
       compose('config','--quiet')
-      compose('up','-d','--build','--wait','--wait-timeout','180')
-      seed()
-      console.log('V1.0.0-beta.1',origin)
+      if(accountsMode){
+        compose('up','-d','--build','--wait','postgres',...(mailpit?['mailpit']:[]))
+        if(!mailpit)compose('--profile','mailpit','stop','mailpit')
+        sql(fs.readFileSync('database/migrations/05_account_recovery.sql','utf8'))
+        sql(fs.readFileSync('database/migrations/06_email_verification.sql','utf8'))
+        compose('build','backend','ai-service','frontend')
+      }
+      compose('up','-d',accountsMode?'--no-build':'--build','--wait','--wait-timeout','180')
+      if(!accountsMode||sql("select count(*) from users where role<>'PATIENT'")==='0')seed()
+      console.log(accountsMode?(mailpit?'V1.1 local inbox on '+inboxPort:'V1.1 mock email'):'V1.0.0-beta.1',origin)
       break
     case 'seed': return seed()
     case 'status': return console.log(compose('ps'))
-    case 'stop': return compose('stop')
+    case 'stop': return compose(...(accountsMode&&!mailpit?['--profile','mailpit']:[]),'stop')
     default: throw Error('Use init, up, seed, status or stop, optionally with --qa')
   }
 }
 if(require.main===module)main(process.argv[2])
-module.exports={qa,project,port,origin,staff,file,service,pg,docker,compose,sql,seed,guard}
+module.exports={qa,project,port,origin,staff,file,service,pg,docker,compose,sql,seed,guard,inboxPort,accountsMode}

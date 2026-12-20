@@ -4,6 +4,7 @@ import Navbar from '../../components/Navbar'
 import { useAuth } from '../../context/useAuth'
 import { beta } from '../../beta/config'
 import { FeedbackAdmin } from '../../beta/Feedback'
+import { accounts } from '../../account/policy'
 import {
   loadSystemAdminData,
   updateUserActiveStatus,
@@ -175,10 +176,13 @@ function SystemAdminDashboard() {
                           className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3 text-xs"
                         >
                           <div>
-                            <p className="font-bold text-slate-900">{account.email}</p>
+                            <p className="wrap-anywhere font-bold text-slate-900">{account.email}</p>
+                            {accounts && <p className="mt-1 font-semibold text-teal-800">
+                              {account.emailVerified?'Email verified':account.role==='PATIENT'?'Email verification required':'Email unconfirmed'}
+                            </p>}
                             <p className="text-slate-600">
                               ID #{account.id} • {account.role} •{' '}
-                              {account.isVerified ? 'Verified' : 'Unverified'} •{' '}
+                              {accounts?'Admin review · ':''}{account.isVerified ? 'Verified' : 'Unverified'} •{' '}
                               {account.isActive ? 'Active' : 'Suspended'}
                             </p>
                           </div>
@@ -188,7 +192,7 @@ function SystemAdminDashboard() {
                               onClick={() => handleToggleVerify(account)}
                               className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100"
                             >
-                              {account.isVerified ? 'Unverify' : 'Verify'}
+                              {accounts?'Admin review · ':''}{account.isVerified ? 'Unverify' : 'Verify'}
                             </button>
                             <button
                               type="button"

@@ -1,0 +1,18 @@
+﻿✔ role dashboard routing maps all MADEASI roles accurately (1.5011ms)
+✔ JWT expiration helper accepts future exp and rejects past or malformed tokens (0.71ms)
+✔ beta registration produces distinct fictional patient identities (7.8962ms)
+✔ feedback form covers the rating, category and status contract (1.1205ms)
+✔ dashboardService appointment booking, cancel, and reschedule hit expected REST endpoints (38.1193ms)
+✔ dashboardService AI triage assessment and patient data loader aggregate API responses cleanly (2.4001ms)
+✔ password controls count Unicode characters and UTF-8 bytes without truncation (1.3201ms)
+✔ one-time links strip fragment and query and reject malformed values (0.8703ms)
+✔ email ownership is independent of administrative verification (1.6575ms)
+✔ pending session must stay on verification screen (0.3732ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 236.9152

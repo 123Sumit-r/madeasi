@@ -1,3 +1,4 @@
+import PasswordInput from '../account/PasswordInput'
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { LogIn, ShieldCheck, Stethoscope, Lock, Mail, AlertCircle, Loader2 } from 'lucide-react'
@@ -5,6 +6,7 @@ import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import { useAuth } from '../context/useAuth'
 import { beta } from '../beta/config'
+import { accounts } from '../account/policy'
 import { getDashboardPathForRole } from '../utils/authRoutes'
 
 function Login() {
@@ -141,9 +143,10 @@ function Login() {
                 Password
               </label>
               <div className="relative mt-1">
-                <input
+                <PasswordInput
                   id="login-password"
-                  type="password"
+                  label="password"
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"
@@ -154,6 +157,7 @@ function Login() {
               </div>
             </div>
 
+            {accounts && <div className="text-right"><Link to="/forgot-password" className="text-sm font-bold text-teal-700 hover:underline">Forgot Password?</Link></div>}
             <button
               type="submit"
               disabled={submitting}

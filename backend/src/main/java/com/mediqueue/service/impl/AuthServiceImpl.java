@@ -1,5 +1,6 @@
 package com.mediqueue.service.impl;
 
+import com.mediqueue.account.PasswordPolicy;
 import com.mediqueue.dto.AuthResponse;
 import com.mediqueue.dto.LoginRequest;
 import com.mediqueue.dto.RegisterRequest;
@@ -22,14 +23,18 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class AuthServiceImpl implements AuthService {
 
+    private final PasswordPolicy policy;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private com.mediqueue.account.EmailVerification verification;
 
     public AuthServiceImpl(
-            UserRepository userRepository,
+            PasswordPolicy policy, UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService) {
+        this.policy = policy;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -44,7 +49,7 @@ public class AuthServiceImpl implements AuthService {
             throw new InvalidOperationException("Email, phone, and password are required");
         }
 
-        String normalizedEmail = request.email().trim().toLowerCase();
+        String normalizedEmail = request.email().trim().toLowerCase(java.util.Locale.ROOT);
         String normalizedPhone = request.phone().trim();
         UserRole role = request.role() != null ? request.role() : UserRole.PATIENT;
 
@@ -59,6 +64,7 @@ public class AuthServiceImpl implements AuthService {
             throw new DuplicateResourceException("User", "phone", normalizedPhone);
         }
 
+        policy.validate(request.password());
         User user = new User();
         user.setEmail(normalizedEmail);
         user.setPhone(normalizedPhone);
@@ -68,6 +74,7 @@ public class AuthServiceImpl implements AuthService {
         user.setIsVerified(Boolean.FALSE);
 
         User saved = userRepository.save(user);
+        if (verification!=null) verification.registered(saved, request.patient());
         String token = jwtService.generateToken(saved);
         return AuthResponse.bearer(token, jwtService.getExpirationMs(), UserResponse.from(saved));
     }

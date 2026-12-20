@@ -1,7 +1,8 @@
 const {origin,accounts,assert,future,save}=require('./qa.cjs')
 const {chromium}=require('playwright')
+const lab=require('./qa.cjs').evidenceDay===13?require('./account-qa.cjs'):null
 const fs=require('node:fs')
-const folder='docs/screenshots/day-11'
+const folder='docs/screenshots/'+require('./qa.cjs').evidenceFolder
 fs.mkdirSync(folder,{recursive:true})
 const layouts=[],steps=[],errors=[]
 const step=name=>{steps.push(name); console.log(name)}
@@ -30,6 +31,9 @@ async function main(){
     const p=await browser.newPage()
     p.setDefaultTimeout(8000)
     p.on('pageerror',()=>errors.push('Page error'))
+    if(lab)p.on('request',r=>{
+      if(!r.url().startsWith(origin+'/')||r.url().includes('token=')||r.headers().referer)errors.push('Unsafe request')
+    })
     p.on('response',r=>{
       if(r.status()>=400){const issue=r.status()+' '+new URL(r.url()).pathname.replace(/\d+/g,'#');console.log(issue);errors.push(issue)}
     })
@@ -48,8 +52,32 @@ async function main(){
     await layout(p,'register')
     const identity={email:await p.getByTestId('demo-email').textContent(),password:await p.getByTestId('demo-password').textContent()}
     await button(p,'Register demo patient').click()
+    if(lab){
+      lab.secrets.push(identity.password)
+      await see(p,'Verification pending')
+      await lab.layout(p,'pending')
+      const jwt=await p.evaluate(()=>sessionStorage.getItem('madeasi_auth_token'))
+      await lab.api('appointments',jwt,{},403)
+      const firstLink=await lab.mail(identity.email,'Verify your email','verify-email')
+      await button(p,'Resend verification').click()
+      await see(p,/Resend in/)
+      await lab.layout(p,'cooldown')
+      const message=await lab.mail(identity.email,'New verification link','verify-email')
+      await lab.api('auth/verify-email',jwt,{token:firstLink.token},400)
+      await p.goto(message.url)
+      await button(p,'Verify email').waitFor()
+      assert.equal((await lab.api('auth/verification-status',jwt)).emailVerified,false)
+      await lab.layout(p,'confirm')
+      await button(p,'Verify email').click()
+      await see(p,'Email verified')
+      await lab.layout(p,'verified')
+      await lab.mail(identity.email,'Email verified')
+      await lab.mail(identity.email,'Welcome to MADEASI')
+      step('pending access denied, replacement verification link, explicit confirmation and separate welcome notice')
+    }
     await link(p,'Open dashboard')
     await p.waitForURL(origin+'/dashboard/patient')
+    if(lab)await see(p,'Email verified')
     await logout()
     await layout(p,'login')
     await login(identity,'patient')
@@ -95,7 +123,18 @@ async function main(){
     await layout(p,'feedback')
     await button(p,'Submit feedback').click()
     await see(p,'Feedback received')
+    const previous=lab&&await p.evaluate(()=>sessionStorage.getItem('madeasi_auth_token'))
     await logout()
+    if(lab){
+      const updated=await lab.recoveryUI(p,identity,previous)
+      await link(p,'Back to login')
+      await login(updated,'patient')
+      await see(p,'CANCELLED')
+      await see(p,'WAITING')
+      await see(p,'Email verified')
+      await logout()
+      step('reset, old credentials denied, login with new password and appointment history intact')
+    }
     step('hospital queue')
     await login(accounts[1],'hospital')
     await p.locator('input[type=date]').fill(date)
@@ -116,6 +155,7 @@ async function main(){
     const status=p.locator('article').filter({hasText:alias}).locator('select')
     await status.waitFor()
     assert.equal(await status.inputValue(),'NEW')
+    if(lab)await see(p,/Email verified|Email verification required/)
     await status.selectOption('RESOLVED')
     await p.waitForLoadState('networkidle')
     await p.reload()
@@ -124,9 +164,11 @@ async function main(){
     await layout(p,'admin')
     await logout()
     step('signed out')
+    if(lab && process.argv.includes('--email-check'))await lab.checkEmailLayouts(browser)
     assert.equal(errors.length,0)
     assert.equal(layouts.filter(l=>l.overflow>1).length,0)
     save('browser',{chrome:browser.version(),date,layouts,steps,errors})
+    if(lab)lab.finish('combined')
   }finally{await browser.close()}
 }
-main().catch(e=>{console.error(e.name,e.message.split('\n')[0].slice(0,90),e.stack.split('\n').filter(l=>l.includes('browser.cjs:')).slice(0,2));process.exitCode=1})
+main().catch(e=>{console.error(e.name,e.stack.split('\n').filter(l=>l.includes('.cjs:')).slice(0,3));process.exitCode=1})

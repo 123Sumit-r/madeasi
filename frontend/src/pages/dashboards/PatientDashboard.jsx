@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import Footer from '../../components/Footer'
 import Navbar from '../../components/Navbar'
 import { useAuth } from '../../context/useAuth'
@@ -18,6 +19,8 @@ import {
 
 import { beta, demoSymptoms } from '../../beta/config'
 import { FeedbackLink } from '../../beta/Welcome'
+import { accounts } from '../../account/policy'
+import { EmailBadge } from '../../account/Verification'
 
 const todayIso = () => new Date().toISOString().split('T')[0]
 
@@ -378,13 +381,15 @@ function PatientDashboard() {
             <span className="inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-wider">
               Patient Portal
             </span>
-            <h1 className="mt-3 font-['Plus_Jakarta_Sans'] text-3xl font-extrabold">
+            <h1 className="mt-3 wrap-anywhere font-['Plus_Jakarta_Sans'] text-3xl font-extrabold">
               {data?.patient?.fullName || user?.email}
             </h1>
+            {accounts && <EmailBadge user={user}/>}
             <p className="mt-1 text-sm text-teal-100">
               MADEASI Health ID: {data?.patient?.madeasiHealthId || 'Profile initializing'}
             </p>
             {beta && <div className="mt-4"><FeedbackLink light /></div>}
+            {accounts && !beta && <Link to="/profile" className="mt-4 inline-flex rounded-xl bg-white px-4 py-2 text-sm font-bold text-[#123B70] hover:bg-teal-50">Manage profile</Link>}
           </div>
 
           {error && (

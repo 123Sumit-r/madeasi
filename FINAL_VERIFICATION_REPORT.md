@@ -1,5 +1,7 @@
 # V1.0 final verification · 17 December 2026
 
+[18 December 2026 local authentication verification](LOCAL_AUTHENTICATION.md) covers the upgraded original frontend and backend, isolated PostgreSQL browser checks, 174 passing automated tests, and verification of the preserved desktop database.
+
 **Decision — proceed with a local synthetic demonstration. Hold external release.**
 
 The Windows Docker Desktop stack passed the application, persistence and sustained load checks for the four-role demonstration. The [Day 10 report](DAY_10_COMPLETION_REPORT.md) covers the candidate, evidence and release limits.

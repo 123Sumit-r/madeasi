@@ -1,0 +1,254 @@
+[
+    {
+        "suite":  "com.mediqueue.account.AccountEmailIT",
+        "tests":  2,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.account.AccountMailTest",
+        "tests":  3,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.account.PasswordPolicyTest",
+        "tests":  3,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.account.RecoveryTest",
+        "tests":  5,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.account.VerificationTest",
+        "tests":  4,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.beta.BetaFeedbackTest",
+        "tests":  4,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.controller.AiTriageControllerTest",
+        "tests":  4,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.controller.AppointmentControllerTest",
+        "tests":  5,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.controller.AuditLogControllerTest",
+        "tests":  5,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.controller.AuthControllerTest",
+        "tests":  4,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.controller.DiagnosticReportControllerTest",
+        "tests":  4,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.controller.DoctorControllerTest",
+        "tests":  4,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.controller.FeedbackControllerTest",
+        "tests":  4,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.controller.HealthRecordControllerTest",
+        "tests":  4,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.controller.HospitalControllerTest",
+        "tests":  4,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.controller.HospitalServiceControllerTest",
+        "tests":  4,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.controller.NotificationControllerTest",
+        "tests":  4,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.controller.PatientConsentControllerTest",
+        "tests":  4,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.controller.PatientControllerTest",
+        "tests":  6,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.controller.PaymentControllerTest",
+        "tests":  4,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.controller.UserControllerTest",
+        "tests":  4,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.email.ResendEmailServiceTest",
+        "tests":  9,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.integration.AuthAndRbacIntegrationTest",
+        "tests":  1,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.integration.AuthenticatedRoleE2EIntegrationTest",
+        "tests":  1,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.integration.ConcurrentAppointmentBookingIntegrationTest",
+        "tests":  1,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.MediQueueBackendApplicationTests",
+        "tests":  1,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.repository.ClinicalQueueRepositoryIntegrationTest",
+        "tests":  2,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.repository.CoreIdentityRepositoryIntegrationTest",
+        "tests":  3,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.repository.GovernanceNotificationRepositoryIntegrationTest",
+        "tests":  1,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.security.AccessControlServiceTest",
+        "tests":  4,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.security.CustomUserDetailsServiceAndFilterTest",
+        "tests":  2,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.security.RoleAuthorizationWebMvcTest",
+        "tests":  3,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.service.AiTriageServiceAndClientTest",
+        "tests":  5,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.service.AppointmentWorkflowTest",
+        "tests":  5,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.service.AuthAndJwtServiceTest",
+        "tests":  5,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    },
+    {
+        "suite":  "com.mediqueue.service.DomainServicesBehaviorTest",
+        "tests":  5,
+        "failures":  0,
+        "errors":  0,
+        "skipped":  0
+    }
+]

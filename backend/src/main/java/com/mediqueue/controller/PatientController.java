@@ -91,16 +91,7 @@ public class PatientController {
     public ResponseEntity<PatientResponse> updatePatientProfile(
             @PathVariable Long id,
             @Valid @RequestBody PatientUpdateRequest request) {
-        Patient details = new Patient();
-        details.setFullName(request.fullName());
-        details.setBloodGroup(request.bloodGroup());
-        details.setEmergencyContactName(request.emergencyContactName());
-        details.setEmergencyContactPhone(request.emergencyContactPhone());
-        details.setAddress(request.address());
-        details.setAllergiesSummary(request.allergiesSummary());
-        details.setChronicConditions(request.chronicConditions());
-
-        Patient updated = patientService.updatePatientProfile(id, details);
+        Patient updated = patientService.updatePatientProfile(id, request.toPatient());
         return ResponseEntity.ok(PatientResponse.from(updated));
     }
 }

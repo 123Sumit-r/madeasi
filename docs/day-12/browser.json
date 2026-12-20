@@ -1,0 +1,267 @@
+{
+  "at": "2026-12-17T18:38:13.309Z",
+  "origin": "http://127.0.0.1:18114",
+  "chrome": "159.0.8154.59",
+  "date": "2027-06-22",
+  "layouts": [
+    {
+      "name": "home",
+      "width": 375,
+      "height": 812,
+      "overflow": 0
+    },
+    {
+      "name": "home",
+      "width": 390,
+      "height": 844,
+      "overflow": 0
+    },
+    {
+      "name": "home",
+      "width": 768,
+      "height": 1024,
+      "overflow": 0
+    },
+    {
+      "name": "home",
+      "width": 1920,
+      "height": 1080,
+      "overflow": 0
+    },
+    {
+      "name": "home",
+      "width": 1366,
+      "height": 768,
+      "overflow": 0
+    },
+    {
+      "name": "register",
+      "width": 375,
+      "height": 812,
+      "overflow": 0
+    },
+    {
+      "name": "register",
+      "width": 390,
+      "height": 844,
+      "overflow": 0
+    },
+    {
+      "name": "register",
+      "width": 768,
+      "height": 1024,
+      "overflow": 0
+    },
+    {
+      "name": "register",
+      "width": 1920,
+      "height": 1080,
+      "overflow": 0
+    },
+    {
+      "name": "register",
+      "width": 1366,
+      "height": 768,
+      "overflow": 0
+    },
+    {
+      "name": "login",
+      "width": 375,
+      "height": 812,
+      "overflow": 0
+    },
+    {
+      "name": "login",
+      "width": 390,
+      "height": 844,
+      "overflow": 0
+    },
+    {
+      "name": "login",
+      "width": 768,
+      "height": 1024,
+      "overflow": 0
+    },
+    {
+      "name": "login",
+      "width": 1920,
+      "height": 1080,
+      "overflow": 0
+    },
+    {
+      "name": "login",
+      "width": 1366,
+      "height": 768,
+      "overflow": 0
+    },
+    {
+      "name": "patient",
+      "width": 375,
+      "height": 812,
+      "overflow": 0
+    },
+    {
+      "name": "patient",
+      "width": 390,
+      "height": 844,
+      "overflow": 0
+    },
+    {
+      "name": "patient",
+      "width": 768,
+      "height": 1024,
+      "overflow": 0
+    },
+    {
+      "name": "patient",
+      "width": 1920,
+      "height": 1080,
+      "overflow": 0
+    },
+    {
+      "name": "patient",
+      "width": 1366,
+      "height": 768,
+      "overflow": 0
+    },
+    {
+      "name": "feedback",
+      "width": 375,
+      "height": 812,
+      "overflow": 0
+    },
+    {
+      "name": "feedback",
+      "width": 390,
+      "height": 844,
+      "overflow": 0
+    },
+    {
+      "name": "feedback",
+      "width": 768,
+      "height": 1024,
+      "overflow": 0
+    },
+    {
+      "name": "feedback",
+      "width": 1920,
+      "height": 1080,
+      "overflow": 0
+    },
+    {
+      "name": "feedback",
+      "width": 1366,
+      "height": 768,
+      "overflow": 0
+    },
+    {
+      "name": "hospital",
+      "width": 375,
+      "height": 812,
+      "overflow": 0
+    },
+    {
+      "name": "hospital",
+      "width": 390,
+      "height": 844,
+      "overflow": 0
+    },
+    {
+      "name": "hospital",
+      "width": 768,
+      "height": 1024,
+      "overflow": 0
+    },
+    {
+      "name": "hospital",
+      "width": 1920,
+      "height": 1080,
+      "overflow": 0
+    },
+    {
+      "name": "hospital",
+      "width": 1366,
+      "height": 768,
+      "overflow": 0
+    },
+    {
+      "name": "doctor",
+      "width": 375,
+      "height": 812,
+      "overflow": 0
+    },
+    {
+      "name": "doctor",
+      "width": 390,
+      "height": 844,
+      "overflow": 0
+    },
+    {
+      "name": "doctor",
+      "width": 768,
+      "height": 1024,
+      "overflow": 0
+    },
+    {
+      "name": "doctor",
+      "width": 1920,
+      "height": 1080,
+      "overflow": 0
+    },
+    {
+      "name": "doctor",
+      "width": 1366,
+      "height": 768,
+      "overflow": 0
+    },
+    {
+      "name": "admin",
+      "width": 375,
+      "height": 812,
+      "overflow": 0
+    },
+    {
+      "name": "admin",
+      "width": 390,
+      "height": 844,
+      "overflow": 0
+    },
+    {
+      "name": "admin",
+      "width": 768,
+      "height": 1024,
+      "overflow": 0
+    },
+    {
+      "name": "admin",
+      "width": 1920,
+      "height": 1080,
+      "overflow": 0
+    },
+    {
+      "name": "admin",
+      "width": 1366,
+      "height": 768,
+      "overflow": 0
+    }
+  ],
+  "steps": [
+    "home",
+    "register",
+    "login",
+    "search",
+    "reschedule",
+    "rebook",
+    "triage",
+    "patient",
+    "feedback",
+    "hospital queue",
+    "hospital",
+    "doctor queue",
+    "doctor",
+    "review",
+    "admin",
+    "signed out"
+  ],
+  "errors": []
+}

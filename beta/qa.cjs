@@ -1,4 +1,6 @@
-const {qa,origin,staff,guard}=require('./manage.cjs')
+const {qa,origin,staff,guard,accountsMode}=require('./manage.cjs')
+const evidenceDay=accountsMode?(process.argv.includes('--day12')?12:13):11
+const evidenceFolder=accountsMode && process.argv.includes('--email-check')?'email-integration':'day-'+evidenceDay
 const fs=require('node:fs'),assert=require('node:assert/strict')
 assert.ok(qa,'QA project required')
 guard()
@@ -26,11 +28,18 @@ async function patient(){
   const {email,phone,role,password,...profile}=x
   const auth=await api('auth/register',null,{email,phone,role,password},201)
   const token=auth.accessToken
+  if(accountsMode && evidenceDay===13){
+    const {mail}=require('./account-qa.cjs')
+    const message=await mail(email,'Verify your email','verify-email')
+    await api('auth/verify-email',token,{token:message.token},204)
+    const patient=await api('patients/user/'+auth.user.id,token)
+    return {token,id:patient.id,userId:auth.user.id}
+  }
   const p=await api('patients',token,{userId:auth.user.id,...profile},201)
   return {token,id:p.id,userId:auth.user.id}
 }
 function save(name,report){
-  fs.mkdirSync('docs/day-11',{recursive:true})
-  fs.writeFileSync('docs/day-11/'+name+'.json',JSON.stringify({at:new Date(),origin,...report},null,2)+'\n')
+  fs.mkdirSync('docs/'+evidenceFolder,{recursive:true})
+  fs.writeFileSync('docs/'+evidenceFolder+'/'+name+'.json',JSON.stringify({at:new Date(),origin,...report},null,2)+'\n')
 }
-module.exports={api,request,checks,login,patient,accounts,future,save,origin,assert}
+module.exports={api,request,checks,login,patient,accounts,future,save,origin,assert,evidenceDay,evidenceFolder}

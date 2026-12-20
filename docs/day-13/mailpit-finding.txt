@@ -1,0 +1,9 @@
+﻿Vulnerability    :CVE-2023-42821
+Severity         :HIGH
+Package          :pkg:golang/github.com/gomarkdown/markdown@0.0.0-20261210213449-dd9b72e27da7
+Affected range   :>=0
+Fixed version    :not fixed
+CVSS Score       :7.5
+CVSS Vector      :CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+EPSS Score       :0.012520
+EPSS Percentile  :0.708990

@@ -1,5 +1,7 @@
 package com.mediqueue.service;
 
+import com.mediqueue.account.PasswordPolicy;
+import org.springframework.mock.env.MockEnvironment;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -28,6 +30,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 @ExtendWith(MockitoExtension.class)
 class AuthAndJwtServiceTest {
+    private final PasswordPolicy policy = new PasswordPolicy(new MockEnvironment());
+
 
     @Mock
     private UserRepository userRepository;
@@ -41,8 +45,8 @@ class AuthAndJwtServiceTest {
     void setUp() {
         passwordEncoder = new BCryptPasswordEncoder();
         jwtService = new JwtService("test-256-bit-secret-key-for-madeasi-unit-tests-1234", 3600000L);
-        authService = new AuthServiceImpl(userRepository, passwordEncoder, jwtService);
-        userService = new UserServiceImpl(userRepository, passwordEncoder);
+        authService = new AuthServiceImpl(policy, userRepository, passwordEncoder, jwtService);
+        userService = new UserServiceImpl(policy, userRepository, passwordEncoder);
     }
 
     @Test

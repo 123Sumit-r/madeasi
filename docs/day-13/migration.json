@@ -1,0 +1,12 @@
+{
+  "at": "2026-12-17T19:13:19.443Z",
+  "columns": [
+    "users",
+    "confirmed",
+    "sumEmailVersions",
+    "appointments",
+    "feedback"
+  ],
+  "before": "43|13|1|6|15",
+  "after": "43|13|1|6|15"
+}

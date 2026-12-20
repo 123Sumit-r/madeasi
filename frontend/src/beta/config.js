@@ -11,8 +11,9 @@ export const dimensions = {
 }
 export const statuses = ['NEW', 'UNDER_REVIEW', 'IN_PROGRESS', 'RESOLVED', 'CLOSED']
 export const demoSymptoms = ['Mild headache', 'Cough and runny nose', 'Severe chest pain and difficulty breathing']
-export function demoIdentity() {
-  const id = crypto.randomUUID().replaceAll('-', '').slice(0, 16)
+export function demoIdentity(fragment = '') {
+  // Only an opaque synthetic ID. The backend alone knows and enforces the mailbox pairing.
+  const id = /^#demo=([a-f0-9]{16})$/.exec(fragment)?.[1] ?? crypto.randomUUID().replaceAll('-', '').slice(0, 16)
   return {
     email: 'tester-' + id + '@beta.example.test', phone: 'SIM-' + id,
     fullName: 'Tester ' + id.slice(0, 6), madeasiHealthId: 'DEMO-' + id,

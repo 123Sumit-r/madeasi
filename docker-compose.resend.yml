@@ -1,0 +1,33 @@
+# Supervised V1.1 session only. Use verification/resend-local.ps1 to supply the
+# dashboard-file key and separate routing over stdin. No credentials in Compose metadata.
+services:
+  backend:
+    networks: [private, mail_egress]
+    entrypoint:
+      - /usr/bin/bash
+      - -ec
+      - |
+        umask 077
+        for i in {1..90}; do
+          if [[ -f /tmp/mail.ready ]]; then
+            {
+              IFS= read -r RESEND_API_KEY
+              IFS= read -r EMAIL_APPROVED_RECIPIENT
+              IFS= read -r EMAIL_APPROVED_ACCOUNT
+            } < /tmp/mail.ready
+            rm /tmp/mail.ready
+            export RESEND_API_KEY EMAIL_APPROVED_RECIPIENT EMAIL_APPROVED_ACCOUNT
+            exec java -Djdk.httpclient.disableRetryConnect=true -jar /app/app.jar
+          fi
+          sleep 1
+        done
+        exit 1
+    environment:
+      EMAIL_PROVIDER: resend
+      EMAIL_WORKFLOW: ${EMAIL_WORKFLOW:?Specify the approved session scope}
+      EMAIL_KEY_SOURCE: dashboard-file
+      EMAIL_DELIVERY_APPROVED: ${EMAIL_DELIVERY_APPROVED:?Real delivery requires approval}
+      EMAIL_FROM: onboarding@resend.dev
+      EMAIL_REPLY_TO: ""
+networks:
+  mail_egress: {}

@@ -23,6 +23,23 @@ public class JwtService {
     private final SecretKey signingKey;
     private final JwtParser parser;
     private final long expirationMs;
+    @Value("${accounts.bind-password:false}")
+    private boolean bindPassword;
+
+    private String stamp(String encoded) {
+        try {
+            var mac=javax.crypto.Mac.getInstance("HmacSHA256");
+            mac.init(new javax.crypto.spec.SecretKeySpec(signingKey.getEncoded(),"HmacSHA256"));
+            return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(
+                    mac.doFinal(("madeasi-session-v1:"+encoded).getBytes(StandardCharsets.UTF_8)));
+        } catch (java.security.GeneralSecurityException e) {
+            throw new IllegalStateException("Session signing failed");
+        }
+    }
+
+    boolean currentPassword(Claims claims,String encoded) {
+        return !bindPassword || (encoded!=null && stamp(encoded).equals(claims.get("credential",String.class)));
+    }
 
     public JwtService(
             @Value("${app.jwt.secret:}") String jwtSecret,
@@ -59,6 +76,7 @@ public class JwtService {
         Date expiry = new Date(now.getTime() + expirationMs);
         return Jwts.builder()
                 .subject(user.getEmail())
+                .claim("credential",bindPassword ? stamp(user.getPasswordHash()) : null)
                 .claim("userId", user.getId())
                 .claim("role", user.getRole() != null ? user.getRole().name() : null)
                 .issuedAt(now)

@@ -1,0 +1,217 @@
+{
+  "at": "2026-12-17T18:38:50.466Z",
+  "origin": "http://127.0.0.1:18114",
+  "results": [
+    "Generic response, address validation, hashed 15-minute token and trusted link",
+    "Revoked, expired, unknown and malformed tokens denied",
+    "Weak password and mismatch denied, concurrent 204/400, bcrypt, JWT invalidation and other account intact",
+    "Recovery UI, Mailpit multipart messages, mismatch, change, old login and JWT denial, replay",
+    "SMTP outage stays generic, failed link revoked, retry delivered",
+    "Address suppression and shared request rate limit",
+    "No test secret matched the last 1500 service log lines per container"
+  ],
+  "layouts": [
+    {
+      "name": "forgot",
+      "width": 375,
+      "overflow": 0,
+      "heading": true,
+      "clean": true
+    },
+    {
+      "name": "forgot",
+      "width": 390,
+      "overflow": 0,
+      "heading": true,
+      "clean": true
+    },
+    {
+      "name": "forgot",
+      "width": 768,
+      "overflow": 0,
+      "heading": true,
+      "clean": true
+    },
+    {
+      "name": "forgot",
+      "width": 1366,
+      "overflow": 0,
+      "heading": true,
+      "clean": true
+    },
+    {
+      "name": "forgot",
+      "width": 1920,
+      "overflow": 0,
+      "heading": true,
+      "clean": true
+    },
+    {
+      "name": "sent",
+      "width": 375,
+      "overflow": 0,
+      "heading": true,
+      "clean": true
+    },
+    {
+      "name": "sent",
+      "width": 390,
+      "overflow": 0,
+      "heading": true,
+      "clean": true
+    },
+    {
+      "name": "sent",
+      "width": 768,
+      "overflow": 0,
+      "heading": true,
+      "clean": true
+    },
+    {
+      "name": "sent",
+      "width": 1366,
+      "overflow": 0,
+      "heading": true,
+      "clean": true
+    },
+    {
+      "name": "sent",
+      "width": 1920,
+      "overflow": 0,
+      "heading": true,
+      "clean": true
+    },
+    {
+      "name": "reset",
+      "width": 375,
+      "overflow": 0,
+      "heading": true,
+      "clean": true
+    },
+    {
+      "name": "reset",
+      "width": 390,
+      "overflow": 0,
+      "heading": true,
+      "clean": true
+    },
+    {
+      "name": "reset",
+      "width": 768,
+      "overflow": 0,
+      "heading": true,
+      "clean": true
+    },
+    {
+      "name": "reset",
+      "width": 1366,
+      "overflow": 0,
+      "heading": true,
+      "clean": true
+    },
+    {
+      "name": "reset",
+      "width": 1920,
+      "overflow": 0,
+      "heading": true,
+      "clean": true
+    },
+    {
+      "name": "changed",
+      "width": 375,
+      "overflow": 0,
+      "heading": true,
+      "clean": true
+    },
+    {
+      "name": "changed",
+      "width": 390,
+      "overflow": 0,
+      "heading": true,
+      "clean": true
+    },
+    {
+      "name": "changed",
+      "width": 768,
+      "overflow": 0,
+      "heading": true,
+      "clean": true
+    },
+    {
+      "name": "changed",
+      "width": 1366,
+      "overflow": 0,
+      "heading": true,
+      "clean": true
+    },
+    {
+      "name": "changed",
+      "width": 1920,
+      "overflow": 0,
+      "heading": true,
+      "clean": true
+    },
+    {
+      "name": "invalid",
+      "width": 375,
+      "overflow": 0,
+      "heading": true,
+      "clean": true
+    },
+    {
+      "name": "invalid",
+      "width": 390,
+      "overflow": 0,
+      "heading": true,
+      "clean": true
+    },
+    {
+      "name": "invalid",
+      "width": 768,
+      "overflow": 0,
+      "heading": true,
+      "clean": true
+    },
+    {
+      "name": "invalid",
+      "width": 1366,
+      "overflow": 0,
+      "heading": true,
+      "clean": true
+    },
+    {
+      "name": "invalid",
+      "width": 1920,
+      "overflow": 0,
+      "heading": true,
+      "clean": true
+    }
+  ],
+  "checks": [
+    "POST auth/register 201",
+    "POST auth/register 201",
+    "POST auth/forgot-password 400",
+    "POST auth/forgot-password 202",
+    "POST auth/forgot-password 202",
+    "POST auth/forgot-password 202",
+    "POST auth/reset-password 400",
+    "POST auth/reset-password 400",
+    "POST auth/reset-password 400",
+    "POST auth/reset-password 400",
+    "POST auth/forgot-password 202",
+    "POST auth/reset-password 400",
+    "POST auth/reset-password 400",
+    "GET auth/me 401",
+    "GET auth/me 200",
+    "POST auth/login 401",
+    "POST auth/login 200",
+    "POST auth/login 200",
+    "POST auth/register 201",
+    "POST auth/login 401",
+    "GET auth/me 401",
+    "POST auth/reset-password 400",
+    "POST auth/login 200",
+    "POST auth/forgot-password 202",
+    "POST auth/forgot-password 202"
+  ]
+}

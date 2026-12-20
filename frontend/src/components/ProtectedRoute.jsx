@@ -1,6 +1,7 @@
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { ShieldAlert, Loader2 } from 'lucide-react'
 import { useAuth } from '../context/useAuth'
+import { pendingAccess } from '../account/policy'
 import { getDashboardPathForRole } from '../utils/authRoutes'
 
 function ProtectedRoute({ children, allowedRoles = null }) {
@@ -22,6 +23,7 @@ function ProtectedRoute({ children, allowedRoles = null }) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
   }
 
+  if (pendingAccess(user,location.pathname)) return <Navigate replace to="/verification-pending" />
   if (Array.isArray(allowedRoles) && allowedRoles.length > 0 && !allowedRoles.includes(user?.role)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 text-[#123B70]">

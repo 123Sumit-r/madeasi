@@ -69,6 +69,10 @@ export class ApiError extends Error {
 
 export async function apiRequest(path, options = {}) {
   const { method = 'GET', body, token = getStoredToken(), skipAuth = false } = options
+  // A dashboard may finish an earlier read just as its owner signs out.
+  if (import.meta.env?.VITE_ACCOUNTS === 'true' && !skipAuth && !token) {
+    throw new ApiError('Sign in to continue.', 401)
+  }
   const headers = {
     Accept: 'application/json',
   }
@@ -92,7 +96,7 @@ export async function apiRequest(path, options = {}) {
   const payload = isJson ? await response.json().catch(() => null) : null
 
   if (!response.ok) {
-    if (response.status === 401 && !skipAuth && typeof unauthorizedHandler === 'function') {
+    if (response.status === 401 && !skipAuth && token === getStoredToken() && typeof unauthorizedHandler === 'function') {
       unauthorizedHandler()
     }
     const message = payload?.message || `Request failed with status ${response.status}`

@@ -1,5 +1,13 @@
 # MADEASI
 
+## Original local application with V1.1 authentication
+
+Run `.\start-madeasi.cmd` from `C:\mediqueue` to start or restart [MADEASI](http://localhost:5173) with Resend for the approved Gmail account. [Local setup and migration 07](LOCAL_AUTHENTICATION.md) cover the original `mediqueue_db` database and explicit test modes. Docker Beta on port 18113 is separate.
+
+**V1.1 development · Days 12–13** — [Setup and local inbox](EMAIL_SERVICE_SETUP_GUIDE.md) · [Resend and mock delivery](RESEND_SETUP_GUIDE.md) · [Password recovery](DAY_12_COMPLETION_REPORT.md) · [Email verification](DAY_13_COMPLETION_REPORT.md) · [Reproduce the checks](AUTHENTICATION_TESTING_GUIDE.md).
+
+Use `node beta/manage.cjs up --accounts` for the [separate Docker beta](http://127.0.0.1:18113) with mock email. Add `--mailpit` to enable the optional [local inbox](http://127.0.0.1:18115). During a supervised Resend session avoid re-running the startup command. See [Day 13 status](DAY_13_COMPLETION_REPORT.md). Use generated accounts and never forward either port. The Day 11 project and V1.0.0 archive are separate. Public activation remains on hold.
+
 **Day 11 · V1.0.0-beta.1** — [Local beta setup](PUBLIC_BETA_SETUP_GUIDE.md) · [Verification and verdicts](DAY_11_COMPLETION_REPORT.md) · [Security gates](BETA_SECURITY_REPORT.md) · [Feedback guide](FEEDBACK_SYSTEM_GUIDE.md). The isolated beta uses synthetic accounts only. External access is off. Existing V1.0.0 instructions below apply to the original local environment.
 
 **MADEASI – Unified Digital Healthcare Platform**  
@@ -66,7 +74,7 @@ Open [the local UI](http://127.0.0.1:5173). Nginx proxies `/api/` to Spring Boot
 
 ### Running the services directly
 
-Set up PostgreSQL and supply the connection settings described in [environment setup](ENVIRONMENT_SETUP.md) before starting the backend. Spring Boot validates the schema at startup. Apply the [active appointment slot migration](database/migrations/02_active_appointment_slot_index.sql) to older databases before booking. Keep secrets outside source control.
+Set up PostgreSQL and supply the connection settings described in [environment setup](ENVIRONMENT_SETUP.md) before starting the backend. Spring Boot validates the schema at startup. Apply [local authentication migration 07](database/migrations/07_local_accounts.sql) before enabling the local profile. Apply the [active appointment slot migration](database/migrations/02_active_appointment_slot_index.sql) to older databases before booking. Keep secrets outside source control.
 
 ### 1. Frontend (`frontend/`)
 
@@ -78,13 +86,7 @@ npm run dev
 
 ### 2. Backend (`backend/`)
 
-```bash
-cd backend
-# Windows
-.\mvnw.cmd spring-boot:run
-# macOS / Linux
-./mvnw spring-boot:run
-```
+On this Windows installation use `.\start-madeasi.cmd` from the project root. It starts all three services. A direct Maven run with the local profile requires explicit backend email settings and will fail if they are missing.
 
 ### 3. AI Service (`ai-service/`)
 

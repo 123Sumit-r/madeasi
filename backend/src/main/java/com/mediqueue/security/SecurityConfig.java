@@ -30,9 +30,11 @@ public class SecurityConfig {
             HttpSecurity http,
             ObjectProvider<JwtService> jwtServiceProvider,
             ObjectProvider<UserDetailsService> userDetailsServiceProvider,
+            ObjectProvider<com.mediqueue.account.EmailVerification> verificationProvider,
             CorsConfigurationSource corsConfigurationSource,
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver)
             throws Exception {
+        var verification=verificationProvider.getIfAvailable();
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
@@ -45,15 +47,29 @@ public class SecurityConfig {
                                 exceptionResolver.resolveException(
                                         request, response, null, accessDeniedException))
                 )
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login")
+                .authorizeHttpRequests(routes -> routes
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login",
+                                "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password",
+                                "/api/v1/auth/resend-verification")
                         .permitAll()
                         .requestMatchers("/actuator/health", "/error")
                         .permitAll()
                         .requestMatchers("/api/v1/audit-logs/**")
                         .hasAnyRole("SYSTEM_ADMIN", "HOSPITAL_ADMIN")
-                        .requestMatchers("/api/v1/**")
+                        .requestMatchers(HttpMethod.GET,"/api/v1/auth/me","/api/v1/auth/verification-status")
                         .authenticated()
+                        .requestMatchers(HttpMethod.POST,"/api/v1/auth/verify-email").authenticated()
+                        .requestMatchers("/api/v1/**")
+                        .access((supplier,context)->{
+                            var auth=supplier.get();
+                            boolean allowed=auth!=null && auth.isAuthenticated()
+                                    && !(auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken);
+                            if (allowed && verification!=null && auth.getAuthorities().stream()
+                                    .anyMatch(a->a.getAuthority().equals("ROLE_PATIENT"))) {
+                                allowed=verification.status(auth.getName()).emailVerified();
+                            }
+                            return new org.springframework.security.authorization.AuthorizationDecision(allowed);
+                        })
                         .anyRequest()
                         .authenticated()
                 );

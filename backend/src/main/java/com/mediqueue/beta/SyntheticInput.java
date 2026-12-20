@@ -30,10 +30,10 @@ public class SyntheticInput extends RequestBodyAdviceAdapter {
     public Object afterBodyRead(Object body, HttpInputMessage input, MethodParameter parameter, Type type,
                                 Class<? extends HttpMessageConverter<?>> converter) {
         boolean valid = switch (body) {
-            case RegisterRequest r -> r.role()==UserRole.PATIENT && r.email()!=null
+            case RegisterRequest r -> r.patient()==null && r.role()==UserRole.PATIENT && r.email()!=null
                 && r.email().matches("tester-[a-f0-9]{16}@beta\\.example\\.test")
                 && ("SIM-"+r.email().substring(7,23)).equals(r.phone())
-                && r.password()!=null && r.password().length()>=16 && r.password().length()<=64;
+                && r.password()!=null && r.password().length()>=15 && r.password().length()<=72;
             case PatientCreateRequest p -> p.fullName()!=null && p.fullName().matches("Tester [a-f0-9]{6}")
                 && p.madeasiHealthId()!=null && p.madeasiHealthId().matches("DEMO-[a-f0-9]{16}")
                 && LocalDate.of(2000,1,1).equals(p.dateOfBirth()) && p.gender()==Gender.OTHER

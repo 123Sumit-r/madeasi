@@ -1,0 +1,56 @@
+{
+  "at": "2026-12-18T08:12:14.728Z",
+  "project": "madeasi-v11",
+  "origin": "http://127.0.0.1:18113",
+  "inboxPort": 18115,
+  "images": {
+    "frontend": {
+      "id": "sha256:8c64b9956d5a5fbccabcf2e037e78c12bbcbbf6d9ae82a9907d024b496fa8145",
+      "status": "healthy",
+      "user": "nginx",
+      "bindings": {
+        "8081/tcp": [
+          {
+            "HostIp": "127.0.0.1",
+            "HostPort": "18113"
+          }
+        ]
+      }
+    },
+    "postgres": {
+      "id": "sha256:4df03746d64211044c0ef65da15255cd0b03e41745b6d3f49a10886f0564daee",
+      "status": "healthy",
+      "user": "postgres",
+      "bindings": {}
+    },
+    "backend": {
+      "id": "sha256:a4eac60598cd2daa99f57019e1811a571e55023f41b8b894ba774c4f15643d88",
+      "status": "healthy",
+      "user": "10001",
+      "bindings": {}
+    },
+    "ai-service": {
+      "id": "sha256:afcbc52cf36529869e6e38240e84ccaa06dac5ca5b8b639801d5e0d47e175749",
+      "status": "healthy",
+      "user": "10001",
+      "bindings": {}
+    },
+    "mailpit": {
+      "id": "sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721",
+      "status": "healthy",
+      "user": "10002:10002",
+      "bindings": {
+        "8025/tcp": [
+          {
+            "HostIp": "127.0.0.1",
+            "HostPort": "18115"
+          }
+        ]
+      }
+    }
+  },
+  "release": "449631567f339f194c0d17fbd0b8cfb7fd00d659ad4f875643358b3ac126486d",
+  "restart": false,
+  "volumeCount": 12,
+  "countsUsersHospitalsDoctorsServicesAppointmentsFeedback": "22|5|15|15|0|0"
+}

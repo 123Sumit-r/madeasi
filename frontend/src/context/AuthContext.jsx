@@ -88,8 +88,8 @@ export function AuthProvider({ children }) {
     return authResponse
   }, [])
 
-  const register = useCallback(async ({ email, phone, password, role }) => {
-    const authResponse = await registerUser({ email, phone, password, role })
+  const register = useCallback(async (details) => {
+    const authResponse = await registerUser(details)
     storeToken(authResponse.accessToken)
     setToken(authResponse.accessToken)
     setUser(authResponse.user)

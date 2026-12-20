@@ -1,4 +1,5 @@
 import { ApiError, apiRequest } from './apiClient.js'
+import { accounts } from '../account/policy.js'
 
 async function getOptional(path) {
   try {
@@ -224,8 +225,12 @@ export async function loadSystemAdminData(role = 'PATIENT', action = 'VIEW') {
     apiRequest(`/v1/audit-logs/action/${encodeURIComponent(action)}?size=15`),
     searchHospitals(''),
   ])
+  const list=users?.content||[]
+  const verified=accounts && list.length
+    ? await apiRequest('/v1/auth/verification-overview?ids='+list.map(u=>u.id).join(','))
+    : {}
   return {
-    users: users?.content || [],
+    users: accounts?list.map(u=>({...u,emailVerified:verified[u.id]===true})):list,
     auditLogs: auditLogs?.content || [],
     hospitals,
   }

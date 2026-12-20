@@ -17,7 +17,7 @@ public record UserCreateRequest(
         String phone,
 
         @NotBlank(message = "Password is required")
-        @Size(min = 8, max = 100, message = "Password must be between 8 and 100 characters")
+        @Size(min = 8, max = 72, message = "Password length is outside the allowed range (maximum 72 UTF-8 bytes).")
         String password,
 
         @NotNull(message = "User role is required")

@@ -1,5 +1,29 @@
 # MADEASI release work
 
+## Original application | 18 December 2026
+
+- [x] Enable accounts for the original design, apply migration 07 and test with synthetic data and Mailpit. See [local report](LOCAL_AUTHENTICATION.md).
+- [x] Configure supervised Resend delivery in `local` + `accounts` profile with `APP_BASE_URL=http://localhost:5173`, `EMAIL_FROM=onboarding@resend.dev`, single `@gmail.com` approved recipient, and 8-character local password minimum (`verification/resend-original.ps1`).
+- [x] Preserve existing automated baseline and pass **175 / 175** tests (`156` Maven + `14` React/Node + `5` FastAPI), plus `oxlint`, Vite build, and `14` PowerShell Resend credential checks.
+- [ ] Obtain explicit user approval to test real Gmail delivery for the six workflows through `http://localhost:5173` (Register Health ID, Resend Verification, Email Verified, Welcome, Forgot Password, Password Changed), then restore mock/Mailpit default (`.\verification\resend-original.ps1 -Action StartMock`).
+- [ ] Verify a custom DNS domain (SPF/DKIM) in Resend before delivering real emails to arbitrary registered users other than the Resend account's verified Gmail address.
+- [x] Confirm the approved beta patient's password-change audit event, email confirmation (`email_verified_at`), and later successful sign-in on `127.0.0.1:18113` (`mock` restored on V1.1).
+
+## Earlier Day 13 checklist · Controlled delivery
+
+- [x] Use only the dashboard key and keep recipient routing private. Confirm the owner received the latest reset message in Gmail.
+- [x] Verify the seven additional scope and security tests, retain the 158-test baseline, check the build and exercise isolated QA.
+- [x] The approved recovery account has a password change and subsequent login in the beta database. New sends require fresh approval.
+- [x] Register the new synthetic patient and confirm Resend acceptance and Gmail receipt of the initial and replacement links. Confirm revocation of the initial link.
+- [ ] Check database confirmation, fresh login, and Gmail receipt of the confirmation and welcome notices.
+- [ ] Close the [live report](RESEND_REAL_EMAIL_VERIFICATION_REPORT.md) only after reviewing receipt and workflow evidence. Do not repeat missing emails without new approval.
+
+## V1.1 development · External release on hold
+
+- Keep the accounts stack and its shared Mailpit inbox loopback-only. Never expose a test inbox to external participants.
+- Before wider delivery or deployment, obtain approval, design separate trusted origins and secure delivery, rotate secrets, review recipient privacy, add durable notification retries and shared abuse controls. Check real devices and review physical host security.
+- The [local password blocklist review](PASSWORD_SECURITY_REPORT.md) is complete. Before wider use, evaluate broader compromised-password coverage. Review retention of audit records and account recovery for users without email access. Confirm staff enrollment policy for any future real organization. See [security review](AUTHENTICATION_SECURITY_REPORT.md).
+
 ## Day 11 external testing gates
 
 - Verify private key storage and access rights. Approve the study window, retention and invite list. Review [security requirements](BETA_SECURITY_REPORT.md).

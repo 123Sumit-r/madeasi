@@ -1,0 +1,35 @@
+# Overlay for the separate V1.1 local stack only
+services:
+  mailpit:
+    profiles: [mailpit]
+    image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    user: "10002:10002"
+    networks: [private, edge]
+    ports: ["127.0.0.1:${INBOX_PORT:-18115}:8025"]
+    environment:
+      MP_DISABLE_VERSION_CHECK: "true"
+      MP_MAX_MESSAGES: "100"
+      MP_MAX_AGE: "1d"
+      MP_QUIET: "true"
+      MP_BLOCK_REMOTE_CSS_AND_FONTS: "true"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      retries: 12
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+  backend:
+    environment:
+      SPRING_PROFILES_ACTIVE: beta,accounts
+      APP_BASE_URL: ${BETA_ORIGIN:?Use the accounts manager}
+      EMAIL_PROVIDER: ${LOCAL_EMAIL_PROVIDER:-mock}
+      EMAIL_FROM: ${SMTP_FROM:-accounts@madeasi.example.test}
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_TIMEOUT_MS: ${SMTP_TIMEOUT_MS:-3500}
+  frontend:
+    build:
+      args:
+        VITE_ACCOUNTS: "true"

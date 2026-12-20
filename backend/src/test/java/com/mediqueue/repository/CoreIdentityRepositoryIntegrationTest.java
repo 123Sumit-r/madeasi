@@ -21,6 +21,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -88,7 +89,9 @@ class CoreIdentityRepositoryIntegrationTest {
         assertThat(userRepository.existsByEmailIgnoreCase("test.user1@madeasi.local")).isTrue();
         assertThat(userRepository.existsByPhone("+919000000001")).isTrue();
 
-        Page<User> patients = userRepository.findByRoleAndIsActiveTrue(UserRole.PATIENT, PageRequest.of(0, 10));
+        // Previous integration runs can leave more than a page of synthetic patients.
+        Page<User> patients = userRepository.findByRoleAndIsActiveTrue(UserRole.PATIENT,
+                PageRequest.of(0, 10, Sort.by("id").descending()));
         assertThat(patients.getContent()).extracting(User::getEmail).contains("test.user1@madeasi.local");
 
         saved.setIsVerified(false);

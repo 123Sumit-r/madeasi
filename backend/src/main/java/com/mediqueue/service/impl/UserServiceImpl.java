@@ -1,5 +1,6 @@
 package com.mediqueue.service.impl;
 
+import com.mediqueue.account.PasswordPolicy;
 import com.mediqueue.entity.User;
 import com.mediqueue.entity.enums.UserRole;
 import com.mediqueue.exception.DuplicateResourceException;
@@ -9,7 +10,6 @@ import com.mediqueue.repository.UserRepository;
 import com.mediqueue.service.UserService;
 import java.time.OffsetDateTime;
 import java.util.Optional;
-import java.util.regex.Pattern;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -20,13 +20,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class UserServiceImpl implements UserService {
 
-    private static final Pattern BCRYPT_PATTERN =
-            Pattern.compile("^\\$2[aby]\\$\\d{2}\\$[./A-Za-z0-9]{53}$");
-
+    private final PasswordPolicy policy;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
 
-    public UserServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public UserServiceImpl(PasswordPolicy policy, UserRepository userRepository, PasswordEncoder passwordEncoder) {
+        this.policy = policy;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
     }
@@ -52,9 +51,8 @@ public class UserServiceImpl implements UserService {
         if (userRepository.existsByPhone(user.getPhone())) {
             throw new DuplicateResourceException("User", "phone", user.getPhone());
         }
-        if (!BCRYPT_PATTERN.matcher(user.getPasswordHash()).matches()) {
-            user.setPasswordHash(passwordEncoder.encode(user.getPasswordHash()));
-        }
+        policy.validate(user.getPasswordHash());
+        user.setPasswordHash(passwordEncoder.encode(user.getPasswordHash()));
         return userRepository.save(user);
     }
 

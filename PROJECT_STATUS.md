@@ -1,5 +1,34 @@
 # MADEASI / MediQueue V1.0 status
 
+## V1.1 Day 14 · Original Windows app · 20 December 2026
+
+Verified patients can open **Manage profile** on the patient dashboard or use [Profile](http://localhost:5173/profile). Edit personal, contact, emergency and medical details, then save or cancel. Photo changes are saved with the form. JPEG and PNG uploads are limited to 1 MB, 4096 pixels per side and 12 megapixels. The backend stores a JPEG thumbnail in PostgreSQL. There is no public image URL.
+
+Completion counts name, birth date, gender, registered email, phone, address and the three emergency fields. Partial profiles can be saved. Medical notes, blood group and photos are optional. Age is calculated from the birth date. The registered email and MADEASI Health ID are read-only.
+
+The local `GET` and `PUT` routes at `/api/v1/patients/me/profile` resolve the signed-in patient and reuse the patient service. [Migration 08](database/migrations/08_local_patient_profile.sql) adds only the relationship, current medications and photo. All original user and patient rows matched after migration. The [existing launcher](start-madeasi.cmd) keeps persistent Resend. No real email was sent during Day 14.
+
+Focused checks passed for the patient controller and JWT service (11), profile logic (3), and the [isolated browser and API workflow](frontend/e2e/patient-profile.cjs). The workflow uses synthetic patients, a mock backend on 18084 and disposable PostgreSQL on 15439. It covers access denial, invalid data, completion, editing, photo changes, persistence and sign-in at 1366 and 375 pixels. Never point it at the original database or Beta.
+
+## Historical supervised Resend check | 18 December 2026
+
+[Local authentication](LOCAL_AUTHENTICATION.md) runs on the original React (`http://localhost:5173`), Spring Boot (`127.0.0.1:8080`, profiles `local,accounts`), PostgreSQL (`mediqueue_db`), and FastAPI (`127.0.0.1:8000`). Supervised Resend delivery is now enabled cleanly for `local` + `accounts` via [the local launcher](verification/resend-original.ps1) reusing `.beta-private` credentials without altering the independent V1.1 Docker Beta (`127.0.0.1:18113`):
+- Links target `http://localhost:5173` (rejecting Docker Beta port `18113` in `local` mode); local minimum password length remains `8` characters (`PasswordPolicy` + `policy.js`); Mailpit (`1025`/`8025`) remains optional and `mock` remains the default for automated regression tests.
+- **Automated Regression Suite Verified:** **175 / 175 passed** (`156` Maven tests including unit, controller, security, Resend, and disposable PostgreSQL integration suites + `14` React/Node tests + `5` FastAPI tests), plus `oxlint` (`0` warnings/errors), Vite production build, and `14` PowerShell Resend credential checks.
+- **Live Send Status (`127.0.0.1:8080`):** Armed in `scope=day13` (`Day13 provider=resend supervised=true paired=true scope=day13`) with **0** live emails sent, awaiting explicit user approval before triggering real Gmail deliveries through `http://localhost:5173`.
+
+## Original application | 18 December 2026 (Mailpit Baseline)
+
+[Local authentication](LOCAL_AUTHENTICATION.md) passed on the original React and Spring application. The desktop app uses localhost:5173, Spring on loopback port 8080, local PostgreSQL and FastAPI. Migration 07 preserved all original records and passwords checked. The 174 automated tests passed, plus the four-role Chrome workflow and 40 layout checks. Mailpit captured all six email types. Docker beta remains independent. The following Day 13 notes are historical.
+
+**Day 13 in progress · 18 December 2026.** The [local V1.1 app](http://127.0.0.1:18113) uses supervised Resend with the owner's dashboard key. The owner confirmed Gmail receipt of the password reset, initial verification and replacement verification messages. The first reset expired unused. [Live authentication results](RESEND_REAL_EMAIL_VERIFICATION_REPORT.md) track each outstanding action separately. [165 tests passed](docs/email-integration/dashboard-regression.json). Development has four healthy services and Mailpit is optional. Wider delivery, public access and subsequent days remain on hold.
+
+### Earlier checkpoints
+
+**18 December 2026 · V1.1 mail update** — [Resend integration](RESEND_SETUP_GUIDE.md) is implemented and tested with mocked HTTP. All six transactional messages were checked against local Mailpit. [149 automated cases and four-role browser verification passed](DAY_13_COMPLETION_REPORT.md). Real delivery requires configuration and approval.
+
+**18 December 2026 · V1.1 development** — Password recovery and explicit email verification run in separate local accounts projects. See [Day 12](DAY_12_COMPLETION_REPORT.md), [Day 13](DAY_13_COMPLETION_REPORT.md) and [security limits](AUTHENTICATION_SECURITY_REPORT.md). The existing Day 11 beta continues independently. Public access and external mail remain on hold.
+
 **17 December 2026 · Day 11** — The separate [V1.0.0-beta.1 candidate](DAY_11_COMPLETION_REPORT.md) runs locally on loopback. Verification covered 118 automated tests, 40 viewport checks and 7,355 requests with zero errors. The [security review](BETA_SECURITY_REPORT.md) and owner approval gates apply before any external session. No public URL exists.
 
 ## Preserved Day 10 status
