@@ -1,4 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { apiRequest } from '../../services/apiClient'
+import { ProfessionalCard } from '../../account/DoctorProfile'
+import { DoctorResults, PatientWeek, TodayStatus } from '../../account/PatientAvailability'
+import { usePatientCalendar, useEmergencyUpdates } from '../../account/usePatientCalendar'
+import { todayIST, visitNames } from '../../account/doctor'
 import { Link } from 'react-router-dom'
 import Footer from '../../components/Footer'
 import Navbar from '../../components/Navbar'
@@ -22,11 +27,16 @@ import { FeedbackLink } from '../../beta/Welcome'
 import { accounts } from '../../account/policy'
 import { EmailBadge } from '../../account/Verification'
 
-const todayIso = () => new Date().toISOString().split('T')[0]
+const localCalendar = accounts && !beta
+const todayIso = localCalendar ? todayIST : () => new Date().toISOString().split('T')[0]
 
 const formatSlotLabel = (slot) => (slot ? String(slot).slice(0, 5) : 'Walk-in')
 
-const isActiveAppointment = (status) => status === 'BOOKED' || status === 'WAITING'
+const isActiveAppointment = status => ['BOOKED', 'WAITING', 'EMERGENCY_LEAVE'].includes(status)
+const mergeById = (first, rest) => {
+  const ids = new Set(first.map(item => item.id))
+  return [...first, ...rest.filter(item => !ids.has(item.id))]
+}
 
 function PatientDashboard() {
   const { user } = useAuth()
@@ -38,9 +48,12 @@ function PatientDashboard() {
   // Booking workflow state
   const [hospitalQuery, setHospitalQuery] = useState('')
   const [hospitals, setHospitals] = useState([])
-  const [doctors, setDoctors] = useState([])
-  const [slots, setSlots] = useState([])
-  const [slotsLoaded, setSlotsLoaded] = useState(false)
+  const [legacyDoctors, setDoctors] = useState([])
+  const [legacySlots, setSlots] = useState([])
+  const [professional, setProfessional] = useState(null)
+  const slotRead = useRef(0)
+  const moveRead = useRef(0)
+  const [legacyLoaded, setSlotsLoaded] = useState(false)
   const [bookingForm, setBookingForm] = useState({
     hospitalId: '',
     doctorId: '',
@@ -50,6 +63,16 @@ function PatientDashboard() {
     chiefComplaint: '',
   })
   const [bookingBusy, setBookingBusy] = useState(false)
+  const { value: updates, refresh: refreshUpdates, error: updatesError } = useEmergencyUpdates(localCalendar && data?.patient?.id)
+  const { calendar, refresh, error: calendarError } = usePatientCalendar(
+    localCalendar && bookingForm.hospitalId, bookingForm.doctorId, bookingForm.appointmentDate)
+  const doctors = localCalendar ? (calendar?.doctors || []) : legacyDoctors
+  const chosen = doctors.find(d => String(d.id) === bookingForm.doctorId)
+  const day = calendar?.days.find(d => d.date === bookingForm.appointmentDate)
+  const slots = localCalendar ? (day?.available || []) : legacySlots
+  const slotsLoaded = localCalendar ? Boolean(calendar) : legacyLoaded
+  const visitTypes = calendar?.types.length ? calendar.types : Object.keys(visitNames)
+  const visitType = visitTypes.includes(bookingForm.appointmentType) ? bookingForm.appointmentType : visitTypes[0]
   const [slotConflict, setSlotConflict] = useState(false)
 
   // Reschedule workflow state
@@ -80,6 +103,7 @@ function PatientDashboard() {
     if (!user?.id) return
     const payload = await loadPatientDashboardData(user.id)
     setData(payload)
+    if (localCalendar) refreshUpdates()
   }
 
   useEffect(() => {
@@ -113,7 +137,7 @@ function PatientDashboard() {
   // The initial hospital is selected after the hospital search completes. Load its
   // doctors from the selected id as well as after a manual hospital change.
   useEffect(() => {
-    if (!bookingForm.hospitalId) {
+    if (localCalendar || !bookingForm.hospitalId) {
       return undefined
     }
 
@@ -148,6 +172,8 @@ function PatientDashboard() {
   }
 
   const handleHospitalChange = (hospitalId) => {
+    slotRead.current++
+    setProfessional(null)
     setSlotConflict(false)
     // The loading effect only runs when the hospital actually changes.
     if (hospitalId !== bookingForm.hospitalId) setDoctors([])
@@ -157,26 +183,55 @@ function PatientDashboard() {
   }
 
   const handleDoctorOrDateChange = async (nextHospitalId, nextDoctorId, nextDate) => {
+    const read = ++slotRead.current
     setSlotConflict(false)
+    if (localCalendar) {
+      setBookingForm(prev => ({ ...prev, slotTime: '' }))
+      refresh()
+      if (String(professional?.id) === nextDoctorId) return
+      setProfessional(null)
+      if (!nextDoctorId) return
+      try {
+        const doctor = await apiRequest('/v1/doctors/' + nextDoctorId + '/profile')
+        if (read === slotRead.current) setProfessional(doctor)
+      } catch (err) {
+        if (read === slotRead.current) setError(err.message)
+      }
+      return
+    }
     setSlots([])
     setSlotsLoaded(false)
     if (!nextHospitalId || !nextDoctorId || !nextDate) return
     try {
-      const openSlots = await getAvailableSlots(
-        Number(nextHospitalId),
-        Number(nextDoctorId),
-        nextDate
-      )
+      const openSlots = await getAvailableSlots(Number(nextHospitalId), Number(nextDoctorId), nextDate)
+      if (slotRead.current !== read) return
       setSlots(openSlots || [])
       setSlotsLoaded(true)
     } catch (err) {
-      setError(err.message || 'Failed to check available appointment slots')
+      if (slotRead.current === read) {
+        setSlotsLoaded(true)
+        setError(err.message || 'Failed to check available appointment slots')
+      }
     }
+  }
+
+  const chooseDoctor = doctorId => {
+    setBookingForm(prev => ({ ...prev, doctorId, slotTime: '' }))
+    handleDoctorOrDateChange(bookingForm.hospitalId, doctorId, bookingForm.appointmentDate)
+  }
+
+  const chooseDate = appointmentDate => {
+    setBookingForm(prev => ({ ...prev, appointmentDate, slotTime: '' }))
+    handleDoctorOrDateChange(bookingForm.hospitalId, bookingForm.doctorId, appointmentDate)
   }
 
   const handleBookAppointment = async (e) => {
     e.preventDefault()
     if (!data?.patient?.id) return
+    if (localCalendar && !slots.includes(bookingForm.slotTime)) {
+      setError('Choose an available appointment time.')
+      return
+    }
     if (!bookingForm.hospitalId || !bookingForm.doctorId || !bookingForm.appointmentDate) {
       setError('Select a hospital, doctor, and appointment date before booking.')
       return
@@ -191,8 +246,8 @@ function PatientDashboard() {
         doctorId: Number(bookingForm.doctorId),
         appointmentDate: bookingForm.appointmentDate,
         slotTime: bookingForm.slotTime || null,
-        appointmentType: bookingForm.appointmentType,
-        isEmergencyPriority: bookingForm.appointmentType === 'EMERGENCY_PRIORITY',
+        appointmentType: visitType,
+        isEmergencyPriority: visitType === 'EMERGENCY_PRIORITY',
         chiefComplaint: beta ? 'Demo visit' : bookingForm.chiefComplaint.trim() || 'General consultation',
       })
       await refreshDashboard()
@@ -206,14 +261,15 @@ function PatientDashboard() {
         `Appointment booked cleanly for ${created.appointmentDate} (Token #${created.tokenNumber ?? '-'}).`
       )
     } catch (err) {
-      if (err.status === 409 && bookingForm.slotTime) {
+      if ((err.status === 409 || (localCalendar && err.status === 400)) && bookingForm.slotTime) {
         setBookingForm((prev) => ({ ...prev, slotTime: '' }))
         await handleDoctorOrDateChange(
           bookingForm.hospitalId,
           bookingForm.doctorId,
           bookingForm.appointmentDate
         )
-        setSlotConflict(true)
+        if (err.status === 409) setSlotConflict(true)
+        else setError(err.message)
       } else {
         setError(err.message || 'Could not book appointment')
       }
@@ -228,6 +284,7 @@ function PatientDashboard() {
     try {
       await cancelAppointment(appointmentId)
       await refreshDashboard()
+      if (localCalendar) await handleDoctorOrDateChange(bookingForm.hospitalId, bookingForm.doctorId, bookingForm.appointmentDate)
       setActionMessage('Appointment cancelled and slot released.')
     } catch (err) {
       setError(err.message || 'Could not cancel appointment')
@@ -236,27 +293,37 @@ function PatientDashboard() {
 
   const openReschedule = async (appt) => {
     setRescheduleTargetId(appt.id)
-    const initialDate = appt.appointmentDate || todayIso()
-    setRescheduleDate(initialDate)
-    setRescheduleSlotTime('')
     setError('')
-    try {
-      const available = await getAvailableSlots(appt.hospitalId, appt.doctorId, initialDate)
-      setRescheduleSlots(available || [])
-    } catch (err) {
-      setError(err.message || 'Could not load slots for rescheduling')
+    if (appt.status === 'EMERGENCY_LEAVE') {
+      const read = ++moveRead.current
+      setRescheduleSlots([])
+      setRescheduleSlotTime('')
+      try {
+        const available = await apiRequest('/v1/doctors/hospital/' + appt.hospitalId + '/calendar?doctorId=' + appt.doctorId)
+        if (read !== moveRead.current) return
+        if (!available.next) {
+          setRescheduleDate(todayIso())
+          setError('No upcoming slots for this doctor. Check again later or cancel the appointment.')
+          return
+        }
+        await handleRescheduleDateChange(appt, available.next.slice(0, 10))
+      } catch (err) { setError(err.message) }
+      return
     }
+    await handleRescheduleDateChange(appt, appt.appointmentDate >= todayIso() ? appt.appointmentDate : todayIso())
   }
 
   const handleRescheduleDateChange = async (appt, nextDate) => {
+    const read = ++moveRead.current
+    setRescheduleSlots([])
     setRescheduleDate(nextDate)
     setRescheduleSlotTime('')
     if (!nextDate) return
     try {
       const available = await getAvailableSlots(appt.hospitalId, appt.doctorId, nextDate)
-      setRescheduleSlots(available || [])
+      if (read === moveRead.current) setRescheduleSlots(available || [])
     } catch (err) {
-      setError(err.message || 'Could not load slots for selected date')
+      if (read === moveRead.current) setError(err.message || 'Could not load slots for selected date')
     }
   }
 
@@ -275,10 +342,15 @@ function PatientDashboard() {
       })
       setRescheduleTargetId(null)
       await refreshDashboard()
+      if (localCalendar) await handleDoctorOrDateChange(bookingForm.hospitalId, bookingForm.doctorId, bookingForm.appointmentDate)
       setActionMessage(
         `Appointment rescheduled to ${updated.appointmentDate} at ${formatSlotLabel(updated.slotTime)}.`
       )
     } catch (err) {
+      const visit = appointments.find(item => item.id === appointmentId)
+      if (localCalendar && visit && [400, 409].includes(err.status)) {
+        await handleRescheduleDateChange(visit, rescheduleDate)
+      }
       setError(err.message || 'Could not reschedule appointment')
     } finally {
       setRescheduleBusy(false)
@@ -360,13 +432,15 @@ function PatientDashboard() {
     }
   }
 
-  const appointments = data?.appointments || []
+  const appointments = mergeById(updates?.affected || [], updates?.appointments || data?.appointments || [])
+  const affected = appointments.filter(a => a.status === 'EMERGENCY_LEAVE')
   const healthRecords = data?.healthRecords || []
   const diagnosticReports = data?.diagnosticReports || []
   const payments = data?.payments || []
   const triageHistory = data?.triageHistory || []
   const consents = data?.consents || []
-  const notifications = data?.notifications || []
+  const notifications = mergeById(updates?.notices || [], data?.notifications || [])
+    .sort((a,b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
 
   const activeAppointmentsCount = appointments.filter((a) => isActiveAppointment(a.status)).length
   const unreadNotificationsCount = notifications.filter((n) => !n.readAt).length
@@ -392,6 +466,14 @@ function PatientDashboard() {
             {accounts && !beta && <Link to="/profile" className="mt-4 inline-flex rounded-xl bg-white px-4 py-2 text-sm font-bold text-[#123B70] hover:bg-teal-50">Manage profile</Link>}
           </div>
 
+          {affected.length > 0 && <div role="alert" className="mt-5 rounded-2xl border border-red-300 bg-red-50 p-5 text-red-900">
+            <h2 className="text-lg font-bold">Emergency leave · appointment affected</h2>
+            <p className="mt-1 text-sm">Your doctor is unavailable. Your reservation is still held. Choose a new time or cancel below.</p>
+            {affected.map(a => <a key={a.id} href={'#visit-' + a.id} className="mt-2 block text-sm font-bold underline">
+              Review appointment · {a.appointmentDate} at {formatSlotLabel(a.slotTime)}
+            </a>)}
+          </div>}
+          {updatesError && <p role="alert" className="mt-4 text-red-700">Could not refresh emergency updates. <button className="underline" onClick={refreshUpdates}>Retry</button></p>}
           {error && (
             <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
               {error}
@@ -452,7 +534,7 @@ function PatientDashboard() {
                     Book Outpatient Appointment
                   </h2>
                   <p className="mt-1 text-xs text-slate-500">
-                    {beta ? 'Fictional providers · Daily 09:00–17:00 · 30-minute demo visits.' : 'Search verified hospitals, pick an available doctor, and reserve an open slot.'}
+                    {beta ? 'Fictional providers · Daily 09:00–17:00 · 30-minute demo visits.' : 'Search for a hospital, choose a doctor and select an open slot.'}
                   </p>
 
                   <form onSubmit={handleHospitalSearch} className="mt-4 flex gap-2">
@@ -461,7 +543,7 @@ function PatientDashboard() {
                       value={hospitalQuery}
                       onChange={(e) => setHospitalQuery(e.target.value)}
                       placeholder="Search hospital name..."
-                      className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm"
                     />
                     <button
                       type="submit"
@@ -495,19 +577,8 @@ function PatientDashboard() {
                         </label>
                         <select
                           value={bookingForm.doctorId}
-                          onChange={(e) => {
-                            const nextDoctorId = e.target.value
-                            setBookingForm((prev) => ({
-                              ...prev,
-                              doctorId: nextDoctorId,
-                              slotTime: '',
-                            }))
-                            handleDoctorOrDateChange(
-                              bookingForm.hospitalId,
-                              nextDoctorId,
-                              bookingForm.appointmentDate
-                            )
-                          }}
+                          aria-label="Doctor"
+                          onChange={e => chooseDoctor(e.target.value)}
                           className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                         >
                           <option value="">Select doctor</option>
@@ -525,29 +596,30 @@ function PatientDashboard() {
                           type="date"
                           min={todayIso()}
                           value={bookingForm.appointmentDate}
-                          onChange={(e) => {
-                            const nextDate = e.target.value
-                            setBookingForm((prev) => ({
-                              ...prev,
-                              appointmentDate: nextDate,
-                              slotTime: '',
-                            }))
-                            handleDoctorOrDateChange(
-                              bookingForm.hospitalId,
-                              bookingForm.doctorId,
-                              nextDate
-                            )
-                          }}
+                          aria-label="Appointment date"
+                          onChange={e => chooseDate(e.target.value)}
                           className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                         />
                       </div>
                     </div>
 
+                    {localCalendar && bookingForm.hospitalId && (calendarError
+                      ? <p role="alert" className="text-sm text-red-700">{calendarError} <button type="button" onClick={refresh} className="underline">Retry</button></p>
+                      : !calendar ? <p role="status" className="text-sm text-slate-600">Checking availability…</p>
+                      : <>
+                        <DoctorResults doctors={doctors} selected={bookingForm.doctorId} choose={chooseDoctor}/>
+                        {chosen && <div className="space-y-3">
+                          {professional && <ProfessionalCard profile={{ ...professional, types: visitTypes }}>
+                            <TodayStatus status={chosen.todayStatus} emergency={chosen.emergency}/>
+                          </ProfessionalCard>}
+                          <PatientWeek calendar={calendar} date={bookingForm.appointmentDate} choose={chooseDate}/>
+                        </div>}
+                      </>)}
                     {bookingForm.doctorId && (
                       <div>
                         <div className="flex items-center justify-between">
                           <label className="block text-xs font-semibold text-slate-600">
-                            Available Slots
+                            Available Slots {localCalendar && '· IST'}
                           </label>
                           <button
                             type="button"
@@ -565,9 +637,10 @@ function PatientDashboard() {
                         </div>
                         {slots.length === 0 ? (
                           <p className="mt-1 text-xs text-slate-500">
-                            {slotsLoaded
-                              ? 'No open slots on this date.'
-                              : 'Select hospital and doctor to load open time slots.'}
+                            {calendarError ? 'Slots unavailable until the calendar refreshes.'
+                              : !bookingForm.appointmentDate || bookingForm.appointmentDate < todayIso()
+                                ? 'Choose today or a future date.'
+                                : slotsLoaded ? 'No open slots on this date.' : 'Loading available slots…'}
                           </p>
                         ) : (
                           <div className="mt-2 flex flex-wrap gap-2">
@@ -602,7 +675,7 @@ function PatientDashboard() {
                           Visit Type
                         </label>
                         <select
-                          value={bookingForm.appointmentType}
+                          value={visitType}
                           onChange={(e) =>
                             setBookingForm((prev) => ({
                               ...prev,
@@ -611,10 +684,8 @@ function PatientDashboard() {
                           }
                           className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                         >
-                          <option value="REGULAR_OPD">Regular OPD</option>
-                          <option value="FOLLOW_UP">Follow-Up</option>
-                          <option value="TELECONSULT">Teleconsult</option>
-                          {!beta && <option value="EMERGENCY_PRIORITY">Emergency Priority</option>}
+                          {visitTypes.filter(key => !beta || key !== 'EMERGENCY_PRIORITY')
+                            .map(key => <option key={key} value={key}>{visitNames[key]}</option>)}
                         </select>
                       </div>
                       <div>
@@ -644,7 +715,7 @@ function PatientDashboard() {
                     )}
                     <button
                       type="submit"
-                      disabled={bookingBusy || slotConflict || !data?.patient?.id}
+                      disabled={bookingBusy || slotConflict || !data?.patient?.id || (localCalendar && !slots.includes(bookingForm.slotTime))}
                       className="w-full rounded-xl bg-[#123B70] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#0f2e57] disabled:opacity-60"
                     >
                       {bookingBusy ? 'Booking...' : 'Confirm Appointment'}
@@ -779,7 +850,8 @@ function PatientDashboard() {
                     {appointments.map((appt) => (
                       <div
                         key={appt.id}
-                        className="rounded-2xl border border-slate-100 bg-slate-50 p-4 text-sm"
+                        id={'visit-' + appt.id}
+                        className={'scroll-mt-24 rounded-2xl border p-4 text-sm ' + (appt.status === 'EMERGENCY_LEAVE' ? 'border-red-200 bg-red-50' : 'border-slate-100 bg-slate-50')}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div>
@@ -793,8 +865,8 @@ function PatientDashboard() {
                             </p>
                           </div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-bold text-teal-700">
-                              {appt.status}
+                            <span className={'rounded-full px-3 py-1 text-xs font-bold ' + (appt.status === 'EMERGENCY_LEAVE' ? 'bg-red-100 text-red-800' : 'bg-teal-50 text-teal-700')}>
+                              {appt.status === 'EMERGENCY_LEAVE' ? 'Emergency leave · action needed' : appt.status}
                             </span>
                             {isActiveAppointment(appt.status) && (
                               <>
@@ -803,14 +875,14 @@ function PatientDashboard() {
                                   onClick={() => openReschedule(appt)}
                                   className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                                 >
-                                  Reschedule
+                                  {appt.status === 'EMERGENCY_LEAVE' ? 'Reschedule Appointment' : 'Reschedule'}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleCancelAppointment(appt.id)}
                                   className="rounded-lg bg-red-50 px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-100"
                                 >
-                                  Cancel
+                                  {appt.status === 'EMERGENCY_LEAVE' ? 'Cancel Appointment' : 'Cancel'}
                                 </button>
                               </>
                             )}
@@ -819,6 +891,8 @@ function PatientDashboard() {
 
                         {rescheduleTargetId === appt.id && (
                           <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
+                            {appt.status === 'EMERGENCY_LEAVE' && rescheduleSlots.length > 0 &&
+                              <p className="mb-2 text-sm font-semibold text-teal-800">Open slots · {rescheduleDate} · IST</p>}
                             <div className="flex flex-wrap items-center gap-3">
                               <input
                                 type="date"
@@ -841,7 +915,7 @@ function PatientDashboard() {
                               </select>
                               <button
                                 type="button"
-                                disabled={rescheduleBusy}
+                                disabled={rescheduleBusy || !rescheduleSlotTime}
                                 onClick={() => handleConfirmReschedule(appt.id)}
                                 className="rounded-lg bg-[#123B70] px-3 py-1 text-xs font-bold text-white disabled:opacity-60"
                               >

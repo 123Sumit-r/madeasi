@@ -10,6 +10,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
 
+    List<Notification> findByUserIdAndNotificationTypeInOrderByCreatedAtDesc(Long userId, List<String> types);
+
     Page<Notification> findByUserIdOrderByCreatedAtDesc(Long userId, Pageable pageable);
 
     Page<Notification> findByUserIdAndReadAtIsNullOrderByCreatedAtDesc(

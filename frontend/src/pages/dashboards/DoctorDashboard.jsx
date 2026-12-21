@@ -1,4 +1,8 @@
 import { beta } from '../../beta/config'
+import { accounts } from '../../account/policy'
+import { todayIST } from '../../account/doctor'
+import EmergencyLeave from '../../account/EmergencyLeave'
+import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import Footer from '../../components/Footer'
 import Navbar from '../../components/Navbar'
@@ -12,7 +16,7 @@ import {
   updateAppointmentStatus,
 } from '../../services/dashboardService'
 
-const todayIso = () => new Date().toISOString().split('T')[0]
+const todayIso = accounts && !beta ? todayIST : () => new Date().toISOString().split('T')[0]
 
 function DoctorDashboard() {
   const { user } = useAuth()
@@ -214,8 +218,14 @@ function DoctorDashboard() {
               {data?.doctor?.specialization || 'Doctor Profile'} •{' '}
               {data?.doctor?.department || 'OPD'}
             </p>
+            {accounts && !beta && user?.role === 'DOCTOR' && <Link to="/profile"
+              className="mt-4 inline-flex rounded-xl bg-white px-4 py-2 text-sm font-bold text-[#123B70]">
+              Profile &amp; availability
+            </Link>}
           </div>
 
+          {accounts && !beta && user?.role === 'DOCTOR' && data?.doctor &&
+            <EmergencyLeave key={user.id} refreshQueue={refreshQueue}/>}
           {error && (
             <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
               {error}

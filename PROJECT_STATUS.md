@@ -1,5 +1,40 @@
 # MADEASI / MediQueue V1.0 status
 
+## V1.1 Day 15.2 · Emergency leave · 20 December 2026
+
+On the [Doctor Dashboard](http://localhost:5173/dashboard/doctor), select **Emergency Leave**, a date and either a full day or start and end times in IST. Enter an optional private reason, then **Preview affected appointments** and **Confirm emergency leave**. A changed appointment list requires a new preview. **Withdraw leave** restores only reservations that still need action. The private reason stays out of response bodies and patient messages.
+
+The [Patient Dashboard](http://localhost:5173/dashboard/patient) refreshes on focus and every 20 seconds while visible. Follow **Review appointment** to **My Appointments**, then **Reschedule Appointment** or **Cancel Appointment**. Rescheduling opens the next available date. The in-app notification remains in **Notifications** after the visit changes.
+
+[Migration 10](database/migrations/10_local_emergency_leave.sql) ran on the original Windows installation. All 19 existing tables matched before and after. Affected BOOKED and WAITING visits retain their IDs, payment links and reserved slots under `EMERGENCY_LEAVE`. A partial closure affects any timed visit overlapping the period. Full days also include unscheduled waiting visits. In-progress and closed visits stay unchanged. The existing doctor lock serializes bookings and leave changes. Leave, prior status, original slot and in-app delivery records commit together.
+
+Focused verification passed for 22 backend tests, 4 frontend tests, lint and the local production build. Chrome exercised the original localhost:5173 application at 1366 and 375 pixels with two synthetic doctors and two synthetic patients. The dashboard showed an alert automatically after 19 seconds. A 20:05–20:40 closure affected the 20:00 visit, blocked 20:20 and left 21:00 unchanged. The patient moved to 20:40. Withdrawal preserved the move. A separate full-day check covered cancellation, restoration and duplicate-slot rejection. Ownership, duplicate notifications, reason privacy and notice persistence across sign-out, sign-in and backend restart passed. Temporary records were removed. No email or SMS was sent. No outstanding Day 15.2 blockers.
+
+## V1.1 Day 15 · Original Windows app · 20 December 2026
+
+### Patient availability
+
+On the [patient dashboard](http://localhost:5173/dashboard/patient), open **Book Outpatient Appointment**, select a hospital and choose a doctor card. The card and profile show today's status. The seven-day calendar uses green for available, red for leave, orange for fully booked and grey for holidays or unavailable days. Choose a date or **Next available**, pick an open time and select **Confirm Appointment**. Times are in IST. The calendar refreshes on focus, every 20 seconds while visible and with **Refresh Slots**.
+
+The patient-only `GET /api/v1/doctors/hospital/{hospitalId}/calendar` accepts optional `doctorId` and `date` parameters. It reuses Day 15 schedules and appointment occupancy. Patients receive open times, consultation hours and daily status. Private schedule details and other patients' records stay out of the response.
+
+Chrome verification on the original localhost:5173 app used temporary synthetic accounts. The doctor selected **Profile & availability → Edit schedule → Override date → Leave → Save schedule**. The patient saw the change without signing in again and booked 09:00 the next day. A second patient saw 09:20 as the next opening. A conflicting leave edit failed, and two concurrent booking attempts yielded one 201 and one 409. Synthetic records were removed afterward.
+
+| View | Desktop | Mobile |
+| --- | --- | --- |
+| Doctor | [Leave](docs/day-15/doctor-leave.png) · [Week](docs/day-15/doctor-week.png) | [Day](docs/day-15/doctor-mobile.png) |
+| Patient | [Leave](docs/day-15/patient-leave.png) · [Next available](docs/day-15/patient-next.png) | [Calendar](docs/day-15/patient-mobile.png) |
+
+### Doctor profile and schedule
+
+Doctors can open **Profile & availability** from the doctor dashboard or [Profile](http://localhost:5173/profile). Edit the biography, spoken languages, consultation fee and photo. The registered name, specialization, qualifications, medical registration, experience, department, hospital and emergency fee remain under administrative control. Completion counts the first five registered fields, hospital, consultation fee, biography, languages and photo equally. Zero fees and zero years count. Patients see professional details when choosing a doctor.
+
+The day and week calendar uses India Standard Time. **Edit schedule** sets visit types, working days, hours, visit length (5–240 minutes) and breaks. One date override replaces that day's weekly hours. Select holiday, leave or custom hours, or restore weekly hours to remove it. Existing doctors start with daily 09:00–17:00 hours and 30-minute visits. Queue estimates stay separate.
+
+The local Spring API adds GET and PUT on `/api/v1/doctors/me/profile`, GET on `/me/calendar?start=YYYY-MM-DD&days=1` (or 7) and PUT on `/me/schedule` under the same doctors prefix. The authenticated patient route is `GET /api/v1/doctors/{id}/profile`. Existing appointment routes use the saved schedule. Patient bookings require a future slot. Staff retain walk-ins. Booking and schedule changes lock the same doctor row. Conflicting edits return 409 and leave confirmed visits intact.
+
+[Migration 09](database/migrations/09_local_doctor_calendar.sql) was applied locally. All 18 prior tables matched before and after. Focused verification passed for 18 backend tests (including concurrent PostgreSQL booking), 7 Node tests and the [doctor and patient browser workflow](frontend/e2e/doctor-calendar.cjs) at 1366 and 375 pixels. The Day 14 patient browser regression also passed. Browser checks use synthetic accounts, a mock email backend on 18084 and disposable PostgreSQL on 15439. The original local launcher retained persistent Resend. No real email was sent.
+
 ## V1.1 Day 14 · Original Windows app · 20 December 2026
 
 Verified patients can open **Manage profile** on the patient dashboard or use [Profile](http://localhost:5173/profile). Edit personal, contact, emergency and medical details, then save or cancel. Photo changes are saved with the form. JPEG and PNG uploads are limited to 1 MB, 4096 pixels per side and 12 megapixels. The backend stores a JPEG thumbnail in PostgreSQL. There is no public image URL.

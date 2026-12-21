@@ -5,6 +5,10 @@ import com.mediqueue.dto.NotificationDeliveryStatusUpdateRequest;
 import com.mediqueue.dto.NotificationResponse;
 import com.mediqueue.dto.PagedResponse;
 import com.mediqueue.entity.Notification;
+import com.mediqueue.exception.InvalidOperationException;
+import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.Set;
 import com.mediqueue.entity.enums.NotificationChannel;
 import com.mediqueue.service.NotificationService;
 import jakarta.validation.Valid;
@@ -39,6 +43,9 @@ public class NotificationController {
     @PreAuthorize("hasAnyRole('SYSTEM_ADMIN', 'HOSPITAL_ADMIN', 'DOCTOR')")
     public ResponseEntity<NotificationResponse> createNotification(
             @Valid @RequestBody NotificationCreateRequest request) {
+        if (Set.of("EMERGENCY_LEAVE", "EMERGENCY_WITHDRAWN").contains(request.notificationType())) {
+            throw new InvalidOperationException("Emergency notices are created by leave changes.");
+        }
         Notification notification = new Notification();
         notification.setChannel(request.channel());
         notification.setNotificationType(request.notificationType());
@@ -90,12 +97,15 @@ public class NotificationController {
     }
 
     @GetMapping("/appointment/{appointmentId}")
+    @Transactional(readOnly = true)
     @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.canAccessAppointment(authentication, #appointmentId)")
     public ResponseEntity<List<NotificationResponse>> getNotificationsByAppointment(
-            @PathVariable Long appointmentId) {
+            @PathVariable Long appointmentId, Authentication auth) {
+        boolean patient = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_PATIENT"));
         List<NotificationResponse> response = notificationService
                 .getNotificationsByAppointment(appointmentId)
                 .stream()
+                .filter(n -> !patient || n.getUser().getEmail().equalsIgnoreCase(auth.getName()))
                 .map(NotificationResponse::from)
                 .toList();
         return ResponseEntity.ok(response);

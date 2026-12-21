@@ -4,6 +4,24 @@ For the original Windows application, install [07_local_accounts.sql](database/m
 
 For the Day 14 patient profile, apply [08_local_patient_profile.sql](database/migrations/08_local_patient_profile.sql) after 07 using the same local PostgreSQL connection and role. This migration has already run on the original Windows installation. It adds a private extension table keyed by patient ID. The first profile save creates its row. Existing patient and user data require no backfill. Include the table in private backups. Do not run the migration on Docker Beta.
 
+### Day 15 doctor profile and calendar
+
+Apply [09_local_doctor_calendar.sql](database/migrations/09_local_doctor_calendar.sql) after 08 on the original Windows `mediqueue_db` before starting the updated local backend. The original installation already has this migration. With the existing authenticated local PostgreSQL connection, run from the repository root in PowerShell.
+
+```powershell
+& 'C:\Program Files\PostgreSQL\17\bin\psql.exe' -X -h 127.0.0.1 -p 5432 -U postgres -d mediqueue_db -v ON_ERROR_STOP=1 -f database/migrations/09_local_doctor_calendar.sql
+```
+
+The transaction adds only `doctor_profile_details`, keyed by doctor ID. The first profile or schedule save creates the row. Include its JPEG thumbnail, biography, languages and versioned JSONB schedule in private backups. The original consultation fee stays in `doctors`. Existing appointments and the active-slot unique index stay in place. No backfill is needed. Without a saved schedule, booking keeps daily 09:00–17:00 IST hours with 30-minute visits.
+
+Verify with `SELECT to_regclass('public.doctor_profile_details');`. The migration can be reapplied. For application rollback, retain the extension table and pause new bookings until the calendar rules are enforced again. Keep Docker Beta on its separate migration sequence.
+
+### Day 15.2 emergency leave
+
+Apply [10_local_emergency_leave.sql](database/migrations/10_local_emergency_leave.sql) after 09 before starting the updated local backend. Use the same local psql command as above with the new file name. This migration has already run on the original Windows installation. Include it when preparing a disposable local test database. Docker Beta uses its own migration sequence.
+
+The transaction adds `EMERGENCY_LEAVE` to the appointment status constraint and creates `doctor_emergency_leave` and `emergency_leave_visits`. Back up both tables privately with appointments and notifications. The existing active-slot index retains affected reservations. A partial unique index permits one unresolved leave per appointment. Existing records need no backfill. Older application versions cannot interpret the new status. Resolve outstanding leave through the updated app before considering rollback.
+
 ## 1. Migration Strategy
 
 MediQueue uses plain, deterministic PostgreSQL DDL scripts paired with Hibernate schema validation (`spring.jpa.hibernate.ddl-auto=validate`) in `backend/src/main/resources/application.properties`. No secondary migration engine (Flyway/Liquibase) is configured in `backend/pom.xml`.

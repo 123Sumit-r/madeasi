@@ -13,6 +13,9 @@ import com.mediqueue.repository.DoctorRepository;
 import com.mediqueue.repository.HospitalRepository;
 import com.mediqueue.repository.PatientRepository;
 import com.mediqueue.service.AppointmentService;
+import com.mediqueue.service.DoctorCalendar;
+import com.mediqueue.dto.DoctorSchedule;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -37,6 +40,8 @@ public class AppointmentServiceImpl implements AppointmentService {
     private final PatientRepository patientRepository;
     private final DoctorRepository doctorRepository;
     private final HospitalRepository hospitalRepository;
+    @Autowired(required = false)
+    private DoctorCalendar calendar;
 
     public AppointmentServiceImpl(
             AppointmentRepository appointmentRepository,
@@ -72,6 +77,7 @@ public class AppointmentServiceImpl implements AppointmentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Hospital", "id", hospitalId));
 
         validateAppointmentTarget(doctor, hospitalId, appointment.getAppointmentDate(), appointment.getSlotTime());
+        if (calendar != null) calendar.checkBooking(doctorId, appointment, appointment.getAppointmentDate(), appointment.getSlotTime());
 
         Integer tokenNumber = appointment.getTokenNumber();
         if (tokenNumber == null) {
@@ -143,13 +149,21 @@ public class AppointmentServiceImpl implements AppointmentService {
                 hospitalId, appointmentDate, pageable);
     }
 
+    private Appointment forUpdate(Long id) {
+        if (calendar != null) calendar.lockVisit(id);
+        return getAppointmentById(id);
+    }
+
     @Override
     @Transactional
     public Appointment updateAppointmentStatus(Long id, AppointmentStatus status) {
+        if (status == AppointmentStatus.EMERGENCY_LEAVE) {
+            throw new InvalidOperationException("Use emergency leave preview and confirmation.");
+        }
         if (status == null) {
             throw new InvalidOperationException("Appointment status is required");
         }
-        Appointment appointment = getAppointmentById(id);
+        Appointment appointment = forUpdate(id);
         if (appointment.getStatus() != status && !ACTIVE_QUEUE_STATUSES.contains(appointment.getStatus())) {
             throw new InvalidOperationException("A closed appointment cannot change status");
         }
@@ -171,7 +185,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         if (priorityLevel != null && (priorityLevel < 1 || priorityLevel > 5)) {
             throw new InvalidOperationException("Priority level must be between 1 and 5");
         }
-        Appointment appointment = getAppointmentById(id);
+        Appointment appointment = forUpdate(id);
         appointment.setIsEmergencyPriority(emergencyPriority);
         if (priorityLevel != null) {
             appointment.setPriorityLevel(priorityLevel);
@@ -196,6 +210,10 @@ public class AppointmentServiceImpl implements AppointmentService {
         Doctor doctor = doctorRepository.findById(doctorId)
                 .orElseThrow(() -> new ResourceNotFoundException("Doctor", "id", doctorId));
         validateAppointmentTarget(doctor, hospitalId, appointmentDate, null);
+        if (calendar != null) {
+            return calendar.day(doctor, calendar.read(doctorId), appointmentDate).slots().stream()
+                    .filter(slot -> slot.status().equals("Available")).map(DoctorCalendar.Slot::time).toList();
+        }
         var occupied = appointmentRepository
                 .findByHospitalIdAndDoctorIdAndAppointmentDateOrderBySlotTimeAsc(
                         hospitalId, doctorId, appointmentDate)
@@ -214,12 +232,9 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Override
     @Transactional
     public Appointment cancelAppointment(Long id) {
-        Appointment appointment = getAppointmentById(id);
+        Appointment appointment = forUpdate(id);
         if (appointment.getStatus() == AppointmentStatus.CANCELLED) return appointment;
-        if (appointment.getStatus() != AppointmentStatus.BOOKED
-                && appointment.getStatus() != AppointmentStatus.WAITING) {
-            throw new InvalidOperationException("Only booked or waiting appointments can be cancelled");
-        }
+        requireMovable(appointment);
         appointment.setStatus(AppointmentStatus.CANCELLED);
         return appointmentRepository.save(appointment);
     }
@@ -230,12 +245,10 @@ public class AppointmentServiceImpl implements AppointmentService {
         if (appointmentDate == null || slotTime == null) {
             throw new InvalidOperationException("A new appointment date and slot time are required");
         }
-        Appointment appointment = getAppointmentById(id);
-        if (appointment.getStatus() != AppointmentStatus.BOOKED
-                && appointment.getStatus() != AppointmentStatus.WAITING) {
-            throw new InvalidOperationException("Only booked or waiting appointments can be rescheduled");
-        }
+        Appointment appointment = forUpdate(id);
+        requireMovable(appointment);
         validateAppointmentTarget(appointment.getDoctor(), appointment.getHospital().getId(), appointmentDate, slotTime);
+        if (calendar != null) calendar.checkBooking(appointment.getDoctor().getId(), appointment, appointmentDate, slotTime);
         if (appointmentRepository.existsByHospitalIdAndDoctorIdAndAppointmentDateAndSlotTimeAndStatusNotAndIdNot(
                 appointment.getHospital().getId(), appointment.getDoctor().getId(),
                 appointmentDate, slotTime, AppointmentStatus.CANCELLED, appointment.getId())) {
@@ -257,6 +270,15 @@ public class AppointmentServiceImpl implements AppointmentService {
         return appointmentRepository.save(appointment);
     }
 
+    private void requireMovable(Appointment appointment) {
+        if (appointment.getStatus() == AppointmentStatus.EMERGENCY_LEAVE && calendar != null) {
+            calendar.resolveVisit(appointment.getId());
+        } else if (appointment.getStatus() != AppointmentStatus.BOOKED
+                && appointment.getStatus() != AppointmentStatus.WAITING) {
+            throw new InvalidOperationException("Only booked, waiting or affected appointments can be changed");
+        }
+    }
+
     private void validateAppointmentTarget(
             Doctor doctor, Long hospitalId, LocalDate appointmentDate, LocalTime slotTime) {
         if (!doctor.getHospital().getId().equals(hospitalId)) {
@@ -265,10 +287,10 @@ public class AppointmentServiceImpl implements AppointmentService {
         if (!Boolean.TRUE.equals(doctor.getIsAvailable())) {
             throw new InvalidOperationException("The selected doctor is not accepting appointments");
         }
-        if (appointmentDate.isBefore(LocalDate.now())) {
+        if (appointmentDate.isBefore(calendar == null ? LocalDate.now() : LocalDate.now(DoctorSchedule.ZONE))) {
             throw new InvalidOperationException("Appointments cannot be scheduled in the past");
         }
-        if (slotTime != null && (slotTime.isBefore(FIRST_SLOT) || slotTime.isAfter(LAST_SLOT)
+        if (calendar == null && slotTime != null && (slotTime.isBefore(FIRST_SLOT) || slotTime.isAfter(LAST_SLOT)
                 || slotTime.getMinute() % SLOT_INTERVAL_MINUTES != 0 || slotTime.getSecond() != 0
                 || slotTime.getNano() != 0)) {
             throw new InvalidOperationException("Slot time must be a 30-minute slot between 09:00 and 16:30");

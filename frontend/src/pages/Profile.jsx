@@ -7,6 +7,7 @@ import { useAuth } from '../context/useAuth'
 import { accounts } from '../account/policy'
 import { beta } from '../beta/config'
 import PatientProfile from '../account/PatientProfile'
+import DoctorProfile from '../account/DoctorProfile'
 import { EmailBadge } from '../account/Verification'
 import { getDashboardPathForRole, getRoleLabel } from '../utils/authRoutes'
 
@@ -14,6 +15,7 @@ function Profile() {
   const { user, refreshUser, logout } = useAuth()
   const [refreshing, setRefreshing] = useState(false)
   const patient = accounts && !beta && user?.role === 'PATIENT'
+  const doctor = accounts && !beta && user?.role === 'DOCTOR'
 
   const handleRefresh = async () => {
     setRefreshing(true)
@@ -108,9 +110,9 @@ function Profile() {
     <div className="flex min-h-screen flex-col bg-slate-50 text-[#123B70]">
       <Navbar />
       <main className="flex-1 py-10">
-        <div className={`mx-auto px-4 sm:px-6 lg:px-8 ${patient ? 'max-w-5xl' : 'max-w-3xl'}`}>
-          {patient ? <>
-            <PatientProfile key={user.id} user={user} />
+        <div className={`mx-auto px-4 sm:px-6 lg:px-8 ${patient || doctor ? 'max-w-5xl' : 'max-w-3xl'}`}>
+          {patient || doctor ? <>
+            {doctor ? <DoctorProfile key={user.id}/> : <PatientProfile key={user.id} user={user} />}
             <details className="mt-6">
               <summary className="mb-3 cursor-pointer text-sm font-bold">Account details and sign out</summary>
               {accountCard}

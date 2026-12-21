@@ -12,6 +12,12 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface AppointmentRepository extends JpaRepository<Appointment, Long> {
 
+    List<Appointment> findByPatientUserIdAndStatusOrderByAppointmentDateAscSlotTimeAsc(
+            Long userId, AppointmentStatus status);
+
+    List<Appointment> findByDoctorIdAndAppointmentDateGreaterThanEqualAndStatusIn(
+            Long doctorId, LocalDate date, Collection<AppointmentStatus> statuses);
+
     Page<Appointment> findByPatientIdOrderByAppointmentDateDescCreatedAtDesc(
             Long patientId,
             Pageable pageable
