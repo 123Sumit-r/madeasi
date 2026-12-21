@@ -1,5 +1,43 @@
 # MADEASI / MediQueue V1.0 status
 
+## V1.1 · Patient dashboard and dual hospital discovery · 21 December 2026
+
+Open the [original application](http://localhost:5173) and sign in as a patient. Use **Find Hospital by Location** with `Sector 18` or **Find Hospital by Name** with `Riverleaf` and optional location `Noida`. Both lead to **View Hospital → View Profile → Book Appointment → Confirm Appointment → My Appointments**. Today's queue updates through the existing Day 17 connection. The local dashboard shows upcoming visits and a separate history. The duplicate booking form is gone.
+
+Migration 12 and the local seed are installed. The directory lists nine explicitly labeled demo hospitals and 27 demo doctors across Noida, Delhi and Ghaziabad. Replaying the seed preserved the IDs and counts. Temporary verification accounts and appointments were removed. Use synthetic details for demo visits.
+
+Verified both hospital paths, direct mobile booking, queue movement, concurrent booking protection, inactive registrations, emergency notices, cancellation and rescheduling. Backend 171/171, frontend 26/26 and AI 5/5 passed. Lint and build passed. See the [verification report and full roster](docs/day-16-refinement/REPORT.md), [desktop before](docs/day-16-refinement/before-1440.png) and [after](docs/day-16-refinement/after-1440.png), [doctor calendar](docs/day-16-refinement/doctor-calendar.png) and [patient calendar](docs/day-16-refinement/doctor-profile.png).
+
+## V1.1 Day 17 · Live updates · 21 December 2026
+
+Open [the original app](http://localhost:5173) in separate browser sessions. Sign in as a patient and a doctor. The header shows **Live updates** when connected. Choose **Patient Dashboard → Find doctors & hospitals → Doctors → View Profile** to view the calendar. Use **Book Appointment** to book an open slot for today. For a position change, book a second patient with the same doctor today. Open **Doctor Dashboard → OPD Consultation Queue → Call next**. The first visit enters consultation and the next waiting position advances in **My Appointments**. **Pause queue** stops new consultation starts for today without closing bookings. **Resume queue** enables calls again.
+
+Keep the remaining patient's dashboard and filtered search open in two tabs. Use **Doctor Dashboard → Emergency Leave → Preview affected appointments → Confirm emergency leave**. The patient can choose **My Appointments → Reschedule Appointment → Choose slot → Save Slot** or cancel. Use **Withdraw leave → Confirm withdrawal** to restore unchanged reservations. The hospital owner's **Appointments Overview** also refreshes. For a fallback check, block only the live socket, leave REST available and keep the tab visible. Unblock it to check automatic synchronization.
+
+See [live subscriptions](API_ENDPOINTS.md) and [migration 11](DATABASE_MIGRATION_GUIDE.md). The embedded Spring STOMP broker sends only a four-byte `sync` body after commit. It reuses JWT authentication, the appointment lifecycle, existing booking locks and emergency notifications. The React client shares one connection per signed-in tab and refreshes authorized REST data without replacing form state. The launcher now retains an encrypted local signing key for restart recovery when no JWT secret is configured. Resend settings, startup registration and Docker Beta are unchanged.
+
+Focused verification on the actual original app used synthetic Chrome sessions for two queued patients, a third patient, a doctor and a hospital administrator. At 375, 390 and 1366 pixels the tested pages fit the viewport. Queue joins, pause/resume, call, completion, emergency leave, withdrawal, rescheduling, availability changes, cancellation, notification persistence after sign-out and concurrent booking (201/409) passed. During leave a direct booking returned 400. An unrelated patient received no private event. Invalid authentication and disallowed subscriptions were rejected, and an unlisted origin returned 403.
+
+From the originating browser request to the receiving WebSocket frame and then visible DOM, the waiting position took 45/306 ms, the called patient 44/389 ms, the emergency dashboard alert 63/445 ms and filtered search 67/447 ms. Each measured view received one signal. These are individual local observations, not load-test percentiles.
+
+With the socket interrupted, the existing 20-second fallback made two search requests in 42 idle seconds. A matching connected tab made zero during the same window. Heartbeats and change-triggered reads are separate. The disconnected view picked up a changed status through polling. Reconnection and an actual backend restart restored subscriptions and synchronized state without signing in again. The first launch replacing the former ephemeral key invalidates earlier sessions. During backend downtime REST is also unavailable, so changes appear once the service returns.
+
+Focused tests passed for 21 backend and 9 frontend cases, lint and the local frontend build. Temporary accounts and records were removed. No real email or SMS was sent. No Day 17 blockers remain. Day 18 was not started.
+
+## V1.1 Day 16 · Doctor and hospital search · 21 December 2026
+
+Sign in as a patient and open **Patient Dashboard → Find doctors & hospitals** or [Search](http://localhost:5173/search). Choose **Doctors** or **Hospitals**, enter a partial name or other search term and select **Search**. Use **Filters → Apply filters** to combine criteria. **View Hospital** expands the hospital card. **Find Doctors** limits the doctor list to that hospital. **Clear all filters** removes that restriction too.
+
+**View Profile** opens the existing professional profile and patient calendar. **Back to search results** returns to the previously applied filters, sort and page. **Book Appointment** opens the selected availability date or the next available day. Select an open time, check the visit type, then choose **Confirm Appointment**. The visit appears under **My Appointments**. Times use IST. Search refreshes on focus and every 20 seconds while visible.
+
+The local patient-only endpoints `GET /api/v1/search/doctors` and `GET /api/v1/search/hospitals` use parameterized PostgreSQL queries. The default page has six results, with a maximum of 24. Ordinary sorts page in SQL. Date filtering and earliest-slot ordering run on the server with the Day 15 calendar before slicing results. The service batches reservations and emergency periods for up to 128 doctors at once and fetches photos only for the returned page. No migration or new index was added.
+
+The directory lists active hospitals and doctors with active accounts. Location matches stored city, address, state and pincode. Hospital icons stand in for missing photos. Facility listings use available services and recorded emergency or ICU availability at verified hospitals. There is no independent facility verification field. Ratings require stored feedback linked to a matching completed appointment. No ratings were present in the original installation.
+
+Focused checks passed for 17 backend tests, 7 Node tests, lint and the local Vite build. On the original localhost:5173 application, Chrome verified 375, 820 and 1366 pixel layouts, both tabs, empty results, combined filters, pagination, profile navigation, calendar selection and dashboard booking. Temporary fixtures included 9 doctors, 21 hospitals and 2 patients. Authentication, role restrictions, private fields, date filters, partial leave, full leave, withdrawal, fully booked status and a simultaneous booking race (201 and 409) passed. Full emergency leave appeared after 20 seconds. Temporary records were removed. No email or SMS was sent.
+
+Ten warm local requests through the Vite proxy with nine matching doctor candidates, a date filter and earliest sorting had a median of 212 ms and ranged from 52 to 2,449 ms. These are small-fixture observations. Large-directory performance remains unmeasured. No Day 16 blockers remain.
+
 ## V1.1 Day 15.2 · Emergency leave · 20 December 2026
 
 On the [Doctor Dashboard](http://localhost:5173/dashboard/doctor), select **Emergency Leave**, a date and either a full day or start and end times in IST. Enter an optional private reason, then **Preview affected appointments** and **Confirm emergency leave**. A changed appointment list requires a new preview. **Withdraw leave** restores only reservations that still need action. The private reason stays out of response bodies and patient messages.

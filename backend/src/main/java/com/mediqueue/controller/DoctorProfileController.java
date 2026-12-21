@@ -61,13 +61,24 @@ public class DoctorProfileController {
     public record Professional(long id, String fullName, String specialization, String qualification,
                                String medicalLicenseNo, int experienceYears, String hospital, String department,
                                BigDecimal consultationFee, BigDecimal emergencyPriorityFee,
-                               List<AppointmentType> types, Details details) {}
+                               List<AppointmentType> types, Details details, String conditions, boolean demo) {}
     public record CalendarView(DoctorSchedule schedule, List<DoctorCalendar.Day> days, boolean accepting) {}
 
     private Doctor own(Principal principal) {
         var user = users.findByEmailIgnoreCase(principal.getName())
                 .orElseThrow(() -> new AccessDeniedException("Doctor account required"));
         return doctors.getDoctorByUserId(user.getId());
+    }
+
+    @GetMapping("/me/queue-paused")
+    public boolean paused(Principal principal) {
+        return calendar.queuePaused(own(principal).getId(), LocalDate.now(DoctorSchedule.ZONE));
+    }
+
+    @PutMapping("/me/queue-paused")
+    @Transactional
+    public void pause(Principal principal, @RequestParam boolean paused) {
+        calendar.pauseQueue(own(principal).getId(), paused);
     }
 
     @GetMapping("/me/emergency-leave")
@@ -99,18 +110,23 @@ public class DoctorProfileController {
     }
 
     private ResponseEntity<Professional> profile(Doctor doctor) {
-        var rows = db.query("select biography, languages, photo_jpeg from doctor_profile_details where doctor_id=?",
-                (rs, i) -> new Details(rs.getString(1), rs.getString(2), rs.getBytes(3)), doctor.getId());
+        record PublicInfo(Details details, String conditions, boolean demo) {}
+        var info = db.queryForObject("""
+                select p.biography,p.languages,p.photo_jpeg,d.conditions_treated,d.is_demo
+                from doctors d left join doctor_profile_details p on p.doctor_id=d.id where d.id=?
+                """, (rs, i) -> new PublicInfo(new Details(rs.getString(1), rs.getString(2), rs.getBytes(3)),
+                        rs.getString(4),rs.getBoolean(5)), doctor.getId());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Professional(
                 doctor.getId(), doctor.getFullName(), doctor.getSpecialization(), doctor.getQualification(),
                 doctor.getMedicalLicenseNo(), doctor.getExperienceYears(), doctor.getHospital().getName(),
                 doctor.getDepartment(), doctor.getConsultationFee(), doctor.getEmergencyPriorityFee(),
-                calendar.read(doctor.getId()).types(), rows.isEmpty() ? new Details(null, null, null) : rows.getFirst()));
+                calendar.read(doctor.getId()).types(), info.details(), info.conditions(), info.demo()));
     }
 
     @GetMapping("/{id}/profile")
     @PreAuthorize("hasRole('PATIENT')")
     public ResponseEntity<Professional> patientView(@PathVariable Long id) {
+        calendar.requireListed(id);
         return profile(doctors.getDoctorById(id));
     }
 

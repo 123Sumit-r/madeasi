@@ -20,6 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 public class DoctorServiceImpl implements DoctorService {
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.mediqueue.service.LiveUpdates live;
 
     private final DoctorRepository doctorRepository;
     private final UserRepository userRepository;
@@ -111,6 +113,7 @@ public class DoctorServiceImpl implements DoctorService {
     @Override
     @Transactional
     public Doctor updateAvailability(Long id, boolean available) {
+        if (live != null) live.doctor(id, null, true);
         Doctor doctor = getDoctorById(id);
         doctor.setIsAvailable(available);
         return doctorRepository.save(doctor);

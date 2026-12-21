@@ -1,5 +1,31 @@
 # MADEASI / MediQueue — REST API Endpoints Reference
 
+## Local patient discovery and booking
+
+These patient-only reads use JWT and the original database.
+
+- `GET /api/v1/search/options` supplies eligible cities, recorded languages, visit types and hospital autocomplete entries with names, addresses, localities and PIN codes.
+- `GET /api/v1/search/hospitals` combines partial, case-insensitive `q` (hospital name) and `location` (city, locality, address, state or PIN). It also accepts an exact city, type or registered hospital ID. A details page requests the same projection by `hospitalId`.
+- `GET /api/v1/search/doctors` matches names or specializations and supports city, language, visit, date, hospital ID, department and specialization. Existing advanced API parameters remain available. Date filters use the live calendar. Cards include conditions treated when recorded.
+- `GET /api/v1/doctors/{id}/profile` and the hospital calendar supply the selected doctor's details, supported visits and times. The existing appointment POST checks registered membership, active eligibility, schedules and reservations. Only local numeric hospital and doctor IDs are booking identifiers. An external place ID conveys no booking rights. No external search service is connected.
+- `GET /api/v1/patients/me/emergency-updates?page=0` includes the patient's open visits, a 15-item history page, provider names, queue positions, unread count and emergency notices. The upcoming list includes today's waiting visits even after the scheduled start, active consultations and unresolved emergency visits. History pagination does not limit active counts.
+
+## Local live updates (Day 17)
+
+The original patient, doctor and hospital administrator views use STOMP over the same-origin WebSocket endpoint `/api/live`. Use a configured loopback origin. The STOMP CONNECT frame carries the JWT in its Authorization header. Never put credentials in the URL or enable frame logging.
+
+| Subscription | Scope |
+| --- | --- |
+| `/user/queue/dashboard` | Signed-in user's own dashboard. The server selects recipients from the appointment, affected queues, doctor and hospital owner. |
+| `/topic/directory` | Patient discovery screens watching public availability. |
+| `/topic/calendar/{hospitalId}` | Patients watching that hospital's public calendar. |
+
+Messages contain only `sync`. Clients cannot publish, select a different user's dashboard or use wildcard destinations. After a commit, refresh the corresponding authorized REST resource. On reconnect, resubscribe and reread current state. The UI uses a one-second initial reconnect delay, doubling to a maximum of 15 seconds, and visible pages fall back to 20-second refreshes when disconnected.
+
+The patient-only `GET /api/v1/patients/me/emergency-updates` now includes the latest appointment page and today's waiting positions for the caller. A position counts waiting or booked visits by priority and token, excluding visits already in consultation. A doctor can read `GET /api/v1/doctors/me/queue-paused` or set `PUT /api/v1/doctors/me/queue-paused?paused=true` (or `false`) for today in IST. **Call next** uses the existing appointment status endpoint to start the first waiting consultation.
+
+## REST conventions
+
 **Base URL:** `/api/v1`  
 **Auth Scheme:** Stateless JWT Bearer (`Authorization: Bearer <token>`)  
 **Standard Error Payload:** `ApiErrorResponse(timestamp, status, error, message, path, validationErrors)`  

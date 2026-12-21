@@ -14,7 +14,7 @@ const label = date => new Date(date + 'T00:00:00Z').toLocaleDateString('en-GB', 
 
 export function TodayStatus({ status, emergency }) {
   return <span className={'inline-flex rounded-full border px-2 py-1 text-xs font-bold ' + colors[status]}>
-    Today · {status}{emergency && <strong className="ml-1 text-red-800"> · Emergency leave</strong>}
+    Today · {status}{emergency && <strong className="ml-1 rounded bg-red-100 px-1 text-red-800">Emergency leave</strong>}
   </span>
 }
 

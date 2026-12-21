@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AuthContext } from './useAuth'
+import { accounts } from '../account/policy'
+import { beta } from '../beta/config'
+import { startLive } from '../services/live'
 import {
   clearStoredToken,
   getStoredToken,
@@ -36,6 +39,12 @@ export function AuthProvider({ children }) {
     setUnauthorizedHandler(logout)
     return () => setUnauthorizedHandler(null)
   }, [logout])
+
+  const liveEnabled = accounts && !beta && ['PATIENT', 'DOCTOR', 'HOSPITAL_ADMIN'].includes(user?.role)
+    && !user?.emailVerificationRequired
+  useEffect(() => {
+    if (token && liveEnabled) return startLive(token, logout)
+  }, [token, liveEnabled, logout])
 
   const refreshUser = useCallback(
     async (activeToken = token) => {
@@ -103,6 +112,7 @@ export function AuthProvider({ children }) {
         user,
         loading,
         isAuthenticated: Boolean(token && user),
+        liveEnabled,
         login,
         register,
         logout,

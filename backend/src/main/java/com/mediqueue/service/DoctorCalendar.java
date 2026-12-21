@@ -23,6 +23,8 @@ import static com.mediqueue.dto.DoctorSchedule.ZONE;
 @Service
 @Profile("local & !beta")
 public class DoctorCalendar {
+    @org.springframework.beans.factory.annotation.Autowired
+    private LiveUpdates live;
     private final JdbcTemplate db;
     private final AppointmentRepository appointments;
     private final JsonMapper json;
@@ -31,6 +33,23 @@ public class DoctorCalendar {
         this.db = db;
         this.appointments = appointments;
         this.json = json;
+    }
+
+    public boolean queuePaused(long doctorId, LocalDate date) {
+        return Boolean.TRUE.equals(db.queryForObject("""
+                select exists(select 1 from doctor_profile_details where doctor_id=? and queue_paused_on=?)
+                """, Boolean.class, doctorId, date));
+    }
+
+    @Transactional
+    public void pauseQueue(long doctorId, boolean paused) {
+        lockDoctor(doctorId);
+        var today = LocalDate.now(ZONE);
+        db.update("""
+                insert into doctor_profile_details(doctor_id,queue_paused_on) values (?,?)
+                on conflict (doctor_id) do update set queue_paused_on=excluded.queue_paused_on
+                """, doctorId, paused ? today : null);
+        live.doctor(doctorId, today, false);
     }
 
     public DoctorSchedule read(long doctorId) {
@@ -92,8 +111,17 @@ public class DoctorCalendar {
         return new DoctorSchedule(base.revision(), base.types(), base.week(), List.copyOf(dates.values()));
     }
 
-    public void checkBooking(long doctorId, Appointment appointment, LocalDate date, LocalTime time) {
+    public void checkBooking(long doctorId, long hospitalId, Appointment appointment, LocalDate date, LocalTime time) {
         if (!lockDoctor(doctorId)) throw new InvalidOperationException("Doctor is unavailable.");
+        // Keep the registration active until commit, including on a reschedule.
+        // Existing reservations can still be moved if the directory hides a provider.
+        if (db.queryForList("""
+                select d.id from doctors d join users u on u.id=d.user_id
+                join hospitals h on h.id=d.hospital_id
+                where d.id=? and h.id=? and u.is_active and h.is_active
+                for share of u,h
+                """, Long.class, doctorId, hospitalId).isEmpty())
+            throw new InvalidOperationException("Doctor or hospital is no longer active.");
         var periods = closures(doctorId, date);
         var schedule = effective(read(doctorId), periods);
         var hours = schedule.hours(date);
@@ -141,6 +169,7 @@ public class DoctorCalendar {
                 insert into doctor_profile_details(doctor_id, schedule) values (?, cast(? as jsonb))
                 on conflict (doctor_id) do update set schedule = excluded.schedule
                 """, doctorId, json.writeValueAsString(next));
+        live.doctor(doctorId, null, true);
         return next;
     }
 
@@ -216,6 +245,12 @@ public class DoctorCalendar {
         return null;
     }
 
+    public void requireListed(long doctorId) {
+        if (!Boolean.TRUE.equals(db.queryForObject("select exists(select 1 " + DiscoveryService.DOCTORS
+                + " where d.id=? and " + DiscoveryService.HOSPITAL + ")", Boolean.class, doctorId)))
+            throw new InvalidOperationException("This doctor is no longer listed.");
+    }
+
     public PatientCalendar patientCalendar(long hospitalId, Long selected, LocalDate date) {
         var now = LocalDateTime.now(ZONE);
         var today = now.toLocalDate();
@@ -246,11 +281,9 @@ public class DoctorCalendar {
                     rs.getObject(2,LocalDate.class),rs.getObject(3,LocalTime.class),rs.getObject(4,LocalTime.class)));
         },hospitalId,today,selected,today);
         record Provider(long id, String name, String specialty, boolean accepting, DoctorSchedule schedule) {}
-        var providers = db.query("""
-                select d.id, d.full_name, d.specialization, d.is_available, p.schedule
-                from doctors d left join doctor_profile_details p on p.doctor_id=d.id
-                where d.hospital_id=? order by d.full_name
-                """, (rs, i) -> new Provider(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getBoolean(4),
+        var providers = db.query("select d.id,d.full_name,d.specialization,d.is_available,p.schedule "
+                + DiscoveryService.DOCTORS + " where d.hospital_id=? and " + DiscoveryService.HOSPITAL
+                + " order by d.full_name", (rs, i) -> new Provider(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getBoolean(4),
                 rs.getString(5) == null ? DoctorSchedule.defaults() : json.readValue(rs.getString(5), DoctorSchedule.class)),
                 hospitalId);
         LocalDateTime next = null;
@@ -265,7 +298,7 @@ public class DoctorCalendar {
             entries.add(new DirectoryEntry(id, provider.name, provider.specialty, current.status,
                     blocked.stream().anyMatch(c -> c.date.equals(today) && (c.end == null || c.end.isAfter(now.toLocalTime())))));
             if (selected != null && selected == id) {
-                types = schedule.types();
+                types = schedule.revision() == 0 ? List.of(AppointmentType.REGULAR_OPD) : schedule.types();
                 if (accepting) next = nextVisit(schedule, booked, now);
                 for (int i = 0; i < 7; i++) {
                     var d = first.plusDays(i);
@@ -274,7 +307,7 @@ public class DoctorCalendar {
                 }
             }
         }
-        var emergencies = periods.getOrDefault(selected, List.of()).stream()
+        var emergencies = (days.isEmpty() ? List.<Closure>of() : periods.getOrDefault(selected, List.of())).stream()
                 .filter(c -> !c.date.isBefore(first) && c.date.isBefore(first.plusDays(7))).toList();
         return new PatientCalendar(entries, days, next, types, emergencies);
     }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
+import { dashboard, onRefresh } from '../services/live'
 import { apiRequest } from '../services/apiClient'
 import { control, panel, primary, secondary, shift, todayIST, visitNames } from './doctor'
 
@@ -135,11 +136,18 @@ export default function DoctorCalendar({ onSaved }) {
   const { data, error } = result?.request === request ? result : {}
   useEffect(() => {
     let active = true
-    apiRequest('/v1/doctors/me/calendar?start=' + start + '&days=' + count)
-      .then(data => { if (active) setResult({ request, data }) })
-      .catch(e => { if (active) setResult({ request, error: e.message }) })
-    return () => { active = false }
-  }, [start, count, request])
+    if (editing) return
+    let seq = 0
+    function load() {
+      const read = ++seq
+      apiRequest('/v1/doctors/me/calendar?start=' + start + '&days=' + count)
+        .then(data => { if (active && read === seq) setResult({ request, data }) })
+        .catch(e => { if (active && read === seq) setResult({ request, error: e.message }) })
+    }
+    load()
+    const stop = onRefresh(dashboard, load)
+    return () => { active = false; stop() }
+  }, [start, count, request, editing])
 
   function saved(types) {
     setEditing(false)

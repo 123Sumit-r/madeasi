@@ -69,8 +69,8 @@ export async function markNotificationRead(notificationId) {
   })
 }
 
-export async function loadPatientDashboardData(userId) {
-  const patient = await getOptional(`/v1/patients/user/${userId}`)
+export async function loadPatientDashboardData(userId, profile) {
+  const patient = profile || await getOptional(`/v1/patients/user/${userId}`)
   if (!patient) {
     return {
       patient: null,
@@ -92,7 +92,7 @@ export async function loadPatientDashboardData(userId) {
     triageHistory,
     notifications,
   ] = await Promise.all([
-    apiRequest(`/v1/appointments/patient/${patient.id}?size=15`),
+    profile ? null : apiRequest(`/v1/appointments/patient/${patient.id}?size=15`),
     apiRequest(`/v1/health-records/patient/${patient.id}?size=15`),
     apiRequest(`/v1/patient-consents/patient/${patient.id}?size=15`),
     apiRequest(`/v1/payments/patient/${patient.id}?size=15`),
@@ -103,6 +103,8 @@ export async function loadPatientDashboardData(userId) {
   return {
     patient,
     appointments: appointments?.content || [],
+    healthRecordCount: healthRecords?.totalElements,
+    diagnosticReportCount: diagnosticReports?.totalElements,
     healthRecords: healthRecords?.content || [],
     consents: consents?.content || [],
     payments: payments?.content || [],

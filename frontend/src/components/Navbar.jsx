@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
+import { observeLive, liveSnapshot } from '../services/live'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import {
   Menu,
@@ -16,7 +17,8 @@ import { getDashboardPathForRole, getRoleLabel } from '../utils/authRoutes'
 
 function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
-  const { isAuthenticated, user, logout } = useAuth()
+  const { isAuthenticated, user, logout, liveEnabled } = useAuth()
+  const online = useSyncExternalStore(observeLive, liveSnapshot)
   const navigate = useNavigate()
 
   const toggleMobileMenu = () => {
@@ -71,9 +73,11 @@ function Navbar() {
                 Ma-Day-Ah-See
               </span>
             </div>
-            <span className="hidden text-[11px] font-medium text-slate-500 sm:inline-block">
+            {liveEnabled ? <span role="status" className={'text-[11px] font-semibold ' + (online ? 'text-teal-700' : 'text-amber-800')}>
+              {online ? '● Live updates' : 'Updates every 20s · reconnecting'}
+            </span> : <span className="hidden text-[11px] font-medium text-slate-500 sm:inline-block">
               Unified Digital Healthcare Platform
-            </span>
+            </span>}
           </div>
         </Link>
 

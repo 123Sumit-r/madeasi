@@ -8,6 +8,8 @@ import Register from './pages/Register'
 import Profile from './pages/Profile'
 import Dashboard from './pages/Dashboard'
 import PatientDashboard from './pages/dashboards/PatientDashboard'
+import Discovery, { HospitalDetails } from './pages/Discovery'
+import DoctorVisit from './pages/DoctorVisit'
 import DoctorDashboard from './pages/dashboards/DoctorDashboard'
 import HospitalAdminDashboard from './pages/dashboards/HospitalAdminDashboard'
 import SystemAdminDashboard from './pages/dashboards/SystemAdminDashboard'
@@ -52,6 +54,15 @@ function App() {
           {accounts && <Route path="/verify-email" element={<AccountLink key="verify" />} />}
           {accounts && <Route path="/email-verified" element={<ProtectedRoute><EmailVerified /></ProtectedRoute>} />}
           <Route path="/register" element={beta ? <DemoRegister /> : <Register />} />
+          {accounts && !beta && <Route path="/search/hospitals/:hospitalId" element={
+            <ProtectedRoute allowedRoles={['PATIENT']}><HospitalDetails /></ProtectedRoute>
+          }/>}
+          {accounts && !beta && <Route path="/search/hospitals/:hospitalId/doctors/:doctorId" element={
+            <ProtectedRoute allowedRoles={['PATIENT']}><DoctorVisit /></ProtectedRoute>
+          }/>}
+          {accounts && !beta && <Route path="/search" element={
+            <ProtectedRoute allowedRoles={['PATIENT']}><Discovery /></ProtectedRoute>
+          }/>}
           <Route
             path="/profile"
             element={

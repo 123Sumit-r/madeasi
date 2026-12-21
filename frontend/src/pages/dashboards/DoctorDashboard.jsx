@@ -7,6 +7,8 @@ import { useEffect, useState } from 'react'
 import Footer from '../../components/Footer'
 import Navbar from '../../components/Navbar'
 import { useAuth } from '../../context/useAuth'
+import { apiRequest } from '../../services/apiClient'
+import { dashboard, onRefresh } from '../../services/live'
 import {
   createHealthRecord,
   getAuthorizedPatientDetails,
@@ -19,11 +21,14 @@ import {
 const todayIso = accounts && !beta ? todayIST : () => new Date().toISOString().split('T')[0]
 
 function DoctorDashboard() {
-  const { user } = useAuth()
+  const { user, liveEnabled } = useAuth()
+  const [paused, setPaused] = useState(false)
+  const [savingQueue, setSavingQueue] = useState(false)
   const [selectedDate, setSelectedDate] = useState(todayIso())
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [syncFailed, setSyncFailed] = useState(false)
   const [actionMessage, setActionMessage] = useState('')
 
   // Active patient consultation workspace
@@ -197,7 +202,47 @@ function DoctorDashboard() {
     }
   }
 
+  const doctor = data?.doctor
+  const todayQueue = liveEnabled && doctor && selectedDate === todayIso()
+  useEffect(() => {
+    if (!liveEnabled || !doctor?.id) return
+    let seq = 0
+    let retry
+    const load = async () => {
+      clearTimeout(retry)
+      const read = ++seq
+      try {
+        const [queue, pause] = await Promise.all([
+          apiRequest(`/v1/appointments/queue?hospitalId=${doctor.hospitalId}&doctorId=${doctor.id}&date=${selectedDate}&activeOnly=false`),
+          apiRequest('/v1/doctors/me/queue-paused'),
+        ])
+        if (read !== seq) return
+        setSyncFailed(false)
+        setData(prev => ({ ...prev, queue }))
+        setPaused(pause)
+      } catch {
+        if (read !== seq) return
+        setSyncFailed(true)
+        retry = setTimeout(load, 20000)
+      }
+    }
+    load()
+    const stop = onRefresh(dashboard, load)
+    return () => { seq++; clearTimeout(retry); stop() }
+  }, [liveEnabled, doctor?.id, doctor?.hospitalId, selectedDate])
+
+  async function toggleQueue() {
+    setSavingQueue(true)
+    setError('')
+    try {
+      await apiRequest('/v1/doctors/me/queue-paused?paused=' + !paused, { method: 'PUT' })
+      setPaused(!paused)
+    } catch (err) { setError(err.message) }
+    finally { setSavingQueue(false) }
+  }
+
   const queue = data?.queue || []
+  const nextPatient = queue.find(a => ['BOOKED', 'WAITING'].includes(a.status))
   const reports = data?.reports || []
   const notifications = data?.notifications || []
 
@@ -226,6 +271,9 @@ function DoctorDashboard() {
 
           {accounts && !beta && user?.role === 'DOCTOR' && data?.doctor &&
             <EmergencyLeave key={user.id} refreshQueue={refreshQueue}/>}
+          {syncFailed && <p role="status" className="mt-4 text-sm text-amber-800">
+            Appointment updates delayed. Retrying automatically.
+          </p>}
           {error && (
             <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
               {error}
@@ -266,6 +314,14 @@ function DoctorDashboard() {
                   </div>
                 </div>
 
+                {todayQueue && <div className="mt-4 flex flex-wrap items-center gap-2 text-sm font-bold">
+                  <button className="rounded-xl bg-[#123B70] px-4 py-2 text-white disabled:opacity-50"
+                    disabled={paused || !nextPatient || queue.some(a => a.status === 'IN_CONSULTATION')}
+                    onClick={() => handleStatusChange(nextPatient.id, 'IN_CONSULTATION')}>Call next</button>
+                  <button className="rounded-xl border border-teal-700 px-4 py-2 text-teal-800"
+                    onClick={toggleQueue} disabled={savingQueue}>{paused ? 'Resume queue' : 'Pause queue'}</button>
+                  {paused && <span className="text-amber-800">Queue paused</span>}
+                </div>}
                 {queue.length === 0 ? (
                   <p className="mt-4 text-sm text-slate-500">
                     No appointments scheduled for {selectedDate}.
@@ -298,6 +354,7 @@ function DoctorDashboard() {
                             <button
                               type="button"
                               onClick={() => handleStatusChange(appt.id, 'IN_CONSULTATION')}
+                              disabled={todayQueue && (paused || appt.status === 'IN_CONSULTATION')}
                               className="rounded-xl bg-[#123B70] px-3 py-1.5 text-xs font-semibold text-white"
                             >
                               Start

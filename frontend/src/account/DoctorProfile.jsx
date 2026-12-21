@@ -6,7 +6,7 @@ import DoctorCalendar from './DoctorCalendar'
 
 const path = '/v1/doctors/me/profile'
 
-function Portrait({ profile, photo }) {
+export function Portrait({ profile, photo }) {
   const src = photo ?? (profile.details.photo && 'data:image/jpeg;base64,' + profile.details.photo)
   return src ? <img className="size-20 shrink-0 rounded-2xl object-cover" src={src} alt={profile.fullName}/>
     : <span className="rounded-2xl bg-teal-50 p-5 text-teal-700"><Stethoscope size={32}/></span>
@@ -29,6 +29,7 @@ export function ProfessionalCard({ profile: p, children }) {
         <Credentials profile={p}/></div>
     </div>
     {p.details.biography && <p className="whitespace-pre-wrap">{p.details.biography}</p>}
+    {p.conditions && <p><strong>Conditions treated</strong> · {p.conditions}</p>}
     {p.details.languages && <p>Languages · {p.details.languages}</p>}
     <p className="font-semibold">Consultation ₹{p.consultationFee}
       {p.types.includes('EMERGENCY_PRIORITY') && <span> · Emergency priority fee ₹{p.emergencyPriorityFee}</span>}</p>

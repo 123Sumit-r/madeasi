@@ -27,7 +27,7 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(
-            HttpSecurity http,
+            HttpSecurity http, org.springframework.core.env.Environment environment,
             ObjectProvider<JwtService> jwtServiceProvider,
             ObjectProvider<UserDetailsService> userDetailsServiceProvider,
             ObjectProvider<com.mediqueue.account.EmailVerification> verificationProvider,
@@ -48,6 +48,9 @@ public class SecurityConfig {
                                         request, response, null, accessDeniedException))
                 )
                 .authorizeHttpRequests(routes -> routes
+                        .requestMatchers(request -> environment.matchesProfiles("local & !beta")
+                                && "GET".equals(request.getMethod()) && "/api/live".equals(request.getServletPath()))
+                        .permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login",
                                 "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password",
                                 "/api/v1/auth/resend-verification")

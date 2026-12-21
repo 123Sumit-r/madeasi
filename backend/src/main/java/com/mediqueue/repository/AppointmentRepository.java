@@ -11,6 +11,25 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface AppointmentRepository extends JpaRepository<Appointment, Long> {
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"doctor", "hospital"})
+    @org.springframework.data.jpa.repository.Query("""
+            select a from Appointment a where a.patient.user.id=:userId and
+              (a.status=com.mediqueue.entity.enums.AppointmentStatus.EMERGENCY_LEAVE or
+                (a.appointmentDate>=:today and a.status in :active))
+            order by a.appointmentDate,a.slotTime,a.id
+            """)
+    List<Appointment> upcoming(Long userId, LocalDate today, Collection<AppointmentStatus> active);
+
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"doctor", "hospital"})
+    @org.springframework.data.jpa.repository.Query("""
+            select a from Appointment a where a.patient.user.id=:userId and
+              a.status<>com.mediqueue.entity.enums.AppointmentStatus.EMERGENCY_LEAVE and
+              (a.appointmentDate<:today or a.status not in :active)
+            order by a.appointmentDate desc,a.slotTime desc,a.id desc
+            """)
+    Page<Appointment> history(Long userId, LocalDate today, Collection<AppointmentStatus> active, Pageable pageable);
+
+    List<Appointment> findByPatientUserIdOrderByAppointmentDateDescCreatedAtDesc(Long userId, Pageable pageable);
 
     List<Appointment> findByPatientUserIdAndStatusOrderByAppointmentDateAscSlotTimeAsc(
             Long userId, AppointmentStatus status);

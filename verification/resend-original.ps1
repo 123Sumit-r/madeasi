@@ -173,6 +173,23 @@ function Start-OriginalBackend([hashtable]$ChildEnv, [string]$ExpectedMarker = '
 
     $psi.EnvironmentVariables['DB_URL'] = 'jdbc:postgresql://127.0.0.1:5432/mediqueue_db'
     $psi.EnvironmentVariables['DB_USERNAME'] = 'postgres'
+    # Keep unexpired local sessions valid when the original backend restarts.
+    # Explicit JWT_SECRET still takes precedence. Never pass this key to Vite.
+    if (!$env:JWT_SECRET -and $Action -eq 'StartResend') {
+        Assert-MadeasiPrivatePath $privateDir
+        $jwtFile = Join-Path $privateDir 'local-jwt.dpapi'
+        if (!(Test-Path -LiteralPath $jwtFile)) {
+            $bytes = New-Object byte[] 32
+            $generator = [Security.Cryptography.RandomNumberGenerator]::Create()
+            try {
+                $generator.GetBytes($bytes)
+                $protectedKey = ConvertTo-SecureString ([Convert]::ToBase64String($bytes)) -AsPlainText -Force
+                $protectedKey | ConvertFrom-SecureString | Set-Content -LiteralPath $jwtFile -Encoding Ascii
+            } finally { $generator.Dispose(); [Array]::Clear($bytes, 0, $bytes.Length) }
+        }
+        Assert-MadeasiPrivatePath $jwtFile
+        $psi.EnvironmentVariables['JWT_SECRET'] = Read-ProtectedString (Get-Content -LiteralPath $jwtFile | ConvertTo-SecureString)
+    }
     $psi.EnvironmentVariables['SPRING_PROFILES_ACTIVE'] = 'local'
     $psi.EnvironmentVariables['SERVER_ADDRESS'] = '127.0.0.1'
     $psi.EnvironmentVariables['SERVER_PORT'] = '8080'

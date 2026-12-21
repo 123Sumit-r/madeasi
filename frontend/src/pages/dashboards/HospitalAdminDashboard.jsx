@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import Footer from '../../components/Footer'
 import Navbar from '../../components/Navbar'
 import { useAuth } from '../../context/useAuth'
+import { apiRequest } from '../../services/apiClient'
+import { dashboard, onRefresh } from '../../services/live'
 import {
   createHospitalService,
   loadHospitalAdminData,
@@ -14,11 +16,12 @@ import {
 const todayIso = () => new Date().toISOString().split('T')[0]
 
 function HospitalAdminDashboard() {
-  const { user } = useAuth()
+  const { user, liveEnabled } = useAuth()
   const [selectedDate, setSelectedDate] = useState(todayIso())
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [syncFailed, setSyncFailed] = useState(false)
   const [actionMessage, setActionMessage] = useState('')
 
   const [bedForm, setBedForm] = useState({
@@ -75,6 +78,33 @@ function HospitalAdminDashboard() {
       active = false
     }
   }, [user?.id])
+
+  const hospitalId = data?.selectedHospital?.id
+  useEffect(() => {
+    if (!liveEnabled || !hospitalId) return
+    let seq = 0
+    let retry
+    const load = async () => {
+      clearTimeout(retry)
+      const read = ++seq
+      try {
+        const [visits, staff] = await Promise.all([
+          apiRequest(`/v1/appointments/hospital/${hospitalId}?date=${selectedDate}&size=20`),
+          apiRequest(`/v1/doctors/hospital/${hospitalId}?size=20`),
+        ])
+        if (seq !== read) return
+        setSyncFailed(false)
+        setData(prev => ({ ...prev, appointments: visits.content, doctors: staff.content }))
+      } catch {
+        if (read !== seq) return
+        setSyncFailed(true)
+        retry = setTimeout(load, 20000)
+      }
+    }
+    load()
+    const stop = onRefresh(dashboard, load)
+    return () => { seq++; clearTimeout(retry); stop() }
+  }, [liveEnabled, hospitalId, selectedDate])
 
   const handleDateChange = async (nextDate) => {
     setSelectedDate(nextDate)
@@ -204,6 +234,9 @@ function HospitalAdminDashboard() {
             </p>
           </div>
 
+          {syncFailed && <p role="status" className="mt-4 text-sm text-amber-800">
+            Appointment updates delayed. Retrying automatically.
+          </p>}
           {error && (
             <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
               {error}

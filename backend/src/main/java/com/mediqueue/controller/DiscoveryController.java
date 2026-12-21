@@ -19,6 +19,11 @@ public class DiscoveryController {
 
     public DiscoveryController(DiscoveryService search) { this.search = search; }
 
+    @GetMapping("/options")
+    public ResponseEntity<Options> options() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(search.options());
+    }
+
     @GetMapping("/doctors")
     public ResponseEntity<PagedResponse<DoctorCard>> doctors(@Valid @ModelAttribute DoctorQuery query) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(search.doctors(query));

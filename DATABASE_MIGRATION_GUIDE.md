@@ -22,6 +22,31 @@ Apply [10_local_emergency_leave.sql](database/migrations/10_local_emergency_leav
 
 The transaction adds `EMERGENCY_LEAVE` to the appointment status constraint and creates `doctor_emergency_leave` and `emergency_leave_visits`. Back up both tables privately with appointments and notifications. The existing active-slot index retains affected reservations. A partial unique index permits one unresolved leave per appointment. Existing records need no backfill. Older application versions cannot interpret the new status. Resolve outstanding leave through the updated app before considering rollback.
 
+### Day 16 doctor and hospital search
+
+No new migration is required. The local search endpoints read the core tables, doctor details from 09 and emergency closures from 10. Apply through 10 on a fresh local test installation. Search does not store patient queries or copy appointment data into a search index. Location searches use the stored address, city, state and postal code. The schema has no separate locality or hospital photo field.
+
+### Day 17 live queues
+
+Apply [11_local_queue_pause.sql](database/migrations/11_local_queue_pause.sql) after 10 using the same local psql command. It has been applied to the original Windows installation. It adds one nullable date, `doctor_profile_details.queue_paused_on`. A pause applies only to the current IST date and survives restarts. It stops consultation starts while preserving bookings, schedules, payments and queue order. No backfill is needed. The migration is idempotent and older builds can ignore the column. Keep it out of Docker Beta.
+
+The WebSocket broker is in memory. There is no event table or message history to migrate. The existing REST data and in-app notifications remain authoritative. When `JWT_SECRET` is unset, the original Windows launcher keeps the local signing key in the current user's DPAPI-protected `.beta-private/local-jwt.dpapi` file. Keep it private and separate from database exports. The first switch from an ephemeral key requires sign-in again. A change of key invalidates old sessions.
+
+### Local discovery and demo directory
+
+On the original Windows database only, apply [12_local_discovery.sql](database/migrations/12_local_discovery.sql) after 11. It adds demo flags, locality, opening hours and conditions treated. The optional latitude, longitude and external place ID fields are nullable. No coordinates or place IDs are inferred. Existing records default to non-demo. This migration does not insert hospitals.
+
+The requested [demo seed](database/seeds/12_local_demo_directory.sql) has been run on this installation. It is a separate, local-only opt-in for new installations. From a PowerShell session with the usual PostgreSQL credentials, run
+
+```powershell
+Set-Location C:\mediqueue
+$env:PGCLIENTENCODING = 'UTF8'
+& 'C:\Program Files\PostgreSQL\17\bin\psql.exe' -X -h 127.0.0.1 -U postgres -d mediqueue_db -v ON_ERROR_STOP=1 -f database/migrations/12_local_discovery.sql
+& 'C:\Program Files\PostgreSQL\17\bin\psql.exe' -X -h 127.0.0.1 -U postgres -d mediqueue_db -v ON_ERROR_STOP=1 -f database/seeds/12_local_demo_directory.sql
+```
+
+Each hospital uses a unique registration number and one administrator. Each doctor uses a unique license identifier and a separate account. Demo accounts use reserved contact details and have no usable shared password. Replaying the seed preserves IDs, existing schedule edits and bookings. Application restarts never run the seed. Demo visits use the same local queue and appointment tables as other visits. Do not treat demo contacts as real providers or export demo data to production. Docker Beta is unchanged.
+
 ## 1. Migration Strategy
 
 MediQueue uses plain, deterministic PostgreSQL DDL scripts paired with Hibernate schema validation (`spring.jpa.hibernate.ddl-auto=validate`) in `backend/src/main/resources/application.properties`. No secondary migration engine (Flyway/Liquibase) is configured in `backend/pom.xml`.

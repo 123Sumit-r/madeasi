@@ -42,6 +42,14 @@ public class AppointmentServiceImpl implements AppointmentService {
     private final HospitalRepository hospitalRepository;
     @Autowired(required = false)
     private DoctorCalendar calendar;
+    @Autowired(required = false)
+    private com.mediqueue.service.LiveUpdates live;
+
+    private Appointment save(Appointment visit, LocalDate previous, boolean availability) {
+        var saved = appointmentRepository.save(visit);
+        if (live != null) live.appointment(saved, previous, availability);
+        return saved;
+    }
 
     public AppointmentServiceImpl(
             AppointmentRepository appointmentRepository,
@@ -77,7 +85,10 @@ public class AppointmentServiceImpl implements AppointmentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Hospital", "id", hospitalId));
 
         validateAppointmentTarget(doctor, hospitalId, appointment.getAppointmentDate(), appointment.getSlotTime());
-        if (calendar != null) calendar.checkBooking(doctorId, appointment, appointment.getAppointmentDate(), appointment.getSlotTime());
+        if (calendar != null) {
+            calendar.requireListed(doctorId);
+            calendar.checkBooking(doctorId, hospitalId, appointment, appointment.getAppointmentDate(), appointment.getSlotTime());
+        }
 
         Integer tokenNumber = appointment.getTokenNumber();
         if (tokenNumber == null) {
@@ -109,7 +120,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         appointment.setPatient(patient);
         appointment.setDoctor(doctor);
         appointment.setHospital(hospital);
-        return appointmentRepository.save(appointment);
+        return save(appointment, null, true);
     }
 
     @Override
@@ -164,16 +175,20 @@ public class AppointmentServiceImpl implements AppointmentService {
             throw new InvalidOperationException("Appointment status is required");
         }
         Appointment appointment = forUpdate(id);
-        if (appointment.getStatus() != status && !ACTIVE_QUEUE_STATUSES.contains(appointment.getStatus())) {
+        if (appointment.getStatus() == status) return appointment;
+        if (!ACTIVE_QUEUE_STATUSES.contains(appointment.getStatus())) {
             throw new InvalidOperationException("A closed appointment cannot change status");
         }
+        if (status == AppointmentStatus.IN_CONSULTATION && calendar != null
+                && calendar.queuePaused(appointment.getDoctor().getId(), appointment.getAppointmentDate()))
+            throw new InvalidOperationException("Resume the queue before starting a consultation.");
         appointment.setStatus(status);
         if (status == AppointmentStatus.IN_CONSULTATION && appointment.getCheckedInAt() == null) {
             appointment.setCheckedInAt(OffsetDateTime.now());
         } else if (status == AppointmentStatus.COMPLETED && appointment.getCompletedAt() == null) {
             appointment.setCompletedAt(OffsetDateTime.now());
         }
-        return appointmentRepository.save(appointment);
+        return save(appointment, null, status == AppointmentStatus.CANCELLED);
     }
 
     @Override
@@ -192,7 +207,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         } else if (emergencyPriority) {
             appointment.setPriorityLevel((short) 1);
         }
-        return appointmentRepository.save(appointment);
+        return save(appointment, null, false);
     }
 
     @Override
@@ -211,6 +226,8 @@ public class AppointmentServiceImpl implements AppointmentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Doctor", "id", doctorId));
         validateAppointmentTarget(doctor, hospitalId, appointmentDate, null);
         if (calendar != null) {
+            if (!Boolean.TRUE.equals(doctor.getHospital().getIsActive())
+                    || !Boolean.TRUE.equals(doctor.getUser().getIsActive())) return java.util.List.of();
             return calendar.day(doctor, calendar.read(doctorId), appointmentDate).slots().stream()
                     .filter(slot -> slot.status().equals("Available")).map(DoctorCalendar.Slot::time).toList();
         }
@@ -236,7 +253,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         if (appointment.getStatus() == AppointmentStatus.CANCELLED) return appointment;
         requireMovable(appointment);
         appointment.setStatus(AppointmentStatus.CANCELLED);
-        return appointmentRepository.save(appointment);
+        return save(appointment, null, true);
     }
 
     @Override
@@ -248,7 +265,8 @@ public class AppointmentServiceImpl implements AppointmentService {
         Appointment appointment = forUpdate(id);
         requireMovable(appointment);
         validateAppointmentTarget(appointment.getDoctor(), appointment.getHospital().getId(), appointmentDate, slotTime);
-        if (calendar != null) calendar.checkBooking(appointment.getDoctor().getId(), appointment, appointmentDate, slotTime);
+        if (calendar != null) calendar.checkBooking(appointment.getDoctor().getId(), appointment.getHospital().getId(),
+                appointment, appointmentDate, slotTime);
         if (appointmentRepository.existsByHospitalIdAndDoctorIdAndAppointmentDateAndSlotTimeAndStatusNotAndIdNot(
                 appointment.getHospital().getId(), appointment.getDoctor().getId(),
                 appointmentDate, slotTime, AppointmentStatus.CANCELLED, appointment.getId())) {
@@ -264,10 +282,11 @@ public class AppointmentServiceImpl implements AppointmentService {
                     .orElse(1);
             appointment.setTokenNumber(nextToken);
         }
+        var previous = appointment.getAppointmentDate();
         appointment.setAppointmentDate(appointmentDate);
         appointment.setSlotTime(slotTime);
         appointment.setStatus(AppointmentStatus.BOOKED);
-        return appointmentRepository.save(appointment);
+        return save(appointment, previous, true);
     }
 
     private void requireMovable(Appointment appointment) {

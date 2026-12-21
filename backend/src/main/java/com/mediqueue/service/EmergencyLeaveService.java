@@ -25,6 +25,8 @@ import static com.mediqueue.entity.enums.AppointmentStatus.*;
 @Profile("local & !beta")
 @Transactional(readOnly = true)
 public class EmergencyLeaveService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private LiveUpdates live;
     private final JdbcTemplate db;
     private final DoctorCalendar calendar;
     private final AppointmentRepository visits;
@@ -122,13 +124,14 @@ public class EmergencyLeaveService {
             visit.setStatus(EMERGENCY_LEAVE);
             notifyPatient(doctor, visit, false);
         }
+        live.doctor(doctor.getId(), request.date(), true);
     }
 
     @Transactional
     public void withdraw(Doctor doctor, long id) {
         calendar.lockDoctor(doctor.getId());
-        if (active(doctor.getId()).stream().noneMatch(l -> l.id == id))
-            throw new InvalidOperationException("No active emergency leave found for this account.");
+        var leave = active(doctor.getId()).stream().filter(l -> l.id == id).findFirst()
+                .orElseThrow(() -> new InvalidOperationException("No active emergency leave found for this account."));
         db.update("update doctor_emergency_leave set withdrawn_at=now() where id=? and doctor_id=?", id, doctor.getId());
         var previous = new HashMap<Long,AppointmentStatus>();
         db.query("""
@@ -143,6 +146,7 @@ public class EmergencyLeaveService {
             calendar.resolveVisit(visit.getId());
             notifyPatient(doctor, visit, true);
         }
+        live.doctor(doctor.getId(), leave.date(), true);
     }
 
     private void notifyPatient(Doctor doctor, Appointment visit, boolean restored) {
