@@ -1,4 +1,7 @@
 import { beta } from '../../beta/config'
+import { accounts } from '../../account/policy'
+import { DoctorManagement } from '../../account/DoctorApplications'
+import { HospitalAccess } from '../../account/HospitalApplications'
 import { useEffect, useState } from 'react'
 import Footer from '../../components/Footer'
 import Navbar from '../../components/Navbar'
@@ -16,6 +19,10 @@ import {
 const todayIso = () => new Date().toISOString().split('T')[0]
 
 function HospitalAdminDashboard() {
+  return accounts && !beta ? <HospitalAccess Operations={Operations}/> : <Operations/>
+}
+
+function Operations({ application }) {
   const { user, liveEnabled } = useAuth()
   const [selectedDate, setSelectedDate] = useState(todayIso())
   const [data, setData] = useState(null)
@@ -234,6 +241,8 @@ function HospitalAdminDashboard() {
             </p>
           </div>
 
+          {application}
+          {hospital && application && accounts && !beta && <DoctorManagement hospital={hospital.id}/>}
           {syncFailed && <p role="status" className="mt-4 text-sm text-amber-800">
             Appointment updates delayed. Retrying automatically.
           </p>}
@@ -485,7 +494,7 @@ function HospitalAdminDashboard() {
               <div className="mt-8 grid gap-6 lg:grid-cols-2">
                 {/* Hospital Appointments Overview */}
                 <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">
                       Appointments Overview ({appointments.length})
                     </h2>
@@ -505,7 +514,7 @@ function HospitalAdminDashboard() {
                       {appointments.map((appt) => (
                         <div
                           key={appt.id}
-                          className="flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3 text-xs"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3 text-xs"
                         >
                           <div>
                             <p className="font-bold text-slate-900">
@@ -520,6 +529,15 @@ function HospitalAdminDashboard() {
                           <span className="rounded-full bg-slate-200 px-2.5 py-0.5 font-semibold text-slate-700">
                             {appt.status}
                           </span>
+                          {!beta && selectedDate===todayIso() && ['WAITING','BOOKED','IN_CONSULTATION'].includes(appt.status) &&
+                            <button className="rounded-lg bg-teal-700 px-3 py-2 font-bold text-white" onClick={async()=>{
+                              const status=appt.status==='IN_CONSULTATION'?'COMPLETED':'IN_CONSULTATION'
+                              if(!window.confirm('Update queue token #'+appt.tokenNumber+' to '+status.replaceAll('_',' ')+'?'))return
+                              try {
+                                await apiRequest('/v1/appointments/'+appt.id+'/status',{method:'PATCH',body:{status}})
+                                await refreshData(selectedDate)
+                              } catch(err){setError(err.message)}
+                            }}>{appt.status==='IN_CONSULTATION'?'Complete visit':'Start consultation'}</button>}
                         </div>
                       ))}
                     </div>

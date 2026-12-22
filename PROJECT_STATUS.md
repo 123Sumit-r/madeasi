@@ -1,5 +1,23 @@
 # MADEASI / MediQueue V1.0 status
 
+## V1.2 Day 20 · Doctor registration and verification · 22 December 2026
+
+The [original local app](http://localhost:5173) supports [doctor registration](http://localhost:5173/register/doctor), hospital invitations, versioned private evidence, professional review, independent hospital approval, multiple site calendars and automatic patient discovery. Existing listings keep their eligibility. A new association requires a Day 19 approved hospital. The nine demo hospitals remain patient examples and cannot approve applications.
+
+The baseline passed 209 tests. The final suite passed **217** (180 backend, 32 frontend, 5 AI), plus frontend lint, production build, Day 19 regression and Day 20 Chrome/API checks with mock delivery. Checked concurrent booking, cross-site schedules, suspension, existing visits, emergency leave, call next, live patient updates and consultation completion. After fixture cleanup PostgreSQL retained 45 users, 6 patients, 10 hospitals, 28 doctors and 4 appointments. No external authority verification or real mail testing was performed.
+
+See the [Day 20 report and screenshots](docs/day-20/REPORT.md), [API changes](API_ENDPOINTS.md) and [migration 14](DATABASE_MIGRATION_GUIDE.md).
+
+## V1.1 Day 19 · Hospital registration and approval · 21 December 2026
+
+Implemented and verified on the [original local application](http://localhost:5173). Open **Sign In → Register Your Hospital** or [start an application](http://localhost:5173/register/hospital). The representative can save a draft, submit private evidence, verify their email, track the review and respond to corrections. **System Administration → Hospital Applications** supports filters, document downloads, review notes, history, approval, rejection, suspension, open-visit handling and reactivation.
+
+Approval activates the original hospital dashboard, both Day 18 search paths and autocomplete. Hospitals without eligible doctors show booking as unavailable. Suspension prevents new bookings while retaining appointments. No changes were made to external discovery, Google Maps, payments or Day 20 doctor onboarding.
+
+Migration 13 ran twice. All nine demo hospitals, 27 demo doctors and four original appointments remain. The 202-test baseline passed before changes. The final suite passed 175 backend, 29 frontend and 5 AI tests, plus lint, build and the separate local Chrome/API workflow through appointment confirmation. Synthetic fixtures were removed. Tests used mock email with a synthetic verification token. The normal restricted Resend launcher was restored. Only the configured mailbox can receive Resend messages. Use the optional local inbox for other synthetic addresses.
+
+See the [Day 19 report, limitations and manual test instructions](docs/day-19/REPORT.md), [API reference](API_ENDPOINTS.md), [migration guide](DATABASE_MIGRATION_GUIDE.md), [registration](docs/day-19/registration.png), [review](docs/day-19/review.png) and [booking](docs/day-19/booked.png).
+
 ## V1.1 · Patient dashboard and dual hospital discovery · 21 December 2026
 
 Open the [original application](http://localhost:5173) and sign in as a patient. Use **Find Hospital by Location** with `Sector 18` or **Find Hospital by Name** with `Riverleaf` and optional location `Noida`. Both lead to **View Hospital → View Profile → Book Appointment → Confirm Appointment → My Appointments**. Today's queue updates through the existing Day 17 connection. The local dashboard shows upcoming visits and a separate history. The duplicate booking form is gone.

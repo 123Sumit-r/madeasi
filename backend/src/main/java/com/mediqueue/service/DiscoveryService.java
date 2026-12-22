@@ -49,15 +49,22 @@ public class DiscoveryService {
     public record HospitalCard(long id, String name, String address, String city, String state,
             String pincode, String type, boolean verified, int doctorCount, List<String> departments,
             List<String> specializations, List<String> facilities, String locality, String phone,
-            String email, String openingHours, boolean demo) {}
+            String email, String openingHours, boolean demo, String description, String website) {}
 
     // The local verification fixtures use reserved domains. Their active flag is
     // needed for regression logins, but should not make them discoverable.
     private static final String RESERVED = "'[.](test|invalid|example)$|@example[.](com|org|net)$'";
-    static final String HOSPITAL = "h.is_active and (h.is_demo or (coalesce(h.email,'') !~* " + RESERVED
+    static final String HOSPITAL = "h.is_active and (h.application_status='APPROVED' or h.is_demo or (coalesce(h.email,'') !~* " + RESERVED
             + " and not exists (select 1 from users owner where owner.id=h.admin_user_id and owner.email ~* "
             + RESERVED + ") and h.name !~* '(^|[[:space:]])(qa|synthetic|dummy|demo|test)([[:space:]]|$)'))";
-    static final String DOCTOR = "u.is_active and (d.is_demo or u.email !~* " + RESERVED + ")";
+    static final String DOCTOR = """
+            u.is_active and exists(select from operational_doctors o where o.id=d.id)
+            and (d.is_demo or (exists(select from doctor_applications a where a.user_id=u.id)
+                and d.is_available and exists(select from doctor_profile_details pd where pd.doctor_id=d.id
+                    and (jsonb_array_length(pd.schedule->'week')>0 or exists(
+                        select from jsonb_array_elements(pd.schedule->'dates') x where x->>'kind'='CUSTOM'))))
+                or (not exists(select from doctor_applications a where a.user_id=u.id) and u.email !~*
+            """ + RESERVED + "))";
     private static final String LANGUAGES = "regexp_split_to_table(p.languages, '[,;/|]+')";
     private static final String VISITS = "coalesce(p.schedule->'types', '[\"REGULAR_OPD\"]'::jsonb)";
 
@@ -285,11 +292,12 @@ public class DiscoveryService {
         var count = db.queryForObject("select count(*) " + from, f.args, Long.class);
         var rows = db.query("select h.id,h.name,h.address_line,h.city,h.state,h.pincode,h.hospital_type,h.is_verified,"
                 + "coalesce(t.doctor_count,0)," + DEPARTMENTS + ",t.specialties," + FACILITIES
-                + ",h.locality,h.phone,h.email,h.opening_hours,h.is_demo"
+                + ",h.locality,h.phone,h.email,h.opening_hours,h.is_demo,h.description,h.website"
                 + " " + from + " order by lower(h.name),h.id" + PAGE, f.args, (rs,i) -> new HospitalCard(
                 rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getString(5),rs.getString(6),
                 rs.getString(7),rs.getBoolean(8),rs.getInt(9),values(rs.getArray(10)),values(rs.getArray(11)),
-                values(rs.getArray(12)),rs.getString(13),rs.getString(14),rs.getString(15),rs.getString(16),rs.getBoolean(17)));
+                values(rs.getArray(12)),rs.getString(13),rs.getString(14),rs.getString(15),rs.getString(16),rs.getBoolean(17),
+                rs.getString(18),rs.getString(19)));
         return f.page(rows, count);
     }
 

@@ -40,11 +40,11 @@ public class NotificationController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN', 'HOSPITAL_ADMIN', 'DOCTOR')")
+    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN', 'DOCTOR') or (!@environment.matchesProfiles('local') and hasRole('HOSPITAL_ADMIN'))")
     public ResponseEntity<NotificationResponse> createNotification(
             @Valid @RequestBody NotificationCreateRequest request) {
-        if (Set.of("EMERGENCY_LEAVE", "EMERGENCY_WITHDRAWN").contains(request.notificationType())) {
-            throw new InvalidOperationException("Emergency notices are created by leave changes.");
+        if (Set.of("DOCTOR_VISIT","DOCTOR_APPLICATION","HOSPITAL_APPLICATION","HOSPITAL_CANCELLATION", "EMERGENCY_LEAVE", "EMERGENCY_WITHDRAWN").contains(request.notificationType())) {
+            throw new InvalidOperationException("This notification type is reserved for system events.");
         }
         Notification notification = new Notification();
         notification.setChannel(request.channel());
@@ -118,7 +118,7 @@ public class NotificationController {
     }
 
     @PatchMapping("/{id}/delivery-status")
-    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN', 'HOSPITAL_ADMIN')")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or (hasRole('HOSPITAL_ADMIN') and @authz.canAccessNotification(authentication, #id))")
     public ResponseEntity<NotificationResponse> updateDeliveryStatus(
             @PathVariable Long id,
             @Valid @RequestBody NotificationDeliveryStatusUpdateRequest request) {

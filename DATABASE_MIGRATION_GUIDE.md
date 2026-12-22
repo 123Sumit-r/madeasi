@@ -1,5 +1,23 @@
 # MADEASI / MediQueue — Database Migration Guide
 
+### Day 20 doctor review and site calendars
+
+Apply [14_local_doctor_applications.sql](database/migrations/14_local_doctor_applications.sql) after migration 13 on the original Windows PostgreSQL database. Stop booking writes during the upgrade and back up the database, including private evidence, before changing versions. From the repository root using your authenticated local connection, run
+
+```powershell
+& 'C:\Program Files\PostgreSQL\17\bin\psql.exe' -X -h 127.0.0.1 -U postgres -d mediqueue_db -v ON_ERROR_STOP=1 -f database/migrations/14_local_doctor_applications.sql
+```
+
+The transaction uses a five-second lock timeout. It adds doctor_applications, doctor_invitations, doctor_documents, doctor_history, the operational_doctors view and association_status and association_revision on doctors. One doctor login may have several site records, each with its own existing doctor_profile_details calendar. The unique user and license columns on doctors are replaced by a unique user/hospital pair, a license lookup index and a unique normalized council/number pair on applications. Existing licenses without an authority are reserved by application validation. Existing doctor IDs, foreign keys and bookings remain intact. Legacy rows have an active association and no invented review record.
+
+Use the updated [demo seed](database/seeds/12_local_demo_directory.sql) for replays. The former conflict target on medical_license_no is no longer unique. Both migration replay and seed replay were checked on the local installation. Compare counts of hospitals, doctors, appointments and operational_doctors before reopening. Protect backups of every evidence version. For rollback, keep writes paused and restore a consistent pre-upgrade backup and matching code. An older backend assumes one site per account and lacks the new booking gates. This migration does not belong to Docker Beta.
+
+### Day 19 hospital applications
+
+After local migration 12, apply [13_local_hospital_applications.sql](database/migrations/13_local_hospital_applications.sql) with psql against the original `mediqueue_db` before starting the updated backend. The script runs transactionally, takes a five-second lock timeout and supports replays. This installation has already run it twice. No seed or backfill is needed. Other installations should check for existing registration numbers that collide after punctuation removal and uppercasing. A collision aborts the migration and requires data review.
+
+The existing hospital row now stores submission and status dates, revision, representative, establishment year, website, description and nullable application status. The state constraint keeps new listings active only when approved. Original records retain NULL status and their existing flags. Unique indexes protect registration keys, applicant accounts and application sites. A status/date index supports review. New child tables store private file bytes and revision history with foreign keys to hospitals and actors. Existing services, users, audit logs and notifications remain authoritative. Include the private documents in protected backups. Do not apply this migration to Docker Beta.
+
 For the original Windows application, install [07_local_accounts.sql](database/migrations/07_local_accounts.sql) on the existing core schema. [Local instructions and preservation checks](LOCAL_AUTHENTICATION.md) describe the upgrade. Migrations 04 through 06 belong to the separate beta.
 
 For the Day 14 patient profile, apply [08_local_patient_profile.sql](database/migrations/08_local_patient_profile.sql) after 07 using the same local PostgreSQL connection and role. This migration has already run on the original Windows installation. It adds a private extension table keyed by patient ID. The first profile save creates its row. Existing patient and user data require no backfill. Include the table in private backups. Do not run the migration on Docker Beta.

@@ -45,8 +45,24 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Autowired(required = false)
     private com.mediqueue.service.LiveUpdates live;
 
+    @Autowired(required=false)
+    private com.mediqueue.service.NotificationService notifications;
+
     private Appointment save(Appointment visit, LocalDate previous, boolean availability) {
+        boolean created=visit.getId()==null;
         var saved = appointmentRepository.save(visit);
+        if (live!=null && notifications!=null && (created || previous!=null || visit.getStatus()==AppointmentStatus.CANCELLED)) {
+            var recipient=visit.getDoctor().getUser().getId();
+            var notice=new com.mediqueue.entity.Notification();
+            notice.setNotificationType("DOCTOR_VISIT");
+            notice.setChannel(com.mediqueue.entity.enums.NotificationChannel.IN_APP);
+            notice.setStatus(com.mediqueue.entity.enums.NotificationStatus.DELIVERED);
+            notice.setRecipientAddress("user:"+recipient);
+            notice.setSubject("Appointment update");
+            notice.setMessageBody("Appointment #"+saved.getId()+(created?" booked":previous!=null?" rescheduled":" cancelled")
+                    +" for "+visit.getAppointmentDate()+" at "+visit.getHospital().getName());
+            notifications.createNotification(notice,recipient,saved.getId());
+        }
         if (live != null) live.appointment(saved, previous, availability);
         return saved;
     }
@@ -226,6 +242,7 @@ public class AppointmentServiceImpl implements AppointmentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Doctor", "id", doctorId));
         validateAppointmentTarget(doctor, hospitalId, appointmentDate, null);
         if (calendar != null) {
+            calendar.requireListed(doctorId);
             if (!Boolean.TRUE.equals(doctor.getHospital().getIsActive())
                     || !Boolean.TRUE.equals(doctor.getUser().getIsActive())) return java.util.List.of();
             return calendar.day(doctor, calendar.read(doctorId), appointmentDate).slots().stream()

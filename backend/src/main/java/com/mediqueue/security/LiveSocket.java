@@ -99,7 +99,7 @@ public class LiveSocket implements WebSocketMessageBrokerConfigurer, ChannelInte
                         && user.getId().equals(claims.get("userId", Long.class))
                         && role.equals(claims.get("role"))
                         && Set.of("PATIENT","DOCTOR","HOSPITAL_ADMIN").contains(role)
-                        && (!role.equals("PATIENT") || verification.status(user.getEmail()).emailVerified()))
+                        && !verification.status(user.getEmail()).emailVerificationRequired())
                     return new Member(role, user.getId(), claims.getExpiration().toInstant());
             } catch (io.jsonwebtoken.JwtException | IllegalArgumentException | NoSuchElementException ignored) {
                 // Never forward JWT parser errors or credentials to the broker.

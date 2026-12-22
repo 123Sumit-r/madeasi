@@ -52,13 +52,13 @@ function Login() {
     <div className="flex min-h-screen flex-col bg-slate-50 text-[#123B70]">
       <Navbar />
 
-      <main className="flex flex-1 items-center justify-center px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
-        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-8">
+      <main className="flex flex-1 items-center justify-center px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
+        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:px-8 sm:py-7">
           <div className="text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#123B70]/10 text-[#123B70]">
               <LogIn className="h-6 w-6" />
             </div>
-            <h1 className="mt-4 text-2xl font-bold tracking-tight text-[#123B70]">
+            <h1 className="mt-3 text-2xl font-bold tracking-tight text-[#123B70]">
               Sign In to MADEASI
             </h1>
             <p className="mt-1 text-xs text-slate-500">
@@ -66,9 +66,10 @@ function Login() {
             </p>
           </div>
 
-          <div className="mt-6 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+          <div className="mt-5 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
             <button
               type="button"
+              aria-pressed={accountTab === 'patient'}
               onClick={() => {
                 setAccountTab('patient')
                 setErrorMessage('')
@@ -83,6 +84,7 @@ function Login() {
             </button>
             <button
               type="button"
+              aria-pressed={accountTab === 'staff'}
               onClick={() => {
                 setAccountTab('staff')
                 setErrorMessage('')
@@ -107,7 +109,7 @@ function Login() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <form onSubmit={handleSubmit} className="mt-5 space-y-4">
             <div>
               <label
                 htmlFor="login-identifier"
@@ -121,6 +123,7 @@ function Login() {
                 <input
                   id="login-identifier"
                   type="text"
+                  autoComplete="username"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   placeholder={
@@ -136,12 +139,10 @@ function Login() {
             </div>
 
             <div>
-              <label
-                htmlFor="login-password"
-                className="block text-xs font-bold text-slate-700"
-              >
-                Password
-              </label>
+              <div className="flex items-center justify-between gap-2 text-xs font-bold">
+                <label htmlFor="login-password" className="text-slate-700">Password</label>
+                {accounts && <Link to="/forgot-password" className="text-teal-700 hover:underline">Forgot Password?</Link>}
+              </div>
               <div className="relative mt-1">
                 <PasswordInput
                   id="login-password"
@@ -157,7 +158,6 @@ function Login() {
               </div>
             </div>
 
-            {accounts && <div className="text-right"><Link to="/forgot-password" className="text-sm font-bold text-teal-700 hover:underline">Forgot Password?</Link></div>}
             <button
               type="submit"
               disabled={submitting}
@@ -174,7 +174,7 @@ function Login() {
             </button>
           </form>
 
-          <div className="mt-6 border-t border-slate-100 pt-4 text-center text-xs text-slate-600">
+          <div className="mt-5 border-t border-slate-100 pt-4 text-center text-xs text-slate-600">
             Don't have a MADEASI account yet?{' '}
             <Link to="/register" className="font-bold text-[#1685D4] hover:underline">
               Register Here

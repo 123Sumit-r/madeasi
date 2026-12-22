@@ -18,7 +18,10 @@ class RegistrationThrottle extends OncePerRequestFilter {
 
     @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                               FilterChain chain) throws ServletException, IOException {
-        if ("POST".equals(request.getMethod()) && "/api/v1/auth/register".equals(request.getServletPath())
+        if ("POST".equals(request.getMethod()) && ("/api/v1/auth/register".equals(request.getServletPath())
+                || "/api/v1/doctor-applications".equals(request.getServletPath())
+                || request.getServletPath().matches("/api/v1/doctor-applications/hospitals/[^/]+/invite")
+                || "/api/v1/hospital-applications".equals(request.getServletPath()))
                 && !operations.allow("registration-peer", request.getRemoteAddr(), 40)) {
             response.setStatus(429);
             return;

@@ -1,3 +1,4 @@
+import { beta } from '../beta/config'
 import PasswordInput from '../account/PasswordInput'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -157,7 +158,7 @@ function Register() {
                 Create Your MADEASI Account
               </h1>
               <p className="mt-1 text-xs text-slate-500">
-                Patients can register here. Staff accounts are created by a system administrator.
+                Patients can register here. {accounts && !beta && <Link to="/register/doctor" className="ml-1 font-bold text-teal-800 underline">Register as Doctor</Link>}
               </p>
 
               {error && (

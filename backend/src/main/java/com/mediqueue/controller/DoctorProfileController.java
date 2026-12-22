@@ -61,7 +61,7 @@ public class DoctorProfileController {
     public record Professional(long id, String fullName, String specialization, String qualification,
                                String medicalLicenseNo, int experienceYears, String hospital, String department,
                                BigDecimal consultationFee, BigDecimal emergencyPriorityFee,
-                               List<AppointmentType> types, Details details, String conditions, boolean demo) {}
+                               List<AppointmentType> types, Details details, String conditions, boolean demo, int duration) {}
     public record CalendarView(DoctorSchedule schedule, List<DoctorCalendar.Day> days, boolean accepting) {}
 
     private Doctor own(Principal principal) {
@@ -120,7 +120,7 @@ public class DoctorProfileController {
                 doctor.getId(), doctor.getFullName(), doctor.getSpecialization(), doctor.getQualification(),
                 doctor.getMedicalLicenseNo(), doctor.getExperienceYears(), doctor.getHospital().getName(),
                 doctor.getDepartment(), doctor.getConsultationFee(), doctor.getEmergencyPriorityFee(),
-                calendar.read(doctor.getId()).types(), info.details(), info.conditions(), info.demo()));
+                calendar.read(doctor.getId()).types(), info.details(), info.conditions(), info.demo(),doctor.getAvgConsultationMins()));
     }
 
     @GetMapping("/{id}/profile")

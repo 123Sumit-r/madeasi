@@ -30,6 +30,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/doctors")
 public class DoctorController {
 
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private com.mediqueue.security.DoctorScope scope;
     private final DoctorService doctorService;
     private final boolean local;
 
@@ -39,7 +41,7 @@ public class DoctorController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.isHospitalAdmin(authentication, #request.hospitalId())")
+    @PreAuthorize("!@environment.matchesProfiles('local') and (hasRole('SYSTEM_ADMIN') or @authz.isHospitalAdmin(authentication, #request.hospitalId()))")
     public ResponseEntity<DoctorResponse> registerDoctor(
             @Valid @RequestBody DoctorCreateRequest request) {
         Doctor doctor = new Doctor();
@@ -66,7 +68,9 @@ public class DoctorController {
         if (!local) return DoctorResponse.from(doctor);
         var auth = SecurityContextHolder.getContext().getAuthentication();
         boolean staff = auth != null && auth.getAuthorities().stream().anyMatch(a ->
-                a.getAuthority().equals("ROLE_SYSTEM_ADMIN") || a.getAuthority().equals("ROLE_HOSPITAL_ADMIN"));
+                a.getAuthority().equals("ROLE_SYSTEM_ADMIN"));
+        if (!staff && !scope.active(doctor.getId()))
+            throw new com.mediqueue.exception.ResourceNotFoundException("Doctor","id",doctor.getId());
         return DoctorResponse.from(doctor, staff);
     }
 

@@ -53,12 +53,14 @@ public class HospitalServiceImpl implements HospitalService {
     @Override
     public Hospital getHospitalById(Long id) {
         return hospitalRepository.findById(id)
+                .filter(h -> Boolean.TRUE.equals(h.getIsActive()))
                 .orElseThrow(() -> new ResourceNotFoundException("Hospital", "id", id));
     }
 
     @Override
     public Hospital getHospitalByRegistrationNumber(String registrationNumber) {
         return hospitalRepository.findByRegistrationNumber(registrationNumber)
+                .filter(h -> Boolean.TRUE.equals(h.getIsActive()))
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Hospital", "registrationNumber", registrationNumber));
     }

@@ -27,12 +27,14 @@ public class EmailVerification {
     private final AccountOperations ops;
     private final AccountMail mail;
     private final boolean beta;
+    private final boolean local;
     public record Status(boolean emailVerified,OffsetDateTime emailVerifiedAt,boolean emailVerificationRequired) {}
     private record Recipient(long id,long version) {}
 
     EmailVerification(JdbcTemplate db,TransactionTemplate tx,PatientService patients,AccountOperations ops,AccountMail mail,
                       Environment environment) {
         this.beta=environment.matchesProfiles("beta");
+        this.local=environment.matchesProfiles("local & !beta");
         this.db=db; this.tx=tx; this.patients=patients; this.ops=ops; this.mail=mail;
     }
 
@@ -56,6 +58,10 @@ public class EmailVerification {
             p.setBloodGroup(profile.bloodGroup());
         }
         patients.createPatient(p,user.getId());
+        verifyAfterCommit(email);
+    }
+
+    public void verifyAfterCommit(String email) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization(){
             @Override public void afterCommit() { queue(email,false); }
         });
@@ -66,8 +72,44 @@ public class EmailVerification {
                 select email_verified_at,role from users where lower(email)=lower(?) and is_active
                 """,(rs,i)->{
             var at=rs.getObject(1,OffsetDateTime.class);
-            return new Status(at!=null,at,at==null && "PATIENT".equals(rs.getString(2)));
+            String role=rs.getString(2);
+            return new Status(at!=null,at,at==null && ("PATIENT".equals(role) ||
+                    (local && "DOCTOR".equals(role) && doctorApplicant(email)) ||
+                    (local && "HOSPITAL_ADMIN".equals(role) && applicant(email))));
         },email);
+    }
+
+    private boolean doctorApplicant(String email) {
+        return Boolean.TRUE.equals(db.queryForObject("""
+            select exists(select from doctor_applications a join users u on u.id=a.user_id
+                where lower(u.email)=lower(?))
+            """,Boolean.class,email));
+    }
+
+    public boolean doctorAccess(String email,String path) {
+        if (!local) return true;
+        if (status(email).emailVerificationRequired()) return false;
+        if (path.startsWith("/api/v1/doctor-applications/")) return true;
+        return Boolean.TRUE.equals(db.queryForObject("""
+            select exists(select from operational_doctors d join users u on u.id=d.user_id where lower(u.email)=lower(?))
+            """,Boolean.class,email));
+    }
+
+    private boolean applicant(String email) {
+        return Boolean.TRUE.equals(db.queryForObject("""
+            select exists(select from hospitals h join users u on u.id=h.admin_user_id
+                where lower(u.email)=lower(?) and h.application_status is not null)
+            """,Boolean.class,email));
+    }
+
+    public boolean hospitalAccess(String email, String path) {
+        if (!local || !applicant(email)) return true;
+        if (!status(email).emailVerified()) return false;
+        if (path.startsWith("/api/v1/hospital-applications/")) return true;
+        return Boolean.TRUE.equals(db.queryForObject("""
+            select exists(select from hospitals h join users u on u.id=h.admin_user_id
+                where lower(u.email)=lower(?) and h.application_status='APPROVED' and h.is_active)
+            """,Boolean.class,email));
     }
 
     Map<Long,Boolean> overview(List<Long> ids) {

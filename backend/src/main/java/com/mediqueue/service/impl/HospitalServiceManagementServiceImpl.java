@@ -53,11 +53,13 @@ public class HospitalServiceManagementServiceImpl implements HospitalServiceMana
     @Override
     public HospitalService getServiceById(Long id) {
         return hospitalServiceRepository.findById(id)
+                .filter(s -> Boolean.TRUE.equals(s.getHospital().getIsActive()))
                 .orElseThrow(() -> new ResourceNotFoundException("HospitalService", "id", id));
     }
 
     @Override
     public HospitalService getServiceByHospitalAndName(Long hospitalId, String serviceName) {
+        requireActive(hospitalId);
         return hospitalServiceRepository.findByHospitalIdAndServiceNameIgnoreCase(hospitalId, serviceName)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "HospitalService", "serviceName", serviceName));
@@ -65,11 +67,13 @@ public class HospitalServiceManagementServiceImpl implements HospitalServiceMana
 
     @Override
     public List<HospitalService> getAvailableServicesByHospital(Long hospitalId) {
+        requireActive(hospitalId);
         return hospitalServiceRepository.findByHospitalIdAndIsAvailableTrueOrderByServiceNameAsc(hospitalId);
     }
 
     @Override
     public Page<HospitalService> getServicesByHospital(Long hospitalId, Pageable pageable) {
+        requireActive(hospitalId);
         return hospitalServiceRepository.findByHospitalId(hospitalId, pageable);
     }
 
@@ -78,8 +82,14 @@ public class HospitalServiceManagementServiceImpl implements HospitalServiceMana
             Long hospitalId,
             String department,
             Pageable pageable) {
+        requireActive(hospitalId);
         return hospitalServiceRepository.findByHospitalIdAndDepartmentIgnoreCaseAndIsAvailableTrue(
                 hospitalId, department, pageable);
+    }
+
+    private void requireActive(Long id) {
+        hospitalRepository.findById(id).filter(Hospital::getIsActive)
+                .orElseThrow(() -> new ResourceNotFoundException("Hospital","id",id));
     }
 
     @Override

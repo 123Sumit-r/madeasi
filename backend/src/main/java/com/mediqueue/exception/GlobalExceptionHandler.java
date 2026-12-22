@@ -20,6 +20,15 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    @ExceptionHandler(org.springframework.web.multipart.MultipartException.class)
+    public ResponseEntity<ApiErrorResponse> invalidUpload(HttpServletRequest request) {
+        return buildResponse(HttpStatus.BAD_REQUEST, "Invalid upload. Maximum 5 MB per file.", request.getRequestURI(), null);
+    }
+
+    @ExceptionHandler(org.springframework.web.multipart.support.MissingServletRequestPartException.class)
+    public ResponseEntity<ApiErrorResponse> missingPart(HttpServletRequest request) {
+        return buildResponse(HttpStatus.BAD_REQUEST, "Application information is required.", request.getRequestURI(), null);
+    }
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ApiErrorResponse> handleResourceNotFound(

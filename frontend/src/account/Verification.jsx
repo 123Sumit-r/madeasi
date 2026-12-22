@@ -38,7 +38,7 @@ export function Pending() {
   }
   return <AccountCard title="Verification pending" signOut>
     <p>Open the inbox for <strong className="wrap-anywhere">{user?.email}</strong>. Choose the newest MADEASI verification message, open its link and confirm with the matching login.</p>
-    <p>The link lasts 24 hours. You’ll need to verify before booking or viewing patient information.</p>
+    <p>The link lasts 24 hours. {user?.role==='DOCTOR'?'Verify your email to submit credentials and select a hospital.':user?.role==='HOSPITAL_ADMIN'?'Verify your email to track your hospital application and enable review.':'You’ll need to verify before booking or viewing patient information.'}</p>
     <button className={actionStyle} disabled={busy||seconds>0} onClick={resend}>
       {busy?<Loader2 className="animate-spin"/>:seconds?'Resend in '+seconds+'s':'Resend verification'}
     </button>

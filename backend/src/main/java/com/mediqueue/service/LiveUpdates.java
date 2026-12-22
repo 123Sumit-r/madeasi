@@ -24,6 +24,17 @@ public class LiveUpdates {
 
     record Change(long doctor, LocalDate day, LocalDate previous, Long appointment, boolean availability) {}
 
+    record HospitalChange(long hospital,long owner,boolean directory) {}
+
+    @TransactionalEventListener
+    public void hospitalChanged(HospitalChange change) {
+        broker.convertAndSendToUser("HOSPITAL_ADMIN-"+change.owner,"/queue/dashboard","sync");
+        if (change.directory) {
+            broker.convertAndSend("/topic/calendar/"+change.hospital,"sync");
+            broker.convertAndSend("/topic/directory","sync");
+        }
+    }
+
     public void appointment(Appointment visit, LocalDate previous, boolean availability) {
         events.publishEvent(new Change(visit.getDoctor().getId(), visit.getAppointmentDate(), previous,
                 visit.getId(), availability));

@@ -82,7 +82,7 @@ public class UserController {
     }
 
     @GetMapping
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or (hasRole('HOSPITAL_ADMIN') and #role.name() == 'DOCTOR')")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or (!@environment.matchesProfiles('local') and hasRole('HOSPITAL_ADMIN') and #role.name() == 'DOCTOR')")
     public ResponseEntity<PagedResponse<UserResponse>> getUsersByRole(
             @RequestParam UserRole role,
             @RequestParam(defaultValue = "true") boolean activeOnly,

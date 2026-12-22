@@ -42,6 +42,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class AccessControlService {
 
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private DoctorScope doctorScope;
+
+    private Optional<Doctor> currentDoctor(Long user) {
+        return doctorScope==null ? doctorRepository.findByUserId(user) : doctorScope.selected(user);
+    }
+
     private final UserRepository userRepository;
     private final PatientRepository patientRepository;
     private final DoctorRepository doctorRepository;
@@ -149,7 +156,7 @@ public class AccessControlService {
             return false;
         }
         Long userId = currentUser.get().getId();
-        Optional<Doctor> doctor = doctorRepository.findByUserId(userId);
+        Optional<Doctor> doctor = currentDoctor(userId);
         if (doctor.isPresent() && doctor.get().getHospital() != null) {
             return hasConsent(patientId, doctor.get().getHospital().getId(), auth, scope)
                     || (summary && appointmentRepository.existsByPatientIdAndDoctorIdAndStatusIn(
@@ -193,7 +200,7 @@ public class AccessControlService {
             return false;
         }
         return doctorRepository.findById(doctorId)
-                .map(doc -> matchesEmail(doc.getUser(), email))
+                .map(doc -> matchesEmail(doc.getUser(), email) && (doctorScope==null || doctorScope.active(doctorId)))
                 .orElse(false);
     }
 
@@ -216,6 +223,7 @@ public class AccessControlService {
         }
         String email = emailOf(auth);
         return doctorId != null && hospitalId != null && email != null && hasRole(auth, "ROLE_DOCTOR")
+                && (doctorScope==null || doctorScope.active(doctorId))
                 && doctorRepository.existsByIdAndHospitalIdAndUserEmailIgnoreCase(doctorId, hospitalId, email);
     }
 
@@ -228,7 +236,7 @@ public class AccessControlService {
             return false;
         }
         return userRepository.findByEmailIgnoreCase(email)
-                .flatMap(u -> doctorRepository.findByUserId(u.getId()))
+                .flatMap(u -> currentDoctor(u.getId()))
                 .map(doc -> doc.getHospital() != null && hospitalId.equals(doc.getHospital().getId()))
                 .orElse(false);
     }
@@ -255,7 +263,7 @@ public class AccessControlService {
             return false;
         }
         return hospitalRepository.findById(hospitalId)
-                .map(h -> matchesEmail(h.getAdminUser(), email))
+                .map(h -> Boolean.TRUE.equals(h.getIsActive()) && matchesEmail(h.getAdminUser(), email))
                 .orElse(false);
     }
 

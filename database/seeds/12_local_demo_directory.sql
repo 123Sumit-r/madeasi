@@ -65,7 +65,7 @@ BEGIN
                 qualification,experience_years,consultation_fee,avg_consultation_mins,is_demo,conditions_treated)
             VALUES(staff,facility,staff_code,'Dr '||names[(site.n-1)*3+specialty.n]||' (Demo)',specialty.spec,
                 specialty.dept,specialty.degree,4+site.n+specialty.n,300+100*specialty.n+25*site.n,30,true,specialty.conditions)
-            ON CONFLICT (medical_license_no) DO NOTHING;
+            ON CONFLICT DO NOTHING;
             SELECT id INTO STRICT provider FROM doctors WHERE medical_license_no=staff_code AND is_demo
                 AND user_id=staff AND hospital_id=facility;
             SELECT jsonb_agg(jsonb_build_object('day',day,'hours',jsonb_build_object('start',specialty.starts,

@@ -23,6 +23,9 @@ public class DoctorServiceImpl implements DoctorService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.mediqueue.service.LiveUpdates live;
 
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private com.mediqueue.security.DoctorScope scope;
+
     private final DoctorRepository doctorRepository;
     private final UserRepository userRepository;
     private final HospitalRepository hospitalRepository;
@@ -72,7 +75,7 @@ public class DoctorServiceImpl implements DoctorService {
 
     @Override
     public Doctor getDoctorByUserId(Long userId) {
-        return doctorRepository.findByUserId(userId)
+        return (scope==null ? doctorRepository.findByUserId(userId) : scope.selected(userId))
                 .orElseThrow(() -> new ResourceNotFoundException("Doctor", "userId", userId));
     }
 
@@ -85,11 +88,13 @@ public class DoctorServiceImpl implements DoctorService {
 
     @Override
     public Page<Doctor> getDoctorsByHospital(Long hospitalId, Pageable pageable) {
+        if (scope!=null) return doctorRepository.directory(hospitalId,null,null,false,pageable);
         return doctorRepository.findByHospitalId(hospitalId, pageable);
     }
 
     @Override
     public List<Doctor> getAvailableDoctorsByHospital(Long hospitalId) {
+        if (scope!=null) return doctorRepository.directory(hospitalId,null,null,true,Pageable.unpaged()).getContent();
         return doctorRepository.findByHospitalIdAndIsAvailableTrueOrderByFullNameAsc(hospitalId);
     }
 
@@ -98,6 +103,7 @@ public class DoctorServiceImpl implements DoctorService {
             Long hospitalId,
             String department,
             Pageable pageable) {
+        if (scope!=null) return doctorRepository.directory(hospitalId,department,null,true,pageable);
         return doctorRepository.findByHospitalIdAndDepartmentIgnoreCaseAndIsAvailableTrue(
                 hospitalId, department, pageable);
     }
@@ -106,6 +112,7 @@ public class DoctorServiceImpl implements DoctorService {
     public Page<Doctor> searchAvailableDoctorsBySpecialization(
             String specialization,
             Pageable pageable) {
+        if (scope!=null) return doctorRepository.directory(null,null,specialization,true,pageable);
         return doctorRepository.findBySpecializationContainingIgnoreCaseAndIsAvailableTrue(
                 specialization, pageable);
     }

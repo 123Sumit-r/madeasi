@@ -5,6 +5,8 @@ import { useAuth } from '../../context/useAuth'
 import { beta } from '../../beta/config'
 import { FeedbackAdmin } from '../../beta/Feedback'
 import { accounts } from '../../account/policy'
+import { DoctorReviews } from '../../account/DoctorApplications'
+import { HospitalReviews } from '../../account/HospitalApplications'
 import {
   loadSystemAdminData,
   updateUserActiveStatus,
@@ -104,6 +106,8 @@ function SystemAdminDashboard() {
           </div>
 
           {beta && <FeedbackAdmin />}
+          {accounts && !beta && <DoctorReviews />}
+          {accounts && !beta && <HospitalReviews />}
           {error && (
             <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
               {error}

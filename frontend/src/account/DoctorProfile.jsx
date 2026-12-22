@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Camera, LockKeyhole, Stethoscope } from 'lucide-react'
 import { apiRequest } from '../services/apiClient'
 import { completion, control, panel, primary, secondary, visitNames } from './doctor'
@@ -31,7 +32,7 @@ export function ProfessionalCard({ profile: p, children }) {
     {p.details.biography && <p className="whitespace-pre-wrap">{p.details.biography}</p>}
     {p.conditions && <p><strong>Conditions treated</strong> · {p.conditions}</p>}
     {p.details.languages && <p>Languages · {p.details.languages}</p>}
-    <p className="font-semibold">Consultation ₹{p.consultationFee}
+    <p className="font-semibold">Consultation ₹{p.consultationFee} {p.duration && <span> / {p.duration} min</span>}
       {p.types.includes('EMERGENCY_PRIORITY') && <span> · Emergency priority fee ₹{p.emergencyPriorityFee}</span>}</p>
   </div>
 }
@@ -47,7 +48,7 @@ export default function DoctorProfile() {
   useEffect(() => {
     let active = true
     apiRequest(path).then(p => { if (active) setProfile(p) })
-      .catch(e => { if (active) setError(e.status === 404 ? 'No doctor profile linked to this account.' : 'Could not load profile.') })
+      .catch(e => { if (active) setError(e.status === 403 ? 'Profile and calendar access requires an active hospital and professional approval.' : e.status === 404 ? 'No doctor profile linked to this account.' : 'Could not load profile.') })
     return () => { active = false }
   }, [retry])
 
@@ -87,7 +88,7 @@ export default function DoctorProfile() {
     } finally { setBusy(false) }
   }
 
-  if (!profile) return error ? <div role="alert">{error} <button className={secondary}
+  if (!profile) return error ? <div role="alert">{error} <Link className="mr-3 font-bold underline" to="/dashboard/doctor">Check application</Link> <button className={secondary}
     onClick={() => { setError(''); setRetry(retry + 1) }}>Retry</button></div> : <p role="status">Loading doctor profile…</p>
   const p = profile
   const percent = completion(p)
@@ -130,7 +131,7 @@ export default function DoctorProfile() {
           </div>
         </fieldset>
       </form> : <div className="space-y-2 text-slate-700">
-        <p><strong>Consultation ₹{p.consultationFee}</strong> · {p.types.map(t => visitNames[t]).join(' · ')}</p>
+        <p><strong>Consultation ₹{p.consultationFee} {p.duration && <span> / {p.duration} min</span>}</strong> · {p.types.map(t => visitNames[t]).join(' · ')}</p>
         <p>Languages · {p.details.languages || 'Add the languages you speak'}</p>
         <p className="whitespace-pre-wrap">{p.details.biography || 'Add a short introduction for patients.'}</p>
       </div>}

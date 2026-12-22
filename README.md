@@ -1,5 +1,9 @@
 # MADEASI
 
+For V1.2 Day 20, open [Register as Doctor](http://localhost:5173/register/doctor). Hospital administrators can invite new doctors from **Doctors Management** after hospital approval. See [setup, verification results and screenshots](docs/day-20/REPORT.md), [migration 14](DATABASE_MIGRATION_GUIDE.md) and the [API reference](API_ENDPOINTS.md).
+
+For Day 19, open [Register Your Hospital](http://localhost:5173/register/hospital) in the original local app. See the [hospital onboarding guide, test results and screenshots](docs/day-19/REPORT.md), [local migration 13](DATABASE_MIGRATION_GUIDE.md) and [API reference](API_ENDPOINTS.md).
+
 ## Original local application with V1.1 authentication
 
 Run `.\start-madeasi.cmd` from `C:\mediqueue` to start or restart [MADEASI](http://localhost:5173) with Resend for the approved Gmail account. [Local setup and migration 07](LOCAL_AUTHENTICATION.md) cover the original `mediqueue_db` database and explicit test modes. Docker Beta on port 18113 is separate.

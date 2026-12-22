@@ -28,6 +28,7 @@ export function storeToken(token) {
       sessionStorage.setItem(TOKEN_STORAGE_KEY, token)
     } else {
       sessionStorage.removeItem(TOKEN_STORAGE_KEY)
+      sessionStorage.removeItem('doctorSite')
     }
   } catch {
     // Ignore storage errors in restricted environments
@@ -77,10 +78,13 @@ export async function apiRequest(path, options = {}) {
     Accept: 'application/json',
   }
 
-  if (body !== undefined) {
+  const multipart = typeof FormData !== 'undefined' && body instanceof FormData
+  if (body !== undefined && !multipart) {
     headers['Content-Type'] = 'application/json'
   }
   if (!skipAuth && token) {
+    const site=typeof sessionStorage!=='undefined' && sessionStorage.getItem('doctorSite')
+    if(site)headers['X-Doctor-Site']=site
     headers.Authorization = `Bearer ${token}`
   }
 
@@ -88,7 +92,7 @@ export async function apiRequest(path, options = {}) {
   const response = await fetch(`${getApiBaseUrl()}${normalizedPath}`, {
     method,
     headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: multipart ? body : body !== undefined ? JSON.stringify(body) : undefined,
   })
 
   const contentType = response.headers.get('content-type') || ''
@@ -103,5 +107,5 @@ export async function apiRequest(path, options = {}) {
     throw new ApiError(message, response.status, payload?.validationErrors || null)
   }
 
-  return payload
+  return options.download ? response.blob() : payload
 }

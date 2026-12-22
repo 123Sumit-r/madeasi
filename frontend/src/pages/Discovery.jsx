@@ -63,11 +63,13 @@ function Hospital({ hospital: h, details=false }) {
       <p className="flex gap-2"><MapPin size={16} className="mt-0.5 shrink-0"/>{h.address}, {h.city}{h.city !== h.state && ', ' + h.state} {h.pincode}</p>
       <p>{h.phone} · {h.email || 'Email not listed'}</p>
       {h.openingHours && <p>Opening hours · {h.openingHours}</p>}
+      {details && <><p>{h.description}</p><p>{h.website}</p></>}
     </div>
     <dl className="space-y-1">
       <dt className="font-bold text-[#123B70]">Departments</dt><dd>{tidy(h.departments)}</dd>
       {!!h.facilities.length && <><dt className="pt-2 font-bold text-[#123B70]">Facilities</dt><dd>{tidy(h.facilities)}</dd></>}
       <dd className="pt-1 font-bold text-teal-700">{h.doctorCount} registered {h.doctorCount === 1 ? 'doctor' : 'doctors'}</dd>
+      {!h.doctorCount && <dd className="mt-2 text-sm">No active doctors yet. Appointment booking is unavailable.</dd>}
     </dl>
     {details && <div className="rounded-xl bg-slate-50 p-3">
       <h3 className="font-bold text-[#123B70]">Specializations</h3><p>{tidy(h.specializations)}</p>
@@ -75,7 +77,8 @@ function Hospital({ hospital: h, details=false }) {
     </div>}
     {!details && <div className="mt-auto flex flex-wrap gap-2">
       <Link className={secondary + ' grow text-center'} to={'/search/hospitals/'+h.id} state={{fromResults:true}}>View Hospital</Link>
-      <Link className={primary + ' grow text-center'} to={'/search/hospitals/'+h.id+'#doctors'} state={{fromResults:true}}>Find Doctors</Link>
+      {h.doctorCount ? <Link className={primary + ' grow text-center'} to={'/search/hospitals/'+h.id+'#doctors'} state={{fromResults:true}}>Find Doctors</Link>
+        : <button disabled className={primary + ' grow opacity-50'}>Book Appointment</button>}
     </div>}
   </article>
 }

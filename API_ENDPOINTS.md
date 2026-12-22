@@ -1,5 +1,50 @@
 # MADEASI / MediQueue — REST API Endpoints Reference
 
+## Day 20 · Doctor applications on local MADEASI
+
+Use `/api/v1/doctor-applications` with a bearer session except for new registration. Application IDs are **user IDs**. Doctor IDs identify a single hospital listing and are still used by appointments and queues. Request models are defined in [DoctorApplicationController](backend/src/main/java/com/mediqueue/controller/DoctorApplicationController.java).
+
+| Method and suffix | Access | Result |
+| --- | --- | --- |
+| POST | Public | JSON name, email, mobile, password, confirmation and optional invitation token. Creates a DOCTOR draft, returns 201. |
+| GET /mine | Email-confirmed doctor | Own application, invitation context, site settings, evidence metadata and history. Legacy accounts have sites without an application. |
+| GET /hospitals?q= | Email-confirmed doctor | Up to 50 active approved facilities matching a name or location. |
+| PUT /mine?revision=N | Email-confirmed doctor | Multipart submission, correction or re-verification. Send JSON part `details` and individual files. |
+| POST /sites | Applicant | Request another hospital with a separate calendar and fee. |
+| GET /documents/{id} | Owner or System Admin | Audited no-store attachment with generated filename. |
+| POST /hospitals/{hospital}/invite | Approved hospital owner | Name, email, specialization, department and optional message. Sends a single-use 48-hour link via the configured provider. No secret returned. |
+| GET /hospitals/{hospital} | Approved hospital owner | Roster, invitation summaries and visits affected by deactivation. |
+| PUT /hospitals/{hospital}/{doctor} | Approved hospital owner | JSON revision, status, reason, department, fee and optional schedule. Use ACTIVE, REJECTED, SETTINGS or INACTIVE. |
+| POST /hospitals/{hospital}/{doctor}/visits/{visit}/cancel | Approved hospital owner | Inactive listing only. Association revision and patient-facing reason required. |
+| GET ?q=&specialization=&city=&hospital=&status=&page= | System Admin | 25 per page, zero-based. Search by name or registration number. |
+| GET /{id} | System Admin | Application details, professional history, sites and evidence versions. |
+| POST /{id}/decision | System Admin | JSON status, revision and required reason. Review transitions are listed in the [report](docs/day-20/REPORT.md). |
+
+Initial submission requires `site` with hospitalId, department, fee and a [DoctorSchedule](backend/src/main/java/com/mediqueue/dto/DoctorSchedule.java) at revision 0. Omit site on corrections. Upload keys are registration, degree, specialty, experience, support1 and support2. The first two are required. Additional specializations require specialty evidence. Use PDF, JPG or PNG up to 5 MiB per file within the 31 MiB request limit. Optional photo is a JPG or PNG data URL of up to 1 MiB decoded, processed separately. Older document versions remain private.
+
+Use `X-Doctor-Site` with an operational doctor ID for the working hospital on existing doctor reads and writes. Omitting it selects the first operational listing owned by the authenticated doctor. Local direct provisioning via `POST /doctors` is closed. The existing login, verification, appointment, queue and live endpoints remain in use. Validation and stale decisions return 400, unauthorized requests 401 or 403, duplicates and schedule conflicts 409. Registration and invitation share a per-peer limit of 40 attempts per 15 minutes (429).
+
+## Day 19 · Local hospital applications
+
+The original local `accounts` profile uses the following paths under `/api/v1/hospital-applications`. Use a bearer token except for account creation. An email confirmation is required before application access. The owner is always inferred from the authenticated account.
+
+| Method and suffix | Access | Behavior |
+| --- | --- | --- |
+| POST `?draft=false` | Public, rate limited | Multipart registration. Returns 201. Use `draft=true` to defer the three files. Sign in and use the existing email verification flow. |
+| GET `/mine` | Hospital Admin | Own details, document metadata, timeline and ten latest application notices. An empty object identifies a legacy administrator. |
+| PUT `/mine?revision=N` | Owner | Submit a draft, resubmit corrections with optional replacement files, or edit approved contact, description, emergency service and opening hours. Send the full details part. |
+| GET `?status=&city=&name=` | System Admin | List applications ordered by status update. Name and city are case-insensitive substrings. Omit status for all. |
+| GET `/{id}` | System Admin | Read details, verification state, documents, open visits and reviewer history. |
+| GET `/{id}/documents/{kind}` | Owner or System Admin | Audited attachment download with original media type and generated filename. No public links. |
+| POST `/{id}/decision` | System Admin | JSON with `status`, `revision` and required `reason` up to 1,000 characters. |
+| POST `/{id}/visits/{visit}/cancel` | System Admin | Suspended hospital only. JSON with `revision` and required patient-facing `reason` up to 500 characters. Preserves the visit and marks it cancelled. |
+
+Multipart parts `details` and (on registration only) `account` use `application/json`. See the [validated request records](backend/src/main/java/com/mediqueue/controller/HospitalApplicationController.java). The three required file keys are `certificate`, `licence`, `authorization`. Optional keys are `support1`, `support2`, `support3`. Each accepts one static PDF, JPG or PNG up to 5 MiB. Total multipart limit is 31 MiB. Existing files remain unless replaced.
+
+Read the latest revision before writes. Invalid state, missing reason or stale revision returns 400. Unauthorized access returns 401 or 403. Inactive directory records return 404. Duplicates return 409. Registration shares the original 40 attempts per peer per 15 minutes and returns 429 when exhausted.
+
+**Local overrides to the general reference below.** Direct staff provisioning via `POST /hospitals`, lookup by registration number and global doctor-account listing require System Admin. Public directory projections omit administrator IDs and registration identifiers. Hospital Admins use the owner list and associated doctors. Unapproved applicants cannot use operational APIs. Local hospital administrators cannot create arbitrary notifications or update delivery status for another account. Application notification types are reserved. The audit API requires System Admin. Patient hospital results include description and website. See the [workflow and tests](docs/day-19/REPORT.md).
+
 ## Local patient discovery and booking
 
 These patient-only reads use JWT and the original database.

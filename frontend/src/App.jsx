@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react'
+import { lazy, Suspense, useLayoutEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -7,12 +7,14 @@ import Login from './pages/Login'
 import Register from './pages/Register'
 import Profile from './pages/Profile'
 import Dashboard from './pages/Dashboard'
-import PatientDashboard from './pages/dashboards/PatientDashboard'
+const PatientDashboard=lazy(()=>import('./pages/dashboards/PatientDashboard'))
 import Discovery, { HospitalDetails } from './pages/Discovery'
 import DoctorVisit from './pages/DoctorVisit'
-import DoctorDashboard from './pages/dashboards/DoctorDashboard'
-import HospitalAdminDashboard from './pages/dashboards/HospitalAdminDashboard'
-import SystemAdminDashboard from './pages/dashboards/SystemAdminDashboard'
+const DoctorDashboard=lazy(()=>import('./pages/dashboards/DoctorDashboard'))
+const HospitalAdminDashboard=lazy(()=>import('./pages/dashboards/HospitalAdminDashboard'))
+import { DoctorRegistration } from './account/DoctorApplications'
+import { HospitalRegistration } from './account/HospitalApplications'
+const SystemAdminDashboard=lazy(()=>import('./pages/dashboards/SystemAdminDashboard'))
 import NotFound from './pages/NotFound'
 import { beta } from './beta/config'
 import { Banner, DemoRegister, Welcome } from './beta/Welcome'
@@ -23,7 +25,7 @@ import { Pending, VerifyEmail, EmailVerified } from './account/Verification'
 
 // Opening a second link on the same route may only change the URL fragment.
 // Keep the token in this route's memory and reset all form state when it changes.
-function AccountLink({reset = false}) {
+function AccountLink({reset = false,doctor=false}) {
   const [link, setLink] = useState({token:'', revision:0})
   useLayoutEffect(() => {
     function readLink() {
@@ -35,6 +37,7 @@ function AccountLink({reset = false}) {
     window.addEventListener('hashchange', readLink)
     return () => window.removeEventListener('hashchange', readLink)
   }, [])
+  if(doctor)return <DoctorRegistration key={link.revision} token={link.token}/>
   return reset ? <Recovery key={link.revision} reset token={link.token} /> :
     <VerifyEmail key={link.revision} token={link.token} />
 }
@@ -44,6 +47,7 @@ function App() {
     <AuthProvider>
       <BrowserRouter>
         {beta && <Banner />}
+        <Suspense fallback={<p role="status" className="p-6">Loading MADEASI...</p>}>
         <Routes>
           <Route path="/" element={beta ? <Welcome /> : <Home />} />
           {beta && <Route path="/feedback" element={<ProtectedRoute><Feedback /></ProtectedRoute>} />}
@@ -54,6 +58,8 @@ function App() {
           {accounts && <Route path="/verify-email" element={<AccountLink key="verify" />} />}
           {accounts && <Route path="/email-verified" element={<ProtectedRoute><EmailVerified /></ProtectedRoute>} />}
           <Route path="/register" element={beta ? <DemoRegister /> : <Register />} />
+          {accounts && !beta && <Route path="/register/doctor" element={<AccountLink key="doctor" doctor/>} />}
+          {accounts && !beta && <Route path="/register/hospital" element={<HospitalRegistration />} />}
           {accounts && !beta && <Route path="/search/hospitals/:hospitalId" element={
             <ProtectedRoute allowedRoles={['PATIENT']}><HospitalDetails /></ProtectedRoute>
           }/>}
@@ -113,6 +119,7 @@ function App() {
           />
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </Suspense>
       </BrowserRouter>
     </AuthProvider>
   )

@@ -25,10 +25,14 @@ public record HospitalResponse(
         OffsetDateTime updatedAt
 ) {
     public static HospitalResponse from(Hospital hospital) {
+        return from(hospital,true);
+    }
+
+    public static HospitalResponse from(Hospital hospital,boolean staff) {
         return new HospitalResponse(
                 hospital.getId(),
-                hospital.getAdminUser() != null ? hospital.getAdminUser().getId() : null,
-                hospital.getRegistrationNumber(),
+                staff && hospital.getAdminUser() != null ? hospital.getAdminUser().getId() : null,
+                staff ? hospital.getRegistrationNumber() : null,
                 hospital.getName(),
                 hospital.getHospitalType(),
                 hospital.getEmail(),

@@ -58,8 +58,53 @@ public class DoctorCalendar {
         return rows.isEmpty() ? DoctorSchedule.defaults() : rows.getFirst();
     }
 
+    // All sites use the same ordered locks for bookings, calendar changes and activation.
+    void lockSites(long id) {
+        db.queryForList("""
+                select id from doctors where user_id=(select user_id from doctors where id=?)
+                order by id for update
+                """,Long.class,id);
+    }
+
+    static boolean overlap(DoctorSchedule.Hours a,DoctorSchedule.Hours b) {
+        return a!=null && b!=null && a.start().isBefore(b.end()) && b.start().isBefore(a.end());
+    }
+
+    static boolean conflicts(DoctorSchedule left,DoctorSchedule right) {
+        for (var a:left.week()) for (var b:right.week())
+            if (a.day()==b.day() && overlap(a.hours(),b.hours())) return true;
+        return java.util.stream.Stream.concat(left.dates().stream(),right.dates().stream())
+                .map(DoctorSchedule.ExceptionDay::date).filter(date->!date.isBefore(LocalDate.now(ZONE)))
+                .anyMatch(date->overlap(left.hours(date),right.hours(date)));
+    }
+
+    void checkSites(long id,DoctorSchedule proposed) {
+        for (var site:db.queryForList("""
+                select id,association_status from doctors where user_id=(select user_id from doctors where id=?)
+                and id<>? and association_status<>'REJECTED'
+                """,id,id)) {
+            long other=(long)site.get("id");
+            var schedule=read(other);
+            if ("ACTIVE".equals(site.get("association_status")) && conflicts(proposed,schedule))
+                throw new DuplicateResourceException("Working hours overlap another hospital.");
+            // Inactive listings can still have confirmed visits.
+            for (var visit:appointments.findByDoctorIdAndAppointmentDateGreaterThanEqualAndStatusIn(other,
+                    LocalDate.now(ZONE),List.of(AppointmentStatus.BOOKED,AppointmentStatus.WAITING,
+                    AppointmentStatus.IN_CONSULTATION,AppointmentStatus.EMERGENCY_LEAVE))) {
+                var date=visit.getAppointmentDate();
+                var hours=proposed.hours(date);
+                if (hours==null) continue;
+                var time=visit.getSlotTime();
+                if (time==null || schedule.hours(date)==null ||
+                        new Closure(date,hours.start(),hours.end()).overlaps(time,schedule.hours(date).minutes()))
+                    throw new DuplicateResourceException("A visit at another hospital conflicts on "+date);
+            }
+        }
+    }
+
     // Even a doctor without a schedule row has this lock. Read the rules only after acquiring it.
     boolean lockDoctor(long doctorId) {
+        lockSites(doctorId);
         return Boolean.TRUE.equals(db.queryForObject("select is_available from doctors where id=? for update",
                 Boolean.class, doctorId));
     }
@@ -67,7 +112,7 @@ public class DoctorCalendar {
     // Serialize moves, cancellations and queue changes before Hibernate loads a mutable appointment.
     public void lockVisit(long id) {
         // Same lock order as emergency leave confirmation and withdrawal.
-        db.queryForList("select id from doctors where id=(select doctor_id from appointments where id=?) for update",
+        db.queryForList("select id from doctors where user_id=(select d.user_id from doctors d join appointments a on a.doctor_id=d.id where a.id=?) order by id for update",
                 Long.class, id);
         db.queryForList("select id from appointments where id=? for update", Long.class, id);
     }
@@ -114,7 +159,6 @@ public class DoctorCalendar {
     public void checkBooking(long doctorId, long hospitalId, Appointment appointment, LocalDate date, LocalTime time) {
         if (!lockDoctor(doctorId)) throw new InvalidOperationException("Doctor is unavailable.");
         // Keep the registration active until commit, including on a reschedule.
-        // Existing reservations can still be moved if the directory hides a provider.
         if (db.queryForList("""
                 select d.id from doctors d join users u on u.id=d.user_id
                 join hospitals h on h.id=d.hospital_id
@@ -122,6 +166,7 @@ public class DoctorCalendar {
                 for share of u,h
                 """, Long.class, doctorId, hospitalId).isEmpty())
             throw new InvalidOperationException("Doctor or hospital is no longer active.");
+        requireListed(doctorId);
         var periods = closures(doctorId, date);
         var schedule = effective(read(doctorId), periods);
         var hours = schedule.hours(date);
@@ -129,6 +174,9 @@ public class DoctorCalendar {
             throw new InvalidOperationException("This visit type is no longer offered.");
         if (hours == null) throw new InvalidOperationException("Doctor is unavailable on " + date);
         if (time == null) {
+            if (Boolean.TRUE.equals(db.queryForObject("""
+                    select exists(select from doctors d join doctor_applications a on a.user_id=d.user_id where d.id=?)
+                    """,Boolean.class,doctorId))) throw new InvalidOperationException("Choose an available slot.");
             if (periods.stream().anyMatch(c -> c.overlaps(LocalTime.now(ZONE), 1)))
                 throw new InvalidOperationException("Doctor is on emergency leave.");
             var auth = SecurityContextHolder.getContext().getAuthentication();
@@ -145,6 +193,7 @@ public class DoctorCalendar {
     public DoctorSchedule save(long doctorId, DoctorSchedule proposed) {
         proposed.validate();
         lockDoctor(doctorId);
+        checkSites(doctorId,proposed);
         var current = read(doctorId);
         if (current.revision() != proposed.revision())
             throw new DuplicateResourceException("Your schedule changed elsewhere. Reload before editing.");
@@ -169,6 +218,8 @@ public class DoctorCalendar {
                 insert into doctor_profile_details(doctor_id, schedule) values (?, cast(? as jsonb))
                 on conflict (doctor_id) do update set schedule = excluded.schedule
                 """, doctorId, json.writeValueAsString(next));
+        if (!next.week().isEmpty()) db.update("update doctors set avg_consultation_mins=? where id=?",
+                next.week().getFirst().hours().minutes(),doctorId);
         live.doctor(doctorId, null, true);
         return next;
     }

@@ -7,15 +7,15 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HexFormat;
 
-final class ActionTokens {
+public final class ActionTokens {
     private static final SecureRandom RANDOM=new SecureRandom();
     private ActionTokens() {}
-    static String issue() {
+    public static String issue() {
         byte[] random=new byte[32];
         RANDOM.nextBytes(random);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(random);
     }
-    static String digest(String value) {
+    public static String digest(String value) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                     .digest(value.getBytes(StandardCharsets.UTF_8)));

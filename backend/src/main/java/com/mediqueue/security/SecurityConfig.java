@@ -51,14 +51,14 @@ public class SecurityConfig {
                         .requestMatchers(request -> environment.matchesProfiles("local & !beta")
                                 && "GET".equals(request.getMethod()) && "/api/live".equals(request.getServletPath()))
                         .permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login",
+                        .requestMatchers(HttpMethod.POST, "/api/v1/doctor-applications", "/api/v1/hospital-applications", "/api/v1/auth/register", "/api/v1/auth/login",
                                 "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password",
                                 "/api/v1/auth/resend-verification")
                         .permitAll()
                         .requestMatchers("/actuator/health", "/error")
                         .permitAll()
                         .requestMatchers("/api/v1/audit-logs/**")
-                        .hasAnyRole("SYSTEM_ADMIN", "HOSPITAL_ADMIN")
+                        .hasRole("SYSTEM_ADMIN")
                         .requestMatchers(HttpMethod.GET,"/api/v1/auth/me","/api/v1/auth/verification-status")
                         .authenticated()
                         .requestMatchers(HttpMethod.POST,"/api/v1/auth/verify-email").authenticated()
@@ -70,6 +70,14 @@ public class SecurityConfig {
                             if (allowed && verification!=null && auth.getAuthorities().stream()
                                     .anyMatch(a->a.getAuthority().equals("ROLE_PATIENT"))) {
                                 allowed=verification.status(auth.getName()).emailVerified();
+                            }
+                            if (allowed && verification!=null && auth.getAuthorities().stream()
+                                    .anyMatch(a->a.getAuthority().equals("ROLE_HOSPITAL_ADMIN"))) {
+                                allowed=verification.hospitalAccess(auth.getName(),context.getRequest().getServletPath());
+                            }
+                            if (allowed && verification!=null && auth.getAuthorities().stream()
+                                    .anyMatch(a->a.getAuthority().equals("ROLE_DOCTOR"))) {
+                                allowed=verification.doctorAccess(auth.getName(),context.getRequest().getServletPath());
                             }
                             return new org.springframework.security.authorization.AuthorizationDecision(allowed);
                         })

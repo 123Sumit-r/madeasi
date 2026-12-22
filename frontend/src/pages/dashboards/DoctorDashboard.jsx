@@ -1,6 +1,7 @@
 import { beta } from '../../beta/config'
 import { accounts } from '../../account/policy'
 import { todayIST } from '../../account/doctor'
+import { DoctorAccess } from '../../account/DoctorApplications'
 import EmergencyLeave from '../../account/EmergencyLeave'
 import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
@@ -21,6 +22,11 @@ import {
 const todayIso = accounts && !beta ? todayIST : () => new Date().toISOString().split('T')[0]
 
 function DoctorDashboard() {
+  const {user}=useAuth()
+  return accounts && !beta && user?.role==='DOCTOR' ? <DoctorAccess Operations={Operations}/> : <Operations/>
+}
+
+function Operations({application}) {
   const { user, liveEnabled } = useAuth()
   const [paused, setPaused] = useState(false)
   const [savingQueue, setSavingQueue] = useState(false)
@@ -269,6 +275,7 @@ function DoctorDashboard() {
             </Link>}
           </div>
 
+          {application}
           {accounts && !beta && user?.role === 'DOCTOR' && data?.doctor &&
             <EmergencyLeave key={user.id} refreshQueue={refreshQueue}/>}
           {syncFailed && <p role="status" className="mt-4 text-sm text-amber-800">

@@ -20,6 +20,12 @@ public class AccountMail {
         this.origin = origin;
     }
 
+    public boolean doctorInvitation(String email,String token,String message) {
+        return send(email,"Doctor invitation","A hospital invited you to register with MADEASI. "
+                +"Use this email address within 48 hours. Both hospital and professional review are required. "
+                +(message==null?"":message),"Register as Doctor","/register/doctor#token="+token);
+    }
+
     boolean reset(String email, String secret) {
         return send(email, "Reset your password",
                 "Open this link on the computer running MADEASI. It works once and expires 15 minutes "

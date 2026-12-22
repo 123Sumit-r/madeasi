@@ -29,13 +29,21 @@ import org.springframework.web.bind.annotation.RestController;
 public class HospitalController {
 
     private final HospitalService hospitalService;
+    private final boolean local;
 
-    public HospitalController(HospitalService hospitalService) {
+    public HospitalController(HospitalService hospitalService,org.springframework.core.env.Environment environment) {
         this.hospitalService = hospitalService;
+        this.local=environment.matchesProfiles("local");
+    }
+
+    private HospitalResponse directory(Hospital hospital) {
+        var auth=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        return HospitalResponse.from(hospital,!local || auth.getAuthorities().stream()
+                .anyMatch(a->a.getAuthority().equals("ROLE_SYSTEM_ADMIN")));
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or (hasRole('HOSPITAL_ADMIN') and #request.adminUserId() != null and @authz.isUserSelf(authentication, #request.adminUserId()))")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or (!@environment.matchesProfiles('local') and hasRole('HOSPITAL_ADMIN') and #request.adminUserId() != null and @authz.isUserSelf(authentication, #request.adminUserId()))")
     public ResponseEntity<HospitalResponse> registerHospital(
             @Valid @RequestBody HospitalCreateRequest request) {
         Hospital hospital = new Hospital();
@@ -60,10 +68,11 @@ public class HospitalController {
 
     @GetMapping("/{id}")
     public ResponseEntity<HospitalResponse> getHospitalById(@PathVariable Long id) {
-        return ResponseEntity.ok(HospitalResponse.from(hospitalService.getHospitalById(id)));
+        return ResponseEntity.ok(directory(hospitalService.getHospitalById(id)));
     }
 
     @GetMapping("/registration/{registrationNumber}")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or !@environment.matchesProfiles('local')")
     public ResponseEntity<HospitalResponse> getHospitalByRegistrationNumber(
             @PathVariable String registrationNumber) {
         return ResponseEntity.ok(HospitalResponse.from(
@@ -86,7 +95,7 @@ public class HospitalController {
             @PathVariable String city,
             @PageableDefault(size = 20) Pageable pageable) {
         Page<Hospital> page = hospitalService.getHospitalsByCity(city, pageable);
-        return ResponseEntity.ok(PagedResponse.from(page, HospitalResponse::from));
+        return ResponseEntity.ok(PagedResponse.from(page, this::directory));
     }
 
     @GetMapping("/type/{hospitalType}")
@@ -94,14 +103,14 @@ public class HospitalController {
             @PathVariable HospitalType hospitalType,
             @PageableDefault(size = 20) Pageable pageable) {
         Page<Hospital> page = hospitalService.getHospitalsByType(hospitalType, pageable);
-        return ResponseEntity.ok(PagedResponse.from(page, HospitalResponse::from));
+        return ResponseEntity.ok(PagedResponse.from(page, this::directory));
     }
 
     @GetMapping("/emergency")
     public ResponseEntity<PagedResponse<HospitalResponse>> getEmergencyHospitals(
             @PageableDefault(size = 20) Pageable pageable) {
         Page<Hospital> page = hospitalService.getEmergencyHospitals(pageable);
-        return ResponseEntity.ok(PagedResponse.from(page, HospitalResponse::from));
+        return ResponseEntity.ok(PagedResponse.from(page, this::directory));
     }
 
     @GetMapping("/search")
@@ -109,7 +118,7 @@ public class HospitalController {
             @RequestParam String name,
             @PageableDefault(size = 20) Pageable pageable) {
         Page<Hospital> page = hospitalService.searchActiveHospitalsByName(name, pageable);
-        return ResponseEntity.ok(PagedResponse.from(page, HospitalResponse::from));
+        return ResponseEntity.ok(PagedResponse.from(page, this::directory));
     }
 
     @PatchMapping("/{id}/beds")
