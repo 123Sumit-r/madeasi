@@ -24,8 +24,8 @@ function Section({ icon: Icon, title, children, hint }) {
   </section>
 }
 
-function unpack({ patient, email, phone, emergencyRelationship, currentMedications, photo }) {
-  return { ...patient, bloodGroup: patient.bloodGroup || 'UNKNOWN', email, phone, emergencyRelationship, currentMedications, photo: photo ? 'data:image/jpeg;base64,' + photo : '' }
+function unpack({ patient, photo, ...details }) {
+  return { ...patient, ...details, bloodGroup: patient.bloodGroup || 'UNKNOWN', photo: photo ? 'data:image/jpeg;base64,' + photo : '' }
 }
 
 export default function PatientProfile({ user }) {
@@ -166,9 +166,11 @@ export default function PatientProfile({ user }) {
         {field('emergencyRelationship', 'Relationship', { ...name, maxLength: 80 })}
         {field('emergencyContactPhone', 'Emergency phone', phone)}
       </Section>
-      <Section icon={HeartPulse} title="Medical information" hint="Optional. Leave any field blank if you prefer not to share it.">
+      <Section icon={HeartPulse} title="Medical information" hint="Optional and self-reported. Your treating doctor can see these details during a consultation.">
         {field('chronicConditions', 'Existing medical conditions', notes)}
         {field('allergiesSummary', 'Known allergies', notes)}
+        {field('previousSurgeries', 'Previous surgeries', notes)}
+        {field('familyHistory', 'Family medical history', notes)}
         {field('currentMedications', 'Current medications', { ...notes, wide: true })}
       </Section>
     </fieldset>

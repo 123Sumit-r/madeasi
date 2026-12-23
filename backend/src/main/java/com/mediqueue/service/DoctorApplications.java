@@ -16,12 +16,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.multipart.MultipartFile;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 @Profile("local & accounts & !beta")
 @Transactional
 public class DoctorApplications {
     private final JdbcTemplate db;
+    private final JsonMapper json;
     private final UserService users;
     private final EmailVerification verification;
     private final DoctorCalendar calendar;
@@ -29,10 +31,11 @@ public class DoctorApplications {
     private final AppointmentService appointments;
     private final NotificationService notifications;
 
-    public DoctorApplications(JdbcTemplate db,UserService users,EmailVerification verification,
+    public DoctorApplications(JdbcTemplate db,JsonMapper json,UserService users,EmailVerification verification,
             DoctorCalendar calendar,LiveUpdates live,NotificationService notifications,AppointmentService appointments) {
         this.appointments=appointments;
         this.db=db;
+        this.json=json;
         this.users=users;
         this.verification=verification;
         this.calendar=calendar;
@@ -140,12 +143,43 @@ public class DoctorApplications {
             if (text.codePoints().noneMatch(Character::isLetter)) throw invalid("Enter descriptive professional details.");
     }
 
-    public void submit(String email,long revision,Details d,MultiValueMap<String,MultipartFile> files,byte[] photo) {
-        long id=actor(email).getId();
+    private State editable(long id,long revision,boolean submitting) {
         var state=lock(id);
         if (!state.eligible || state.revision!=revision ||
-                !Set.of(Status.DRAFT,Status.CHANGES_REQUESTED,Status.APPROVED).contains(state.status))
+                !(state.status==Status.DRAFT || state.status==Status.CHANGES_REQUESTED ||
+                        submitting && state.status==Status.APPROVED))
             throw invalid("This application is locked or changed. Refresh before submitting.");
+        return state;
+    }
+
+    private boolean invited(long id,Site site) {
+        var invited=db.queryForList("select hospital_id from doctor_invitations where accepted_by=?",Long.class,id);
+        if (!invited.isEmpty() && invited.getFirst()!=site.hospitalId()) throw denied();
+        return !invited.isEmpty();
+    }
+
+    public void saveDraft(String email,long revision,Details d) {
+        long id=actor(email).getId();
+        var state=editable(id,revision,false);
+        if (d.photo()!=null) throw invalid("Attach your photo with the final documents.");
+        validateProfessional(d);
+        if (d.site()!=null) {
+            if (state.status!=Status.DRAFT) throw invalid("Manage hospitals separately.");
+            invited(id,d.site());
+            owner(d.site().hospitalId(),null);
+            var schedule=d.site().schedule();
+            schedule.validate();
+            if (schedule.revision()!=0 || schedule.week().isEmpty()) throw invalid("Choose working days.");
+        }
+        db.update("""
+                update doctor_applications set onboarding_draft=cast(? as jsonb),revision=revision+1,updated_at=now()
+                where user_id=?
+                """,json.writeValueAsString(d),id);
+    }
+
+    public void submit(String email,long revision,Details d,MultiValueMap<String,MultipartFile> files,byte[] photo) {
+        long id=actor(email).getId();
+        var state=editable(id,revision,true);
         validateProfessional(d);
         if (Boolean.TRUE.equals(db.queryForObject("""
                 select exists(select from doctors d where not exists
@@ -154,15 +188,13 @@ public class DoctorApplications {
                      regexp_replace(upper(?),'[^A-Z0-9]','','g'))
                 """,Boolean.class,d.registration()))) throw new DuplicateResourceException("Registration already exists.");
         db.update("""
-                update doctor_applications set authority=?,registration=?,registered_year=?,additional=?,services=?
+                update doctor_applications set onboarding_draft=null,authority=?,registration=?,registered_year=?,additional=?,services=?
                 where user_id=?
                 """,d.authority().strip(),d.registration().strip(),d.year(),d.additional(),d.services(),id);
         upload(id,revision+1,files,d.additional()!=null && !d.additional().isBlank());
         if (state.status==Status.DRAFT) {
             if (d.site()==null) throw invalid("Select a hospital.");
-            var invited=db.queryForList("select hospital_id from doctor_invitations where accepted_by=?",Long.class,id);
-            if (!invited.isEmpty() && invited.getFirst()!=d.site().hospitalId()) throw denied();
-            createSite(id,d.site(),d,!invited.isEmpty());
+            createSite(id,d.site(),d,invited(id,d.site()));
         } else {
             if (d.site()!=null) throw invalid("Manage hospitals separately.");
             db.update("""
@@ -372,11 +404,26 @@ public class DoctorApplications {
         return details(id);
     }
 
-    public Map<String,Object> mine(String email) { return details(actor(email).getId()); }
+    public Map<String,Object> mine(String email) {
+        long id=actor(email).getId();
+        var result=details(id);
+        db.query("select onboarding_draft from doctor_applications where user_id=? and onboarding_draft is not null",
+                rs->{
+                    var draft=json.readValue(rs.getString(1),Details.class);
+                    result.put("draft",draft);
+                    if (draft.site()!=null) {
+                        result.put("draftHospital",db.queryForObject("select name from hospitals where id=?",
+                                String.class,draft.site().hospitalId()));
+                    }
+                },id);
+        return result;
+    }
 
     private Map<String,Object> details(long id) {
         var rows=db.queryForList("""
-                select a.*,u.email,u.phone from doctor_applications a join users u on u.id=a.user_id
+                select a.user_id,a.full_name,a.authority,a.registration,a.registered_year,a.additional,a.services,
+                a.status,a.revision,a.submitted_at,a.updated_at,u.email,u.phone
+                from doctor_applications a join users u on u.id=a.user_id
                 where a.user_id=? for share of a
                 """,id);
         var result=rows.isEmpty()?new HashMap<String,Object>():rows.getFirst();

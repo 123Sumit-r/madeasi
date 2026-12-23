@@ -93,7 +93,7 @@ export async function loadPatientDashboardData(userId, profile) {
     notifications,
   ] = await Promise.all([
     profile ? null : apiRequest(`/v1/appointments/patient/${patient.id}?size=15`),
-    apiRequest(`/v1/health-records/patient/${patient.id}?size=15`),
+    profile ? null : apiRequest(`/v1/health-records/patient/${patient.id}?size=15`),
     apiRequest(`/v1/patient-consents/patient/${patient.id}?size=15`),
     apiRequest(`/v1/payments/patient/${patient.id}?size=15`),
     apiRequest(`/v1/diagnostic-reports/patient/${patient.id}?size=15`),

@@ -27,6 +27,8 @@ public record AppointmentResponse(
         OffsetDateTime updatedAt
 ) {
     public static AppointmentResponse from(Appointment appointment) {
+        var auth=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        boolean patient=auth!=null && auth.getAuthorities().stream().anyMatch(a->a.getAuthority().equals("ROLE_PATIENT"));
         return new AppointmentResponse(
                 appointment.getId(),
                 appointment.getPatient() != null ? appointment.getPatient().getId() : null,
@@ -39,7 +41,7 @@ public record AppointmentResponse(
                 appointment.getIsEmergencyPriority(),
                 appointment.getPriorityLevel(),
                 appointment.getStatus(),
-                appointment.getChiefComplaint(),
+                patient ? appointment.getChiefComplaint() : null,
                 appointment.getEstimatedWaitMins(),
                 appointment.getCheckedInAt(),
                 appointment.getCompletedAt(),

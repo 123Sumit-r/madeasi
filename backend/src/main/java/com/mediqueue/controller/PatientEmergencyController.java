@@ -67,7 +67,8 @@ public class PatientEmergencyController {
         var current = visits.subList(0, upcoming.size());
         var affected = current.stream().filter(a -> a.status() == AppointmentStatus.EMERGENCY_LEAVE).toList();
         var notices = notifications.findByUserIdAndNotificationTypeInOrderByCreatedAtDesc(user.getId(),
-                List.of("EMERGENCY_LEAVE", "EMERGENCY_WITHDRAWN"));
+                List.of("EMERGENCY_LEAVE", "EMERGENCY_WITHDRAWN", "HISTORY_REQUEST", "VISIT_COMPLETED",
+                        "VISIT_FOLLOW_UP", "VISIT_AMENDED"));
         var unread = db.queryForObject("select count(*) from notifications where user_id=? and read_at is null",
                 Long.class, user.getId());
         // Rank only today's relevant queues. The final projection is scoped to the signed-in patient.

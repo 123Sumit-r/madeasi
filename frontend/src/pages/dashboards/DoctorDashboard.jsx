@@ -1,9 +1,10 @@
 import { beta } from '../../beta/config'
 import { accounts } from '../../account/policy'
 import { todayIST } from '../../account/doctor'
-import { DoctorAccess } from '../../account/DoctorApplications'
+import { Consultation, Amendment } from '../../account/Consultation'
+import { visitPath } from '../../account/medical'
 import EmergencyLeave from '../../account/EmergencyLeave'
-import { Link } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import Footer from '../../components/Footer'
 import Navbar from '../../components/Navbar'
@@ -22,12 +23,10 @@ import {
 const todayIso = accounts && !beta ? todayIST : () => new Date().toISOString().split('T')[0]
 
 function DoctorDashboard() {
-  const {user}=useAuth()
-  return accounts && !beta && user?.role==='DOCTOR' ? <DoctorAccess Operations={Operations}/> : <Operations/>
-}
-
-function Operations({application}) {
+  const application = useOutletContext()
   const { user, liveEnabled } = useAuth()
+  const localClinic=accounts && !beta && user?.role==='DOCTOR'
+  const [starting,setStarting]=useState(false)
   const [paused, setPaused] = useState(false)
   const [savingQueue, setSavingQueue] = useState(false)
   const [selectedDate, setSelectedDate] = useState(todayIso())
@@ -87,6 +86,8 @@ function Operations({application}) {
   }, [user?.id])
 
   const handleDateChange = async (nextDate) => {
+    if(localClinic && selectedAppointment && !window.confirm('Change date and close the workspace? Only saved changes will be kept.'))return
+    setSelectedAppointment(null)
     setSelectedDate(nextDate)
     setError('')
     try {
@@ -106,6 +107,19 @@ function Operations({application}) {
     } catch (err) {
       setError(err.message || 'Could not update appointment status')
     }
+  }
+
+  async function startVisit(appt){
+    if(starting)return
+    setStarting(true)
+    setError('')
+    setActionMessage('')
+    try{
+      await apiRequest(visitPath+appt.id+'/start',{method:'POST'})
+      await refreshQueue()
+      setSelectedAppointment(appt)
+    }catch(e){setError(e.status===403?'A verified doctor and approved hospital association are required.':e.message)}
+    finally{setStarting(false)}
   }
 
   const handleOpenConsult = async (appt) => {
@@ -208,6 +222,66 @@ function Operations({application}) {
     }
   }
 
+  const diagnosticForm=(
+                    <form onSubmit={handleOrderDiagnostic} className="space-y-3">
+                      <h3 className="text-sm font-bold text-slate-900">Order Diagnostic Test</h3>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600">
+                          Test Name
+                        </label>
+                        <input
+                          type="text"
+                          value={reportForm.testName}
+                          onChange={(e) =>
+                            setReportForm((prev) => ({ ...prev, testName: e.target.value }))
+                          }
+                          placeholder="e.g., Complete Blood Count (CBC)"
+                          className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                        />
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-600">
+                            Category
+                          </label>
+                          <select
+                            value={reportForm.testCategory}
+                            onChange={(e) =>
+                              setReportForm((prev) => ({ ...prev, testCategory: e.target.value }))
+                            }
+                            className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                          >
+                            <option value="PATHOLOGY">Pathology</option>
+                            <option value="RADIOLOGY">Radiology</option>
+                            <option value="CARDIOLOGY">Cardiology</option>
+                            <option value="MICROBIOLOGY">Microbiology</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-600">
+                            Source Type
+                          </label>
+                          <select
+                            value={reportForm.sourceType}
+                            onChange={(e) =>
+                              setReportForm((prev) => ({ ...prev, sourceType: e.target.value }))
+                            }
+                            className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                          >
+                            <option value="MANUAL_UPLOAD">In-House / Manual</option>
+                            <option value="API_INTEGRATION">External Lab API</option>
+                          </select>
+                        </div>
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={orderingReport}
+                        className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-60"
+                      >
+                        {orderingReport ? 'Ordering...' : 'Order Diagnostic Test'}
+                      </button>
+                    </form>
+  )
   const doctor = data?.doctor
   const todayQueue = liveEnabled && doctor && selectedDate === todayIso()
   useEffect(() => {
@@ -324,7 +398,7 @@ function Operations({application}) {
                 {todayQueue && <div className="mt-4 flex flex-wrap items-center gap-2 text-sm font-bold">
                   <button className="rounded-xl bg-[#123B70] px-4 py-2 text-white disabled:opacity-50"
                     disabled={paused || !nextPatient || queue.some(a => a.status === 'IN_CONSULTATION')}
-                    onClick={() => handleStatusChange(nextPatient.id, 'IN_CONSULTATION')}>Call next</button>
+                    onClick={() => localClinic?startVisit(nextPatient):handleStatusChange(nextPatient.id, 'IN_CONSULTATION')}>Call next</button>
                   <button className="rounded-xl border border-teal-700 px-4 py-2 text-teal-800"
                     onClick={toggleQueue} disabled={savingQueue}>{paused ? 'Resume queue' : 'Pause queue'}</button>
                   {paused && <span className="text-amber-800">Queue paused</span>}
@@ -349,7 +423,18 @@ function Operations({application}) {
                             {appt.chiefComplaint || 'General consultation'} ({appt.status})
                           </p>
                         </div>
-                        {['BOOKED', 'WAITING', 'IN_CONSULTATION'].includes(appt.status) && (
+                        {localClinic && appt.status==='COMPLETED' && <Amendment visit={appt}/>}
+                        {localClinic && (appt.status==='IN_CONSULTATION'||todayQueue && ['BOOKED','WAITING'].includes(appt.status)) &&
+                          <div className="flex flex-wrap gap-2">
+                            <button type="button" className="rounded-xl bg-[#123B70] px-4 py-2 font-bold text-white disabled:opacity-50"
+                              disabled={starting||selectedAppointment?.id===appt.id||appt.status!=='IN_CONSULTATION'&&(paused||queue.some(a=>a.status==='IN_CONSULTATION'))}
+                              onClick={()=>startVisit(appt)}>
+                              {appt.status==='IN_CONSULTATION'?'Resume consultation':'Start Consultation'}
+                            </button>
+                            {appt.status!=='IN_CONSULTATION'&&<button className="rounded-xl bg-slate-200 px-3 py-2 font-semibold"
+                              onClick={()=>handleStatusChange(appt.id,'NO_SHOW')}>No Show</button>}
+                          </div>}
+                        {!localClinic && ['BOOKED', 'WAITING', 'IN_CONSULTATION'].includes(appt.status) && (
                           <div className="flex flex-wrap gap-2">
                             <button
                               type="button"
@@ -389,7 +474,15 @@ function Operations({application}) {
               </section>
 
               {/* Active Patient Clinical Workspace */}
-              {selectedAppointment && (
+              {localClinic && selectedAppointment && queue.some(a=>a.id===selectedAppointment.id&&a.status==='IN_CONSULTATION') &&
+                <Consultation key={selectedAppointment.id} id={selectedAppointment.id}
+                  onClose={()=>setSelectedAppointment(null)} onComplete={()=>{
+                    setActionMessage('Consultation completed. The patient summary is available.')
+                    setSelectedAppointment(null)
+                    refreshQueue().catch(()=>setSyncFailed(true))
+                    window.scrollTo({top:0})
+                  }}>{diagnosticForm}</Consultation>}
+              {!localClinic && selectedAppointment && (
                 <section className="mt-8 rounded-3xl border border-teal-200 bg-white p-6 shadow-sm">
                   <div className="flex items-center justify-between">
                     <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">
@@ -499,64 +592,7 @@ function Operations({application}) {
                       </div>
                     </form>
 
-                    <form onSubmit={handleOrderDiagnostic} className="space-y-3">
-                      <h3 className="text-sm font-bold text-slate-900">Order Diagnostic Test</h3>
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-600">
-                          Test Name
-                        </label>
-                        <input
-                          type="text"
-                          value={reportForm.testName}
-                          onChange={(e) =>
-                            setReportForm((prev) => ({ ...prev, testName: e.target.value }))
-                          }
-                          placeholder="e.g., Complete Blood Count (CBC)"
-                          className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                        />
-                      </div>
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-600">
-                            Category
-                          </label>
-                          <select
-                            value={reportForm.testCategory}
-                            onChange={(e) =>
-                              setReportForm((prev) => ({ ...prev, testCategory: e.target.value }))
-                            }
-                            className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                          >
-                            <option value="PATHOLOGY">Pathology</option>
-                            <option value="RADIOLOGY">Radiology</option>
-                            <option value="CARDIOLOGY">Cardiology</option>
-                            <option value="MICROBIOLOGY">Microbiology</option>
-                          </select>
-                        </div>
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-600">
-                            Source Type
-                          </label>
-                          <select
-                            value={reportForm.sourceType}
-                            onChange={(e) =>
-                              setReportForm((prev) => ({ ...prev, sourceType: e.target.value }))
-                            }
-                            className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                          >
-                            <option value="MANUAL_UPLOAD">In-House / Manual</option>
-                            <option value="API_INTEGRATION">External Lab API</option>
-                          </select>
-                        </div>
-                      </div>
-                      <button
-                        type="submit"
-                        disabled={orderingReport}
-                        className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-60"
-                      >
-                        {orderingReport ? 'Ordering...' : 'Order Diagnostic Test'}
-                      </button>
-                    </form>
+                    {diagnosticForm}
                   </div>}
                 </section>
               )}

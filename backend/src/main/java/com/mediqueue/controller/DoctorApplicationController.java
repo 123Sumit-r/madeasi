@@ -60,6 +60,12 @@ public class DoctorApplicationController {
     @PreAuthorize("hasRole('DOCTOR')")
     public Map<String,Object> mine(Principal p) { return service.mine(p.getName()); }
 
+    @PutMapping("/mine/draft")
+    @PreAuthorize("hasRole('DOCTOR')")
+    public void saveDraft(Principal p,@RequestParam long revision,@Valid @RequestBody Details details) {
+        service.saveDraft(p.getName(),revision,details);
+    }
+
     @PutMapping("/mine")
     @PreAuthorize("hasRole('DOCTOR')")
     public void submit(Principal p,@RequestParam long revision,@Valid @RequestPart Details details,

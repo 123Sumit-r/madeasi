@@ -33,6 +33,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/appointments")
 public class AppointmentController {
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private com.mediqueue.service.Consultations consultations;
 
     private final AppointmentService appointmentService;
 
@@ -137,6 +139,9 @@ public class AppointmentController {
     public ResponseEntity<AppointmentResponse> updateAppointmentStatus(
             @PathVariable Long id,
             @Valid @RequestBody AppointmentStatusUpdateRequest request) {
+        if (consultations!=null && (request.status()==AppointmentStatus.IN_CONSULTATION ||
+                request.status()==AppointmentStatus.COMPLETED))
+            throw new com.mediqueue.exception.InvalidOperationException("Use the consultation workspace.");
         Appointment updated = appointmentService.updateAppointmentStatus(id, request.status());
         return ResponseEntity.ok(AppointmentResponse.from(updated));
     }

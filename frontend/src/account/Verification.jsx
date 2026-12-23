@@ -6,6 +6,14 @@ import { AccountCard, actionStyle } from './Recovery'
 import { useAuth } from '../context/useAuth'
 import { apiRequest } from '../services/apiClient'
 import { emailLabel } from './policy'
+import { beta } from '../beta/config'
+
+// Only a successful server confirmation sets this presentation hint. A fresh
+// login still determines both role and permissions.
+function verifiedDoctorLogin(logout,navigate){
+  logout()
+  navigate('/login',{replace:true,state:{doctorEmailVerified:true}})
+}
 
 export function EmailBadge({user}) {
   return <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800">
@@ -15,6 +23,7 @@ export function EmailBadge({user}) {
 
 export function Pending() {
   const { user, logout, refreshUser }=useAuth()
+  const navigate=useNavigate()
   const [seconds,setSeconds]=useState(0)
   const [busy,setBusy]=useState(false)
   const [message,setMessage]=useState('')
@@ -43,7 +52,10 @@ export function Pending() {
       {busy?<Loader2 className="animate-spin"/>:seconds?'Resend in '+seconds+'s':'Resend verification'}
     </button>
     {message&&<p role="status">{message}</p>}
-    <button className="block min-h-11 font-bold text-teal-700" onClick={()=>refreshUser()}>I verified in another tab</button>
+    <button className="block min-h-11 font-bold text-teal-700" onClick={async()=>{
+      const updated=await refreshUser()
+      if(!beta && updated?.role==='DOCTOR' && updated.emailVerified) verifiedDoctorLogin(logout,navigate)
+    }}>I verified in another tab</button>
     <button className="block min-h-11 font-semibold" onClick={logout}>Sign out</button>
   </AccountCard>
 }
@@ -64,6 +76,10 @@ export function VerifyEmail({token}) {
         await login(Object.fromEntries(new FormData(e.currentTarget)))
       } else {
         await apiRequest('/v1/auth/verify-email',{method:'POST',body:{token}})
+        if(!beta && user.role==='DOCTOR'){
+          verifiedDoctorLogin(logout,navigate)
+          return
+        }
         const updated=await refreshUser()
         if(updated?.emailVerified) navigate('/email-verified',{replace:true})
         else navigate('/login',{replace:true})

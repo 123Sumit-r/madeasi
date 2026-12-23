@@ -34,5 +34,6 @@ export function editPayload(values, photo) {
     },
     dateOfBirth: values.dateOfBirth, gender: values.gender, phone: clean('phone'),
     emergencyRelationship: clean('emergencyRelationship'), currentMedications: clean('currentMedications'), photo,
+    previousSurgeries: clean('previousSurgeries'), familyHistory: clean('familyHistory'),
   }
 }

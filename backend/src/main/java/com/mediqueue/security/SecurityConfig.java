@@ -35,6 +35,7 @@ public class SecurityConfig {
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver)
             throws Exception {
         var verification=verificationProvider.getIfAvailable();
+        boolean consultations=environment.matchesProfiles("local & accounts & !beta");
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
@@ -67,6 +68,15 @@ public class SecurityConfig {
                             var auth=supplier.get();
                             boolean allowed=auth!=null && auth.isAuthenticated()
                                     && !(auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken);
+                            if (allowed && consultations) {
+                                String path=context.getRequest().getServletPath();
+                                // Legacy record DTOs contain unrestricted notes. Local records use
+                                // consent-checked projections. Profile data is only available to its owner.
+                                if (path.equals("/api/v1/health-records") || path.startsWith("/api/v1/health-records/"))
+                                    allowed=false;
+                                if (path.startsWith("/api/v1/patients/") || path.equals("/api/v1/patients"))
+                                    allowed=auth.getAuthorities().stream().anyMatch(a->a.getAuthority().equals("ROLE_PATIENT"));
+                            }
                             if (allowed && verification!=null && auth.getAuthorities().stream()
                                     .anyMatch(a->a.getAuthority().equals("ROLE_PATIENT"))) {
                                 allowed=verification.status(auth.getName()).emailVerified();

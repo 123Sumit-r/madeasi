@@ -1,5 +1,24 @@
 # MADEASI / MediQueue — REST API Endpoints Reference
 
+## Day 21 · Consultations and medical history
+
+Local accounts use `/api/v1/consultations` with the existing JWT. The ID below is the appointment ID. The server derives the patient, doctor and hospital from that visit. A doctor must select the matching active listing via the existing `X-Doctor-Site` mechanism. A missing header selects the first operational listing. No route accepts a Health ID as authorization.
+
+| Method and suffix | Caller | Effect |
+| --- | --- | --- |
+| GET /mine | Patient | Own self-reported profile, active visit permissions and completed patient-visible summaries in descending order, including signed corrections |
+| POST /{id}/start | Treating doctor | Start today's booked or waiting visit, or resume the current visit |
+| GET /{id} | Treating doctor | In-progress visit, patient details, saved draft, revision and sharing state |
+| PUT /{id}/draft?revision=N | Treating doctor | Save [ClinicalNote](backend/src/main/java/com/mediqueue/dto/ClinicalNote.java) JSON and return the next revision |
+| POST /{id}/request | Treating doctor | Request access once for this consultation |
+| GET /{id}/access | Treating doctor | Refresh only the sharing state and expiration time after a queue event |
+| POST /{id}/consent?grant=true or false | Patient | Share for up to one hour or withdraw permission for this visit |
+| GET /{id}/history | Treating doctor | Read patient-facing history across hospitals only during the visit with a current grant |
+| POST /{id}/complete?revision=N | Treating doctor | Finalize the saved revision, close the appointment and notify the patient |
+| POST /{id}/amendments | Original treating doctor | Append patient-visible JSON fields `reason` and `correction` to a completed record |
+
+The existing patient profile GET and PUT at `/api/v1/patients/me/profile` include optional `previousSurgeries` and `familyHistory`. Medical profile data is self-reported. The local accounts API blocks legacy raw `/health-records` endpoints and general profile access by other roles. Operational appointment responses omit chief complaints outside the patient view. Start and completion use the consultation endpoints. The existing System Admin audit endpoints provide event metadata.
+
 ## Day 20 · Doctor applications on local MADEASI
 
 Use `/api/v1/doctor-applications` with a bearer session except for new registration. Application IDs are **user IDs**. Doctor IDs identify a single hospital listing and are still used by appointments and queues. Request models are defined in [DoctorApplicationController](backend/src/main/java/com/mediqueue/controller/DoctorApplicationController.java).
@@ -7,9 +26,10 @@ Use `/api/v1/doctor-applications` with a bearer session except for new registrat
 | Method and suffix | Access | Result |
 | --- | --- | --- |
 | POST | Public | JSON name, email, mobile, password, confirmation and optional invitation token. Creates a DOCTOR draft, returns 201. |
-| GET /mine | Email-confirmed doctor | Own application, invitation context, site settings, evidence metadata and history. Legacy accounts have sites without an application. |
+| GET /mine | Email-confirmed doctor | Own application, optional private `draft` and `draftHospital`, invitation context, site settings, evidence metadata and history. Only sites with `operational: true` unlock doctor tools. Legacy accounts have sites without an application. |
+| PUT /mine/draft?revision=N | Email-confirmed doctor | Save JSON `Details` for a DRAFT or CHANGES_REQUESTED application. Initially omit the photo and site. A DRAFT can include an approved site and calendar. Each save increments the revision. Reload /mine before continuing. |
 | GET /hospitals?q= | Email-confirmed doctor | Up to 50 active approved facilities matching a name or location. |
-| PUT /mine?revision=N | Email-confirmed doctor | Multipart submission, correction or re-verification. Send JSON part `details` and individual files. |
+| PUT /mine?revision=N | Email-confirmed doctor | Multipart submission, correction or re-verification. Send JSON part `details` and individual files. A successful submission clears the draft in the same transaction. |
 | POST /sites | Applicant | Request another hospital with a separate calendar and fee. |
 | GET /documents/{id} | Owner or System Admin | Audited no-store attachment with generated filename. |
 | POST /hospitals/{hospital}/invite | Approved hospital owner | Name, email, specialization, department and optional message. Sends a single-use 48-hour link via the configured provider. No secret returned. |

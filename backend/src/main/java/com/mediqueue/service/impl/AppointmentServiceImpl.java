@@ -192,6 +192,9 @@ public class AppointmentServiceImpl implements AppointmentService {
         }
         Appointment appointment = forUpdate(id);
         if (appointment.getStatus() == status) return appointment;
+        if (calendar!=null && appointment.getStatus()==AppointmentStatus.IN_CONSULTATION &&
+                status!=AppointmentStatus.COMPLETED)
+            throw new InvalidOperationException("Finish the active consultation first.");
         if (!ACTIVE_QUEUE_STATUSES.contains(appointment.getStatus())) {
             throw new InvalidOperationException("A closed appointment cannot change status");
         }

@@ -12,7 +12,7 @@ import Discovery, { HospitalDetails } from './pages/Discovery'
 import DoctorVisit from './pages/DoctorVisit'
 const DoctorDashboard=lazy(()=>import('./pages/dashboards/DoctorDashboard'))
 const HospitalAdminDashboard=lazy(()=>import('./pages/dashboards/HospitalAdminDashboard'))
-import { DoctorRegistration } from './account/DoctorApplications'
+import { DoctorAccess, DoctorOnboarding, DoctorRegistration } from './account/DoctorApplications'
 import { HospitalRegistration } from './account/HospitalApplications'
 const SystemAdminDashboard=lazy(()=>import('./pages/dashboards/SystemAdminDashboard'))
 import NotFound from './pages/NotFound'
@@ -69,35 +69,21 @@ function App() {
           {accounts && !beta && <Route path="/search" element={
             <ProtectedRoute allowedRoles={['PATIENT']}><Discovery /></ProtectedRoute>
           }/>}
-          <Route
-            path="/profile"
-            element={
-              <ProtectedRoute>
-                <Profile />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/dashboard"
-            element={
-              <ProtectedRoute>
-                <Dashboard />
-              </ProtectedRoute>
-            }
-          />
+          <Route element={<ProtectedRoute><DoctorAccess /></ProtectedRoute>}>
+            <Route path="/profile" element={<Profile />} />
+            <Route path="/dashboard" element={<Dashboard />} />
+            {accounts && !beta && <Route path="/doctor/onboarding" element={
+              <ProtectedRoute allowedRoles={['DOCTOR']}><DoctorOnboarding /></ProtectedRoute>
+            }/>}
+            <Route path="/dashboard/doctor" element={
+              <ProtectedRoute allowedRoles={['DOCTOR', 'LAB_STAFF']}><DoctorDashboard /></ProtectedRoute>
+            }/>
+          </Route>
           <Route
             path="/dashboard/patient"
             element={
               <ProtectedRoute allowedRoles={['PATIENT']}>
                 <PatientDashboard />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/dashboard/doctor"
-            element={
-              <ProtectedRoute allowedRoles={['DOCTOR', 'LAB_STAFF']}>
-                <DoctorDashboard />
               </ProtectedRoute>
             }
           />

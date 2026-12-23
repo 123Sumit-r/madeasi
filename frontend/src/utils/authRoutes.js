@@ -18,6 +18,14 @@ export function getDashboardPathForRole(role) {
   return ROLE_DASHBOARD_PATHS[role] || '/dashboard/patient'
 }
 
+export function postLoginPath(user, from, localAccounts) {
+  if (user.emailVerificationRequired) return '/verification-pending'
+  // The doctor layout checks the authenticated listing before it renders a destination.
+  if (localAccounts && user.role === 'DOCTOR') return '/dashboard'
+  if (from === '/doctor/onboarding' || from === '/verification-pending') return getDashboardPathForRole(user.role)
+  return from || getDashboardPathForRole(user.role)
+}
+
 export function getRoleLabel(role) {
   return ROLE_LABELS[role] || 'User'
 }

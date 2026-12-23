@@ -44,6 +44,8 @@ public class PatientProfileController {
                        @NotBlank @Pattern(regexp = PHONE) String phone,
                        @Size(max = 80) @Pattern(regexp = "(?:|" + NAME + ")") String emergencyRelationship,
                        @Size(max = 2000) @Pattern(regexp = NOTES) String currentMedications,
+                       @Size(max = 2000) @Pattern(regexp = NOTES) String previousSurgeries,
+                       @Size(max = 2000) @Pattern(regexp = NOTES) String familyHistory,
                        @Size(max = 1398130) String photo) {
         @JsonAnySetter public void reject(String name, Object value) {
             throw new IllegalArgumentException("Unexpected profile field");
@@ -52,7 +54,7 @@ public class PatientProfileController {
     }
 
     public record View(PatientResponse patient, String email, String phone, String emergencyRelationship,
-                       String currentMedications, byte[] photo) {
+                       String currentMedications, byte[] photo, String previousSurgeries, String familyHistory) {
         @Override public String toString() { return "Patient profile [redacted]"; }
     }
 
@@ -66,12 +68,12 @@ public class PatientProfileController {
         var user = patient.getUser();
         var core = PatientResponse.from(patient);
         var details = db.query("""
-                select emergency_relationship, current_medications, photo_jpeg
+                select emergency_relationship, current_medications, photo_jpeg, previous_surgeries, family_history
                 from patient_profile_details where patient_id = ?
                 """, (rs, row) -> new View(core, user.getEmail(), user.getPhone(),
-                        rs.getString(1), rs.getString(2), rs.getBytes(3)), patient.getId());
+                        rs.getString(1), rs.getString(2), rs.getBytes(3), rs.getString(4), rs.getString(5)), patient.getId());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(details.isEmpty()
-                ? new View(core, user.getEmail(), user.getPhone(), null, null, null) : details.getFirst());
+                ? new View(core, user.getEmail(), user.getPhone(), null, null, null, null, null) : details.getFirst());
     }
 
     @GetMapping
@@ -98,13 +100,17 @@ public class PatientProfileController {
         patient.setGender(edit.gender());
         patients.updatePatientProfile(patient.getId(), edit.details().toPatient());
         db.update("""
-                insert into patient_profile_details(patient_id, emergency_relationship, current_medications, photo_jpeg)
-                values (?, ?, ?, ?)
+                insert into patient_profile_details(patient_id, emergency_relationship, current_medications, photo_jpeg,
+                                                    previous_surgeries, family_history)
+                values (?, ?, ?, ?, ?, ?)
                 on conflict (patient_id) do update set
                     emergency_relationship = excluded.emergency_relationship,
                     current_medications = excluded.current_medications,
+                    previous_surgeries = coalesce(excluded.previous_surgeries,patient_profile_details.previous_surgeries),
+                    family_history = coalesce(excluded.family_history,patient_profile_details.family_history),
                     photo_jpeg = case when ? then excluded.photo_jpeg else patient_profile_details.photo_jpeg end
-                """, patient.getId(), edit.emergencyRelationship(), edit.currentMedications(), image, edit.photo() != null);
+                """, patient.getId(), edit.emergencyRelationship(), edit.currentMedications(), image,
+                edit.previousSurgeries(), edit.familyHistory(), edit.photo() != null);
         return view(patient);
     }
 }

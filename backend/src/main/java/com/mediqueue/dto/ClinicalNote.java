@@ -1,0 +1,62 @@
+package com.mediqueue.dto;
+
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.mediqueue.exception.InvalidOperationException;
+import jakarta.validation.constraints.*;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.*;
+
+public record ClinicalNote(
+        @Size(max=2000) @Pattern(regexp=TEXT) String complaint,
+        @Size(max=2000) @Pattern(regexp=TEXT) String symptoms,
+        @Size(max=2000) @Pattern(regexp=TEXT) String observations,
+        @Min(1) @Max(400) Integer systolic,
+        @Min(1) @Max(400) Integer diastolic,
+        @DecimalMin("10") @DecimalMax("60") @Digits(integer=2,fraction=1) BigDecimal temperature,
+        @Min(1) @Max(500) Integer pulse,
+        @DecimalMin("0.01") @DecimalMax("1000") @Digits(integer=4,fraction=2) BigDecimal weight,
+        @Size(max=2000) @Pattern(regexp=TEXT) String assessment,
+        @Size(max=2000) @Pattern(regexp=TEXT) String diagnosis,
+        @Size(max=2000) @Pattern(regexp=TEXT) String treatment,
+        @Size(max=2000) @Pattern(regexp=TEXT) String advice,
+        @Size(max=2000) @Pattern(regexp=TEXT) String followUp,
+        LocalDate followUpDate,
+        @Size(max=2000) @Pattern(regexp=TEXT) String patientNotes,
+        @Size(max=2000) @Pattern(regexp=TEXT) String privateNotes) {
+
+    public static final String TEXT="[^<>\\p{Cc}&&[^\\n\\r\\t]]*";
+    @JsonAnySetter public void reject(String field,Object value) { throw new IllegalArgumentException("Unknown field"); }
+    @Override public String toString() { return "Clinical note [redacted]"; }
+
+    public void validate(boolean completing,LocalDate today) {
+        if ((systolic==null)!=(diastolic==null) || systolic!=null && systolic<=diastolic)
+            throw new InvalidOperationException("Provide both pressure readings with systolic above diastolic.");
+        if (followUpDate!=null && (followUpDate.isBefore(today) || followUpDate.isAfter(today.plusYears(100))))
+            throw new InvalidOperationException("Check the follow-up date.");
+        if (completing && Arrays.asList(complaint,diagnosis,treatment).stream().anyMatch(s->s==null || s.isBlank()))
+            throw new InvalidOperationException("Enter the chief complaint, diagnosis and treatment summary.");
+    }
+
+    public Map<String,Object> vitals() {
+        var result=new LinkedHashMap<String,Object>();
+        if (systolic!=null) { result.put("systolic",systolic); result.put("diastolic",diastolic); }
+        if (temperature!=null) result.put("temperature",temperature);
+        if (pulse!=null) result.put("pulse",pulse);
+        if (weight!=null) result.put("weight",weight);
+        return result;
+    }
+
+    // Only additional patient-visible fields. Core clinical fields live on HealthRecord.
+    public Map<String,String> summary() {
+        var result=new LinkedHashMap<String,String>();
+        result.put("complaint",complaint);
+        result.put("observations",observations);
+        result.put("assessment",assessment);
+        result.put("treatment",treatment);
+        result.put("advice",advice);
+        result.put("followUp",followUp);
+        result.put("patientNotes",patientNotes);
+        return result;
+    }
+}

@@ -19,6 +19,9 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 @Entity
+// Final records are insert-only. Hibernate must not issue a dirty-check
+// UPDATE when decimal vitals round-trip through its JSON map snapshot.
+@org.hibernate.annotations.Immutable
 @Table(name = "health_records")
 public class HealthRecord {
 

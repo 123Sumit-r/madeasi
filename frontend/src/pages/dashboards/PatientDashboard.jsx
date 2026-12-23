@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../../services/apiClient'
-import { calendarTopic, onRefresh } from '../../services/live'
+import { calendarTopic, dashboard, onRefresh } from '../../services/live'
 import LegacyBooking from '../../beta/LegacyBooking'
 import HospitalFinder from '../../account/HospitalFinder'
 import { CalendarDays, Stethoscope } from 'lucide-react'
 import { consultationLabel } from '../../account/discovery'
-import { useEmergencyUpdates } from '../../account/usePatientCalendar'
+import { useAutoRefresh, useEmergencyUpdates } from '../../account/usePatientCalendar'
 import { todayIST, primary, secondary } from '../../account/doctor'
 import { Link, useLocation } from 'react-router-dom'
 import Footer from '../../components/Footer'
@@ -27,6 +27,7 @@ import { beta, demoSymptoms } from '../../beta/config'
 import { FeedbackLink } from '../../beta/Welcome'
 import { accounts } from '../../account/policy'
 import { EmailBadge } from '../../account/Verification'
+import MedicalHistory from '../../account/MedicalHistory'
 
 const localCalendar = accounts && !beta
 const todayIso = localCalendar ? todayIST : () => new Date().toISOString().split('T')[0]
@@ -50,6 +51,7 @@ function PatientDashboard() {
   const [suggestionsError,setSuggestionsError] = useState(false)
   const [attempt,retry] = useState(0)
   const [historyPage,setHistoryPage] = useState(0)
+  const medical=useAutoRefresh(localCalendar && data?.patient?.id && '/v1/consultations/mine',data?.patient?.id,dashboard)
   const { value:updates,refresh:refreshUpdates,error:updatesError } =
     useEmergencyUpdates(localCalendar && data?.patient?.id, historyPage)
   const moveRead = useRef(0)
@@ -411,6 +413,7 @@ function PatientDashboard() {
             {localCalendar && <div className="mt-4 flex flex-wrap gap-2 text-sm font-bold">
               <Link to="/profile" className="rounded-xl bg-white px-3 py-2 text-[#123B70] hover:bg-teal-50">Manage profile</Link>
               <a href="#my-appointments" className="rounded-xl border border-white/70 px-3 py-2">My Appointments</a>
+              <a href="#medical-history" className="rounded-xl border border-white/70 px-3 py-2">Medical History</a>
               <Link to="/search" className="rounded-xl bg-teal-50 px-3 py-2 text-[#123B70] hover:bg-white">Find Doctors &amp; Hospitals</Link>
             </div>}
           </div>
@@ -456,7 +459,7 @@ function PatientDashboard() {
                     Health Records
                   </p>
                   <p className="mt-2 text-3xl font-extrabold text-teal-700">
-                    {data?.healthRecordCount ?? healthRecords.length}
+                    {localCalendar ? medical.value?.records.length ?? '—' : data?.healthRecordCount ?? healthRecords.length}
                   </p>
                 </div>
                 <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -618,9 +621,11 @@ function PatientDashboard() {
                   </div>}
                 </div>
               </section>
+              {localCalendar && <MedicalHistory history={medical}/>}
               <div className="mt-8 grid gap-6 lg:grid-cols-2">
                 {/* Health Records & Diagnostic Reports */}
                 <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+                  {!localCalendar && <>
                   <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">
                     Health Records
                   </h2>
@@ -645,6 +650,7 @@ function PatientDashboard() {
                     </div>
                   )}
 
+                  </>}
                   <h3 className="mt-6 font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">
                     Diagnostic Reports
                   </h3>
@@ -677,7 +683,8 @@ function PatientDashboard() {
                   <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">
                     Data Sharing Consents
                   </h2>
-                  {!beta && <form onSubmit={handleGrantConsent} className="mt-3 flex flex-col flex-wrap gap-2 sm:flex-row">
+                  {localCalendar && <a className="mt-3 block font-semibold text-teal-800" href="#medical-history">Manage visit-specific access in Medical History</a>}
+                  {!beta && !localCalendar && <form onSubmit={handleGrantConsent} className="mt-3 flex flex-col flex-wrap gap-2 sm:flex-row">
                     <select
                       aria-label="Consent hospital" value={consentForm.hospitalId}
                       onChange={(e) =>
@@ -714,7 +721,7 @@ function PatientDashboard() {
                   </form>}
 
                   {consents.length === 0 ? (
-                    <p className="mt-3 text-sm text-slate-500">No hospital consents granted.</p>
+                    <p className="mt-3 text-sm text-slate-500">No hospital-wide consents granted.</p>
                   ) : (
                     <div className="mt-4 space-y-2">
                       {consents.map((consent) => (

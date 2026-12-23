@@ -1,6 +1,31 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {siteFrom,decisions} from '../src/account/doctorApplication.js'
+import {siteFrom,decisions,doctorDestination,resumeStep} from '../src/account/doctorApplication.js'
+import {postLoginPath} from '../src/utils/authRoutes.js'
+
+test('verification and the authenticated role take priority over previous URLs',()=>{
+  const doctor={role:'DOCTOR'}
+  assert.equal(postLoginPath({...doctor,emailVerificationRequired:true},'/profile',true),'/verification-pending')
+  assert.equal(postLoginPath(doctor,'/dashboard/admin',true),'/dashboard')
+  assert.equal(postLoginPath({role:'PATIENT'},'/doctor/onboarding',true),'/dashboard/patient')
+  assert.equal(postLoginPath({role:'HOSPITAL_ADMIN'},null,true),'/dashboard/hospital')
+  assert.equal(postLoginPath({role:'SYSTEM_ADMIN'},null,true),'/dashboard/admin')
+  assert.equal(postLoginPath({role:'PATIENT'},'/search',true),'/search')
+})
+
+test('inactive doctors cannot enter the dashboard or operational profile',()=>{
+  for(const url of ['/profile','/dashboard','/dashboard/doctor','/doctor/onboarding']){
+    assert.equal(doctorDestination(false,url),'/doctor/onboarding')
+    assert.equal(doctorDestination(true,url),url==='/profile'?url:'/dashboard/doctor')
+  }
+})
+
+test('onboarding resumes at the next unfinished step and corrections keep their hospital',()=>{
+  assert.equal(resumeStep({status:'DRAFT'}),'profile')
+  assert.equal(resumeStep({status:'DRAFT',draft:{}}),'hospital')
+  assert.equal(resumeStep({status:'DRAFT',draft:{site:{hospitalId:42}}}),'documents')
+  assert.equal(resumeStep({status:'CHANGES_REQUESTED',draft:{}}),'documents')
+})
 
 function form(){
   const f=new FormData()

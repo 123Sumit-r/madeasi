@@ -1,5 +1,5 @@
-import { useEffect, useEffectEvent, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { Link, Navigate, Outlet, useLocation, useOutletContext } from 'react-router-dom'
 import { Stethoscope, FileCheck2, Building2, Download } from 'lucide-react'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
@@ -7,9 +7,10 @@ import { useAuth } from '../context/useAuth'
 import { apiRequest } from '../services/apiClient'
 import { dashboard, onRefresh } from '../services/live'
 import PasswordInput from './PasswordInput'
-import { guidance, passwordIssue } from './policy'
+import { accounts, guidance, passwordIssue } from './policy'
+import { beta } from '../beta/config'
 import { visitNames, primary, secondary, control, panel } from './doctor'
-import { decisions, labels, documents, siteFrom } from './doctorApplication'
+import { decisions, labels, documents, siteFrom, doctorDestination, resumeStep } from './doctorApplication'
 
 const currentYear=new Date().getFullYear()
 const path='/v1/doctor-applications'
@@ -64,8 +65,8 @@ function Badge({value}){
 function Shell({children,step}){
   return <div className="min-h-screen bg-slate-50"><Navbar/><main className="mx-auto max-w-3xl space-y-5 px-4 py-8">
     <header className="rounded-3xl bg-gradient-to-r from-[#123B70] to-teal-700 p-6 text-white sm:p-8">
-      <Stethoscope size={32}/><h1 className="mt-3 text-3xl font-extrabold">{step===1?'Register as Doctor':'Doctor application'}</h1>
-      <ol className="mt-6 grid grid-cols-3 gap-2 text-xs font-semibold">{['Account','Credentials','Review'].map((item,i)=>
+      <Stethoscope size={32}/><h1 className="mt-3 text-3xl font-extrabold">{step===1?'Register as Doctor':'Doctor Onboarding'}</h1>
+      <ol className="mt-6 grid grid-cols-3 gap-2 text-xs font-semibold">{['Account','Application','Review'].map((item,i)=>
         <li className={'border-t-4 pt-2 '+(i<step?'border-teal-300':'border-white/25')} key={item}>{i+1}. {item}</li>)}</ol>
     </header>{children}
   </main><Footer/></div>
@@ -84,8 +85,8 @@ export function DoctorRegistration({token}){
     })
   }
   return <Shell step={1}>{done?<section className={panel+' '+stack}>
-    <h2 className={title}>Verify your email</h2><p>Sign in and open the latest verification link to complete your professional profile.</p>
-    <Link className={primary+' inline-block'} to="/login">Sign in to continue</Link></section>:
+    <h2 className={title}>Verify your email</h2><p>Open your latest MADEASI verification link. Confirm with the same account, then sign in to complete your doctor profile.</p>
+    <Link className={primary+' inline-block'} to="/login" state={{staff:true}}>Sign in to continue</Link></section>:
     <form className={panel+' '+stack} onSubmit={submit}>
       <h2 className={title}>{token?'Accept hospital invitation':'Create your doctor account'}</h2>
       <p>{token?'Use the email address that received this invitation. ':''}You’ll need email confirmation, professional review and hospital approval before accepting appointments.</p>
@@ -101,8 +102,9 @@ export function DoctorRegistration({token}){
     </form>}</Shell>
 }
 
-function HospitalChoice({invitation}){
+function HospitalChoice({invitation,saved,hospitalName}){
   const [q,setQ]=useState(''),[options,setOptions]=useState(null)
+  const [chosen,setChosen]=useState(saved?.hospitalId||'')
   const [error,setError]=useState('')
   useEffect(()=>{
     if(invitation)return
@@ -114,10 +116,11 @@ function HospitalChoice({invitation}){
   if(invitation)return <p><input type="hidden" name="hospitalId" value={invitation.hospital_id}/>
     Invited by <strong>{invitation.name}</strong> · {invitation.message}</p>
   return <div className={grid}>
-    <label>Search by name or location<input className={control} value={q} onChange={e=>{setQ(e.target.value);setOptions(null);setError('')}}/></label>
+    <label>Search by name or location<input className={control} value={q} onChange={e=>{setQ(e.target.value);setOptions(null);setChosen('');setError('')}}/></label>
     {!q&&options?.length===0&&<p role="status">An approved hospital is needed. Your account remains a draft until you submit.</p>}
-    <label>Approved hospital<select required className={control} name="hospitalId">
+    <label>Approved hospital<select required className={control} name="hospitalId" value={chosen} onChange={e=>setChosen(e.target.value)}>
       <option value="">{error||(!options?'Searching…':options.length?'Select a hospital':'No approved hospitals found')}</option>
+      {chosen && saved && !options?.some(h=>h.id===saved.hospitalId) && <option value={saved.hospitalId}>{hospitalName}</option>}
       {options?.map(h=><option key={h.id} value={h.id}>{h.name} · {h.city}{h.is_demo?' (demo)':''}</option>)}
     </select></label>
   </div>
@@ -140,30 +143,46 @@ function Hours({schedule,prefix='site'}){
     </div></fieldset>
   </>
 }
-function Site({invitation}){
+function Site({invitation,saved,hospitalName}){
   return <section className={stack}>
     <h3 className={title}><Building2 className="mr-2 inline"/>Hospital &amp; consultation</h3>
-    <HospitalChoice invitation={invitation}/>
+    <HospitalChoice invitation={invitation} saved={saved} hospitalName={hospitalName}/>
     <div className={grid}>
-      <Field name="department" label="Department" maxLength={120} defaultValue={invitation?.department}/>
-      <Field name="fee" label="Consultation fee (INR)" type="number" min={0} step=".01"/>
+      <Field name="department" label="Department" maxLength={120} defaultValue={saved?.department||invitation?.department}/>
+      <Field name="fee" label="Consultation fee (INR)" type="number" min={0} step=".01" defaultValue={saved?.fee}/>
     </div>
-    <Hours/>
+    <Hours schedule={saved?.schedule}/>
   </section>
 }
 
 function ApplicationForm({item,reload}){
   const {busy,run,feedback}=useTask()
-  const site=item.sites[0],invite=item.invitation[0]
+  const site=item.sites[0],invite=item.invitation[0],draft=item.draft
+  const reviewing=item.status==='APPROVED'
+  const steps=site?['profile','documents']:['profile','hospital','documents']
+  const [step,setStep]=useState(()=>resumeStep(item))
+  const index=steps.indexOf(step)
+  const names={profile:'Professional profile',hospital:'Hospital & consultation',documents:'Documents'}
+  const profile=reviewing||step==='profile'
+  const final=reviewing||step==='documents'
+
   function submit(e){
     e.preventDefault()
     const form=new FormData(e.currentTarget)
     run(async()=>{
+      const details={...draft}
+      if(profile){
+        for(const name of ['registration','authority','year','qualification','specialization','additional','experience','biography','languages','services','conditions'])
+          details[name]=form.get(name)
+      }
+      if(step==='hospital')details.site=siteFrom(form)
+      if(!final){
+        await apiRequest(path+'/mine/draft?revision='+item.revision,{method:'PUT',body:details})
+        await reload()
+        window.scrollTo({top:0,behavior:'instant'})
+        return
+      }
       const data=new FormData()
-      const details={}
-      for(const name of ['registration','authority','year','qualification','specialization','additional','experience','biography','languages','services','conditions'])
-        details[name]=form.get(name)
-      if(!site)details.site=siteFrom(form)
       const photo=form.get('photo')
       if(photo.size){
         if(photo.size>1048576)throw Error('Use a photo up to 1 MB.')
@@ -183,31 +202,61 @@ function ApplicationForm({item,reload}){
       if(!window.confirm(item.status==='APPROVED'?'Submit for a new review? Operations and new bookings will pause at all hospitals.':'Submit your application for review?'))return
       await apiRequest(path+'/mine?revision='+item.revision,{method:'PUT',body:data})
       await reload()
+      window.scrollTo({top:0,behavior:'instant'})
     })
   }
+
   return <form onSubmit={submit} className={stack}>
+    {!reviewing&&<div className="space-y-2">
+      <div className="flex justify-between gap-2 font-semibold text-teal-800">
+        <span>Step {index+1} of {steps.length}</span>
+        {draft&&<span>Saved draft</span>}
+      </div>
+      <ol className="flex gap-2 text-xs">
+        {steps.map((name,i)=><li key={name} aria-current={step===name?'step':undefined}
+          className={'flex-1 border-t-4 pt-2 '+(i<=index?'border-teal-600 font-bold text-[#123B70]':'border-slate-200')}>{names[name]}</li>)}
+      </ol>
+      {final?<p>Review your details below. Files are only uploaded when you submit.</p>:
+        <p>Save this step to continue here or resume the next step after signing in again.</p>}
+    </div>}
+    {profile&&<>
     <h2 className={title}>Professional profile</h2>
     <div className={grid}>
-      <Field name="registration" label="Medical registration number" minLength={4} maxLength={100} defaultValue={item.registration}/>
-      <Field name="authority" label="Medical council or authority" maxLength={150} defaultValue={item.authority}/>
-      <Field name="year" label="Registration year" type="number" min={1900} max={currentYear} defaultValue={item.registered_year}/>
-      <Field name="experience" label="Years of experience" type="number" min={0} max={80} defaultValue={site?.experience_years}/>
-      <Field name="qualification" label="Qualifications" placeholder="MBBS, MD" maxLength={200} defaultValue={site?.qualification}/>
-      <Field name="specialization" label="Primary specialization" maxLength={120} defaultValue={site?.specialization||invite?.specialization}/>
-      <Field name="additional" label="Additional specializations" optional maxLength={250} defaultValue={item.additional}/>
-      <Field name="languages" label="Languages spoken" maxLength={250} defaultValue={site?.languages}/>
-      <Field name="conditions" label="Conditions treated" maxLength={500} defaultValue={site?.conditions_treated}/>
-      <Field name="services" label="Services offered" maxLength={500} defaultValue={item.services}/>
+      <Field name="registration" label="Medical registration number" minLength={4} maxLength={100} defaultValue={draft?.registration ?? item.registration}/>
+      <Field name="authority" label="Medical council or authority" maxLength={150} defaultValue={draft?.authority ?? item.authority}/>
+      <Field name="year" label="Registration year" type="number" min={1900} max={currentYear} defaultValue={draft?.year ?? item.registered_year}/>
+      <Field name="experience" label="Years of experience" type="number" min={0} max={80} defaultValue={draft?.experience ?? site?.experience_years}/>
+      <Field name="qualification" label="Qualifications" placeholder="MBBS, MD" maxLength={200} defaultValue={draft?.qualification ?? site?.qualification}/>
+      <Field name="specialization" label="Primary specialization" maxLength={120} defaultValue={draft?.specialization ?? (site?.specialization||invite?.specialization)}/>
+      <Field name="additional" label="Additional specializations" optional maxLength={250} defaultValue={draft?.additional ?? item.additional}/>
+      <Field name="languages" label="Languages spoken" maxLength={250} defaultValue={draft?.languages ?? site?.languages}/>
+      <Field name="conditions" label="Conditions treated" maxLength={500} defaultValue={draft?.conditions ?? site?.conditions_treated}/>
+      <Field name="services" label="Services offered" maxLength={500} defaultValue={draft?.services ?? item.services}/>
     </div>
-    <Field name="biography" type="textarea" label="Professional biography" maxLength={2000} defaultValue={site?.biography}/>
+    <Field name="biography" type="textarea" label="Professional biography" maxLength={2000} defaultValue={draft?.biography ?? site?.biography}/>
+    </>}
+    {step==='hospital'&&<Site invitation={invite} saved={draft?.site} hospitalName={item.draftHospital}/>}
+    {final&&<>
+      {draft&&<div className="rounded-xl bg-slate-50 p-4">
+        <strong>{draft.qualification} · {draft.specialization}</strong>
+        <p>{draft.authority} · {draft.registration} · {draft.year}</p>
+        {draft.site&&<p>{item.draftHospital} · {draft.site.department} · ₹{draft.site.fee}</p>}
+      </div>}
     <Field name="photo" type="file" label="Profile photo · JPG or PNG up to 1 MB" optional accept="image/jpeg,image/png"/>
-    {!site&&<Site invitation={invite}/>}
     <h3 className={title}><FileCheck2 className="mr-2 inline"/>Private documents</h3>
     <p>PDF, JPG or PNG · 5 MB each. Include a specialization certificate for additional specialties. Previous versions stay on file.</p>
     <div className={grid}>{Object.entries(documents).map(([key,label])=>
       <Field key={key} name={'doc-'+key} type="file" label={label} accept="application/pdf,image/jpeg,image/png"
         optional={!['registration','degree'].includes(key)||item.documents.some(d=>d.kind===key)}/>)}</div>
-    {feedback}<button className={primary} disabled={busy}>{site?'Resubmit for review':'Submit application'}</button>
+    </>}
+    {feedback}
+    <div className="flex flex-wrap gap-3">
+      {index>0&&<button type="button" disabled={busy} className={secondary}
+        onClick={()=>{setStep(steps[index-1]);window.scrollTo({top:0,behavior:'instant'})}}>Back</button>}
+      <button type="submit" className={primary} disabled={busy}>
+        {final?(site?'Resubmit for review':'Submit application'):'Save and continue'}
+      </button>
+    </div>
   </form>
 }
 
@@ -250,17 +299,23 @@ function Join({reload}){
 }
 function Progress({item,reload}){
   const last=item.history.find(h=>!h.hospital)
+  const waiting=item.sites.some(s=>['REQUESTED','PENDING_APPROVAL'].includes(s.association_status))
   return <section className={panel+' '+stack}>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className={title}>{item.full_name}</h2><Badge value={item.status}/>
     </div>
-    {last&&<p role="status" className="rounded-xl bg-slate-50 p-3">{last.reason} · {date(item.updated_at)}</p>}
+    {item.status!=='DRAFT'&&<div role="status" className="space-y-1 rounded-xl bg-slate-50 p-3">
+      <p><strong>Professional review</strong> · {labels[item.status]}</p>
+      {last&&<p>{last.reason} · {date(last.created_at)}</p>}
+      {waiting&&<p>Hospital approval is pending. Your hospital administrator reviews this separately.</p>}
+      {!item.selected&&<p>Doctor tools require professional approval and an active hospital association.</p>}
+    </div>}
     {item.sites.map(s=><div key={s.id} className="border-l-4 border-teal-500 pl-3">
       <strong>{s.name}</strong> · {s.department} <Badge value={s.association_status}/>
       <p>{s.operational?'Doctor access enabled':'Operations pending or paused'} · ₹{s.consultation_fee}</p>
       <p>{item.history.find(h=>h.hospital===s.name)?.reason}</p>
     </div>)}
-    {item.status==='DRAFT'&&<p>Registration and degree certificates required. No documents submitted yet.</p>}
+    {item.status==='DRAFT'&&<p>Email verified. Have your registration and degree certificates ready for the final step.</p>}
     {item.sites.length>0&&<Evidence item={item}/>}
     {['DRAFT','CHANGES_REQUESTED'].includes(item.status)&&<ApplicationForm key={item.revision} item={item} reload={reload}/>}
     {item.status==='APPROVED'&&<details><summary className="cursor-pointer font-bold text-teal-800">Update credentials &amp; request re-verification</summary>
@@ -269,31 +324,59 @@ function Progress({item,reload}){
   </section>
 }
 
-export function DoctorAccess({Operations}){
+export function DoctorAccess(){
+  const {user}=useAuth()
+  return accounts && !beta && user?.role==='DOCTOR'
+    ? <DoctorGate key={user.id}/> : <Outlet/>
+}
+
+export function DoctorOnboarding(){
+  const {item,reload}=useOutletContext()
+  return <Shell step={['DRAFT','CHANGES_REQUESTED'].includes(item.status)?2:3}>
+    {item.status?<Progress item={item} reload={reload}/>:<p>No active hospital listing. Contact your hospital administrator.</p>}
+    <button className={secondary} onClick={reload}>Refresh status</button>
+  </Shell>
+}
+
+function DoctorGate(){
+  const {pathname}=useLocation()
   const [item,setItem]=useState(),[error,setError]=useState('')
+  const sequence=useRef(0)
   async function reload(){
+    const current=++sequence.current
     try{
       const data=await apiRequest(path+'/mine')
-      const active=data.sites.filter(s=>s.operational)
+      if(current!==sequence.current)return
+      const active=data.sites.filter(s=>s.operational===true)
       const selected=active.find(s=>String(s.id)===sessionStorage.getItem('doctorSite'))||active[0]
       if(selected)sessionStorage.setItem('doctorSite',selected.id)
       else sessionStorage.removeItem('doctorSite')
       setItem({...data,selected,active})
       setError('')
-    }catch(e){setError(message(e))}
+    }catch(e){if(current===sequence.current)setError(message(e))}
   }
   const refresh=useEffectEvent(reload)
-  useEffect(()=>{const load=()=>refresh();load();return onRefresh(dashboard,load)},[])
-  if(error||!item)return <Shell step={2}>{error?<button onClick={reload}>{error} · Retry</button>:'Loading doctor application…'}</Shell>
+  const invalidate=useEffectEvent(()=>{sequence.current++})
+  useEffect(()=>{
+    const load=()=>refresh()
+    load()
+    const stop=onRefresh(dashboard,load)
+    return ()=>{invalidate();stop()}
+  },[])
+  if(error||!item)return <main className="p-8 text-center text-[#123B70]">
+    {error?<button onClick={reload}>{error} · Retry</button>:<p role="status">Checking doctor access…</p>}
+  </main>
+  const destination=doctorDestination(!!item.selected,pathname)
+  if(pathname!==destination)return <Navigate replace to={destination}/>
+  if(!item.selected)return <Outlet context={{item,reload}}/>
   const progress=item.status&&<Progress item={item} reload={reload}/>
-  if(!item.selected)return <Shell step={item.status==='DRAFT'?2:3}>{progress||'No hospital listing available.'}
-    <button className={secondary} onClick={reload}>Refresh status</button></Shell>
-  return <Operations key={item.selected.id} application={<div className="mt-5 space-y-3">
+  const application=<div className="mt-5 space-y-3">
     {item.active.length>1&&<label>Working hospital<select className={control} value={item.selected.id}
       onChange={e=>{sessionStorage.setItem('doctorSite',e.target.value);reload()}}>
       {item.active.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
     {progress&&<details><summary className="cursor-pointer font-bold text-teal-800">Professional review &amp; hospitals</summary>{progress}</details>}
-  </div>}/>
+  </div>
+  return <Outlet key={item.selected.id} context={application}/>
 }
 
 function SiteSummary({site}){

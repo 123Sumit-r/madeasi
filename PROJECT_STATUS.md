@@ -1,5 +1,13 @@
 # MADEASI / MediQueue V1.0 status
 
+## Doctor sign-in and resumable onboarding · 22 December 2026
+
+Successful doctor email confirmation returns to Sign In with Doctor / Admin selected. A fresh authenticated lookup routes doctors to [onboarding](http://localhost:5173/doctor/onboarding) or the existing dashboard. [Migration 15](database/migrations/15_local_doctor_onboarding.sql) adds private, revision-checked progress to the existing application. Uploads occur at submission. Pending applicants can see both reviews and doctors can respond to correction requests.
+
+All **220 tests** passed across the backend (180), frontend (35) and AI service (5). Lint and production build passed. Local Chrome checks covered both doctor registration paths, email verification, saved steps, restricted URLs and APIs, correction, both approval orders, login navigation, hospital review, booking, live patient tracking and password reset routing. Mock delivery and synthetic links kept email offline. Separate Resend input and file checks passed.
+
+After cleanup, the original database retained 47 users, 28 doctor listings, 2 existing drafts, 10 hospitals and 4 appointments. No hospital currently meets the approval criteria for new associations. A self-registering doctor can save the professional profile and resume once a hospital is approved.
+
 ## V1.2 Day 20 · Doctor registration and verification · 22 December 2026
 
 The [original local app](http://localhost:5173) supports [doctor registration](http://localhost:5173/register/doctor), hospital invitations, versioned private evidence, professional review, independent hospital approval, multiple site calendars and automatic patient discovery. Existing listings keep their eligibility. A new association requires a Day 19 approved hospital. The nine demo hospitals remain patient examples and cannot approve applications.

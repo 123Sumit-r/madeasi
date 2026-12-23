@@ -1,9 +1,12 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { observeLive, liveSnapshot } from '../services/live'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import {
   Menu,
   X,
+  ChevronDown,
+  Hospital,
+  Stethoscope,
   ShieldCheck,
   Activity,
   LogIn,
@@ -12,14 +15,100 @@ import {
   User as UserIcon,
 } from 'lucide-react'
 import { useAuth } from '../context/useAuth'
+import { accounts } from '../account/policy'
 import { beta } from '../beta/config'
 import { getDashboardPathForRole, getRoleLabel } from '../utils/authRoutes'
 
+function useDismissMenu(container, open, setOpen) {
+  useEffect(() => {
+    if (!open) return
+    const dismiss = (event) => {
+      if (!container.current?.contains(event.target)) setOpen(false)
+    }
+    const breakpoint = window.matchMedia('(min-width: 64rem)')
+    const close = () => setOpen(false)
+    document.addEventListener('pointerdown', dismiss)
+    document.addEventListener('focusin', dismiss)
+    breakpoint.addEventListener('change', close)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss)
+      document.removeEventListener('focusin', dismiss)
+      breakpoint.removeEventListener('change', close)
+    }
+  }, [container, open, setOpen])
+}
+
+function JoinMenu({ mobile = false, onSelect }) {
+  const id = useId()
+  const menu = useRef(null)
+  const trigger = useRef(null)
+  const [open, setOpen] = useState(false)
+  useDismissMenu(menu, open, setOpen)
+
+  const handleKey = (event) => {
+    if (event.key === 'Escape' && open) {
+      event.stopPropagation()
+      setOpen(false)
+      trigger.current.focus()
+      return
+    }
+    if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return
+    event.preventDefault()
+    const links = [...menu.current.querySelectorAll('a')]
+    const index = links.indexOf(event.target)
+    const next = event.key === 'ArrowDown' ? links[(index + 1) % links.length] : links.at(Math.max(index, 0) - 1)
+    setOpen(true)
+    requestAnimationFrame(() => next.focus())
+  }
+
+  const select = () => {
+    setOpen(false)
+    onSelect?.()
+  }
+  const item = 'flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold text-[#123B70] transition hover:bg-slate-50 focus-visible:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-600'
+
+  return (
+    <div className="relative" ref={menu} onKeyDown={handleKey}>
+      <button
+        ref={trigger}
+        type="button"
+        aria-controls={id}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className={`flex items-center gap-1.5 rounded-lg font-semibold text-[#123B70] transition hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-600 aria-expanded:bg-teal-50 aria-expanded:text-teal-800 ${
+          mobile ? 'min-h-11 w-full justify-between px-3.5 text-sm' : 'px-2.5 py-2 text-xs'
+        }`}
+      >
+        Join MADEASI
+        <ChevronDown aria-hidden="true" className={`size-4 text-teal-700 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      <div
+        id={id}
+        hidden={!open}
+        className={mobile ? 'mt-1 space-y-1 pl-2' : 'absolute left-0 top-full mt-2 w-64 space-y-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg shadow-slate-900/10'}
+      >
+        <Link to="/register/doctor" onClick={select} className={item}>
+          <span className="rounded-lg bg-blue-50 p-2 text-[#1685D4]"><Stethoscope aria-hidden="true" size={18} /></span>
+          Register as Doctor
+        </Link>
+        <Link to="/register/hospital" onClick={select} className={item}>
+          <span className="rounded-lg bg-teal-50 p-2 text-teal-700"><Hospital aria-hidden="true" size={18} /></span>
+          Register Your Hospital
+        </Link>
+      </div>
+    </div>
+  )
+}
+
 function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+  const header = useRef(null)
+  const mobileToggle = useRef(null)
   const { isAuthenticated, user, logout, liveEnabled } = useAuth()
   const online = useSyncExternalStore(observeLive, liveSnapshot)
   const navigate = useNavigate()
+
+  useDismissMenu(header, isMobileMenuOpen, setIsMobileMenuOpen)
 
   const toggleMobileMenu = () => {
     setIsMobileMenuOpen((prev) => !prev)
@@ -52,7 +141,13 @@ function Navbar() {
     }`
 
   return (
-    <header className="sticky top-0 z-50 border-b border-slate-200 bg-[#FFFFFF]/95 backdrop-blur-md">
+    <header ref={header} className="sticky top-0 z-50 border-b border-slate-200 bg-[#FFFFFF]/95 backdrop-blur-md"
+      onKeyDown={(event) => {
+        if (isMobileMenuOpen && event.key === 'Escape') {
+          closeMobileMenu()
+          mobileToggle.current.focus()
+        }
+      }}>
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
         <Link
           to="/"
@@ -81,7 +176,7 @@ function Navbar() {
           </div>
         </Link>
 
-        <nav className="hidden items-center gap-6 lg:flex lg:gap-7">
+        <nav className="hidden items-center lg:flex lg:gap-4 xl:gap-7">
           <NavLink to="/" end className={desktopNavLinkClass}>
             Home
           </NavLink>
@@ -115,7 +210,7 @@ function Navbar() {
           </>}
         </nav>
 
-        <div className="hidden items-center gap-3 lg:flex">
+        <div className="hidden items-center gap-2 lg:flex xl:gap-3">
           {isAuthenticated ? (
             <>
               <span className="max-w-xs wrap-anywhere rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-[#123B70]">
@@ -132,6 +227,7 @@ function Navbar() {
             </>
           ) : (
             <>
+              {accounts && !beta && <JoinMenu />}
               <NavLink
                 to="/login"
                 className={({ isActive }) =>
@@ -164,10 +260,12 @@ function Navbar() {
 
         <div className="flex lg:hidden">
           <button
+            ref={mobileToggle}
             type="button"
             onClick={toggleMobileMenu}
             aria-label="Toggle Navigation Menu"
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-2 text-slate-700 hover:bg-slate-100 focus:outline-none"
+            aria-expanded={isMobileMenuOpen}
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-2 text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-teal-600"
           >
             {isMobileMenuOpen ? (
               <X className="h-6 w-6 text-[#123B70]" />
@@ -179,8 +277,8 @@ function Navbar() {
       </div>
 
       {isMobileMenuOpen && (
-        <div className="border-b border-slate-200 bg-white px-4 pt-3 pb-6 shadow-lg lg:hidden">
-          <div className="flex flex-col gap-1.5">
+        <nav className="absolute inset-x-0 top-full max-h-[calc(100dvh-5rem)] overflow-y-auto border-y border-slate-200 bg-white px-4 pt-2 pb-4 shadow-lg lg:hidden">
+          <div className="flex flex-col gap-1">
             <NavLink to="/" end onClick={closeMobileMenu} className={mobileNavLinkClass}>
               Home
             </NavLink>
@@ -215,7 +313,7 @@ function Navbar() {
             </a>
             </>}
 
-            <div className="mt-3 flex flex-col gap-2.5 border-t border-slate-100 pt-3">
+            <div className="mt-1 flex flex-col gap-2 border-t border-slate-100 pt-2">
               {isAuthenticated ? (
                 <button
                   type="button"
@@ -227,6 +325,7 @@ function Navbar() {
                 </button>
               ) : (
                 <>
+                  {accounts && !beta && <JoinMenu mobile onSelect={closeMobileMenu} />}
                   <NavLink
                     to="/login"
                     onClick={closeMobileMenu}
@@ -247,7 +346,7 @@ function Navbar() {
               )}
             </div>
           </div>
-        </div>
+        </nav>
       )}
     </header>
   )

@@ -16,11 +16,11 @@ const mobile=n=>'8'+n+String(parseInt(run.slice(-6),16)).padStart(8,'0')
 const sql=input=>execFileSync('C:/Program Files/PostgreSQL/17/bin/psql.exe',
   ['-X','-w','-h','127.0.0.1','-U','postgres','-d','mediqueue_db','-Atq','-v','ON_ERROR_STOP=1'],
   {input,encoding:'utf8',stdio:'pipe',env:{...process.env,PGPASSWORD:process.env.DB_PASSWORD}}).trim()
-const pictures='docs/day-20/'
+const pictures=process.env.DAY20_PICTURES||'docs/day-20/'
 const account=n=>({mobile:mobile(n),adminEmail:mail(n),password,confirmation:password})
 const info={name:'Willowbrook Medical Centre',hospitalType:'PRIVATE',registration:'MH-20-'+run.slice(5),
   established:'2012',description:'Synthetic outpatient centre for local review.',departments:'General Medicine, Cardiology',
-  opens:'09:00',closes:'18:00',emergency:false,state:'Uttar Pradesh',city:'Noida',locality:'Willow Lane',
+  opens:'09:00',closes:'23:30',emergency:false,state:'Uttar Pradesh',city:'Noida',locality:'Willow Lane',
   address:'14 Willow Lane',pin:'201301',latitude:null,longitude:null,email:'office@example.test',
   phone:mobile(8),website:'',representative:'Aarav Kapoor'}
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64')
@@ -42,7 +42,7 @@ async function api(path,token,status=200,body,method=body?'POST':'GET') {
   return res
 }
 async function login(n) {return api('/auth/login',null,200,{identifier:mail(n),password})}
-async function verify(n,role='HOSPITAL_ADMIN') {
+async function verify(n,role='HOSPITAL_ADMIN',confirm) {
   const {accessToken:t,user}=await login(n)
   assert.equal(user.role,role)
   assert.equal((await api('/auth/verification-status',t)).emailVerificationRequired,true)
@@ -55,14 +55,19 @@ async function verify(n,role='HOSPITAL_ADMIN') {
       " and used_at is null and not revoked returning id"))break
     await delay(100)
   }
-  await api('/auth/verify-email',t,204,{token})
+  if(confirm)await confirm(token)
+  else await api('/auth/verify-email',t,204,{token})
   await api('/auth/verify-email',t,400,{token})
-  return t
+  return role==='DOCTOR'?(await login(n)).accessToken:t
 }
-const ids="select id from users where email in ("+[1,2,3,4,5,6,7].map(n=>"'"+mail(n)+"'").join(',')+")"
+const ids="select id from users where email in ("+[1,2,3,4,5,6,7,9].map(n=>"'"+mail(n)+"'").join(',')+")"
 const hospitals="select id from hospitals where admin_user_id in ("+ids+")"
 function cleanup(){
+  const fixtureRecords="select id from health_records where patient_id in (select id from patients where user_id in ("+ids+")) and hospital_id in ("+hospitals+")"
   sql("begin; delete from doctor_invitations where hospital_id in ("+hospitals+");"+
+    "delete from record_amendments where record_id in ("+fixtureRecords+");"+
+    "delete from consultation_sessions where appointment_id in (select id from appointments where hospital_id in ("+hospitals+") and patient_id in (select id from patients where user_id in ("+ids+")));"+
+    "delete from health_records where id in ("+fixtureRecords+");"+
     "delete from notifications where notification_type='DOCTOR_APPLICATION' and message_body in (select 'Doctor application #'||id||' is ready for review.' from users where id in ("+ids+"));"+
     "delete from doctor_history where user_id in ("+ids+");delete from doctor_emergency_leave where doctor_id in (select id from doctors where user_id in ("+ids+"));"+
     "delete from audit_logs where actor_user_id in ("+ids+");"+
@@ -78,9 +83,10 @@ async function main(){
   stage='launch'
   browser=await chromium.launch({channel:'chrome',headless:true})
   const p=await browser.newPage({viewport:{width:1366,height:1130}})
-  p.setDefaultTimeout(9000)
+  p.setDefaultTimeout(20000)
+  const errors=[]
   p.on('dialog',d=>d.accept())
-  p.on('pageerror',e=>console.log('React error',e.name))
+  p.on('pageerror',e=>errors.push(e.name))
   p.on('response',r=>{if(r.status()>=400)console.log('Browser HTTP',r.status(),new URL(r.url()).pathname)})
   const button=name=>p.getByRole('button',{name,exact:true}).click()
   const shot=async(name,locator=p)=>{
@@ -89,23 +95,49 @@ async function main(){
     if(name.endsWith('-mobile'))await p.screenshot({fullPage:true,path:pictures+name+'.png'})
     else await locator.screenshot({path:pictures+name+'.png'})
   }
-  const enter=async n=>{
-    await p.goto(origin+'/login')
+  const enter=async (n,ready=false)=>{
+    if(!ready)await p.goto(origin+'/login')
     await p.locator('#login-identifier').fill(mail(n))
     await p.locator('#login-password').fill(password)
     await button('Sign In to MADEASI')
+  }
+  async function verifyDoctor(n,signedIn=false){
+    return verify(n,'DOCTOR',async secret=>{
+      await p.goto(origin+'/verify-email#token='+secret)
+      if(!signedIn){
+        await p.locator('[name=identifier]').fill(mail(n))
+        await p.locator('#verify-password').fill(password)
+        await button('Sign in to continue')
+      }
+      await button('Verify email')
+      await p.waitForURL(origin+'/login')
+      await p.getByText('Email verified successfully.').waitFor()
+      assert.equal(await p.getByRole('button',{name:'Doctor / Admin'}).getAttribute('aria-pressed'),'true')
+      assert.ok(await p.evaluate(()=>!sessionStorage.getItem('madeasi_auth_token')))
+      await shot('verified-login')
+      await enter(n,true)
+      await p.waitForURL(origin+'/doctor/onboarding')
+      await p.getByRole('heading',{name:'Professional profile'}).waitFor()
+    })
+  }
+  const next=()=>button('Save and continue')
+  async function attach(){
+    for(const k of ['registration','degree'])await p.locator('[name=doc-'+k+']').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:png})
   }
 
   stage='synthetic users and approved hospitals'
   const hash=bcrypt.hashSync(password,10)
   const users={}
-  for(const [n,role] of [[2,'SYSTEM_ADMIN'],[3,'PATIENT']]){
+  for(const [n,role] of [[2,'SYSTEM_ADMIN'],[3,'PATIENT'],[9,'PATIENT']]){
     users[n]=Number(sql("insert into users(email,phone,password_hash,role,email_verified_at,is_verified) values ('"+
       mail(n)+"','"+mobile(n)+"','"+hash+"','"+role+"',now(),true) returning id"))
   }
   const patientId=Number(sql("insert into patients(user_id,madeasi_health_id,full_name,date_of_birth,gender) values ("+
     users[3]+",'MID-"+run+"','Synthetic Patient','2000-01-01','OTHER') returning id"))
   const admin=(await login(2)).accessToken,patient=(await login(3)).accessToken
+  sql("insert into patients(user_id,madeasi_health_id,full_name,date_of_birth,gender) values ("+
+    users[9]+",'MID-X"+run+"','Second Synthetic Patient','2001-01-01','OTHER')")
+  const outsider=(await login(9)).accessToken
   async function hospital(n){
     await api(route,null,201,form({...info,registration:info.registration+n,name:n===1?info.name:'Cedarway Clinic',address:n+' Willow Lane'},n))
     const owner=await verify(n)
@@ -141,8 +173,16 @@ async function main(){
   await p.getByText('Verify your email',{exact:true}).waitFor()
   await register(4,token,400)
   await register(4,undefined,409)
-  const doctor=await verify(4,'DOCTOR')
+  stage='doctor verification and sign-in'
+  const doctor=await verifyDoctor(4)
   await api('/doctors/me/profile',doctor,403)
+  await api('/doctors/me/calendar?start=2027-01-01&days=1',doctor,403)
+  await api('/doctors/me/queue-paused',doctor,403)
+  for(const url of ['/profile','/dashboard/doctor']){
+    await p.goto(origin+url)
+    await p.waitForURL(origin+'/doctor/onboarding')
+    assert.equal(await p.getByText('Pause queue',{exact:true}).count(),0)
+  }
   const mine=t=>api(path+'/mine',t)
   const user=(await mine(doctor)).user_id
   const week=Array.from({length:7},(_,i)=>({day:i+1,hours:{start:'09:00',end:'14:00',minutes:30,breaks:[]}}))
@@ -160,19 +200,39 @@ async function main(){
   await submit(doctor,0,{...profile,year:2100},400)
   await submit(doctor,0,profile,400,true)
   await submit(doctor,0,{...profile,site:{...site,hospitalId:other.id}},403)
-  await enter(4)
-  await p.getByText('Professional profile',{exact:true}).first().waitFor()
+  await p.getByRole('heading',{name:'Professional profile'}).waitFor()
   await p.setViewportSize({width:390,height:850})
   await shot('credentials-mobile',p.locator('main'))
   for(const [name,value] of Object.entries(profile))if(name!=='site')await p.locator('form [name='+name+']').fill(String(value))
+  await next()
+  await p.locator('[name=fee]').waitFor()
+  assert.equal((await mine(doctor)).draft.registration,profile.registration)
+  assert.equal((await api(path+'/'+user,admin)).draft,undefined)
+  await api(path+'/mine/draft?revision=0',doctor,400,profile,'PUT')
+  await api(path+'/mine/draft?revision=1',patient,403,profile,'PUT')
+  await api(path+'/mine/draft?revision=1',doctor,403,{...profile,site:{...site,hospitalId:other.id}},'PUT')
+  await p.evaluate(()=>sessionStorage.clear())
+  await enter(4)
+  await p.waitForURL(origin+'/doctor/onboarding')
+  assert.equal(await p.locator('[name=department]').inputValue(),invite.department)
   await p.locator('[name=fee]').fill('500')
   await p.locator('[name=end]').fill('14:00')
   for(const d of [6,7])await p.locator('[name=day][value="'+d+'"]').check()
-  for(const k of ['registration','degree'])await p.locator('[name=doc-'+k+']').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:png})
+  await next()
+  await p.getByText('Private documents',{exact:true}).waitFor()
+  await p.reload()
+  await p.getByText('Private documents',{exact:true}).waitFor()
+  await shot('documents-mobile')
+  await attach()
   const submitted=p.waitForResponse(r=>r.url().includes('/doctor-applications/mine?')&&r.request().method()==='PUT')
   await button('Submit application')
   assert.equal((await submitted).status(),200)
   const pending=await mine(doctor),docId=pending.documents[0].id,listing=pending.sites[0].id
+  assert.equal(pending.draft,undefined)
+  assert.equal(pending.revision,3)
+  await p.getByText('Verification pending',{exact:true}).waitFor()
+  await api(path+'/mine/draft?revision=3',doctor,400,profile,'PUT')
+  console.log('Verified login, direct URL and API restrictions, owner-only draft, resume and submission passed')
   assert.equal(pending.sites[0].association_status,'PENDING_APPROVAL')
   for(const [who,code] of [[null,401],[patient,403],[owner,403],[admin,200],[doctor,200]]){
     const r=await api(path+'/documents/'+docId,who,code)
@@ -191,15 +251,20 @@ async function main(){
   await decision(user,'APPROVED',1,403,'Unauthorized',doctor)
   await assign(listing,'ACTIVE',0,403,other.owner)
   await assign(listing,'ACTIVE',0,403,other.owner,path+'/hospitals/'+other.id)
-  await decision(user,'UNDER_REVIEW',1)
-  await decision(user,'REJECTED',2,400,'')
-  await decision(user,'CHANGES_REQUESTED',2,200,'Please attach an updated degree certificate.')
+  await decision(user,'UNDER_REVIEW',3)
+  await decision(user,'REJECTED',4,400,'')
+  await decision(user,'CHANGES_REQUESTED',4,200,'Please attach an updated degree certificate.')
   await p.reload()
   await p.getByText('Changes requested',{exact:true}).first().waitFor()
   await shot('corrections-mobile',p.locator('main'))
-  await submit(doctor,3,{...profile,site:null})
+  await next()
+  await p.getByText('Private documents',{exact:true}).waitFor()
+  await p.reload()
+  await attach()
+  await button('Resubmit for review')
+  await p.getByText('Verification pending',{exact:true}).waitFor()
   assert.equal((await mine(doctor)).documents.length,4)
-  await decision(user,'UNDER_REVIEW',4)
+  await decision(user,'UNDER_REVIEW',7)
   await p.setViewportSize({width:1320,height:980})
   await p.evaluate(()=>sessionStorage.clear())
   await enter(1)
@@ -212,11 +277,15 @@ async function main(){
   await book(400)
   await p.evaluate(()=>sessionStorage.clear())
   await enter(2)
+  await p.getByLabel('Name or registration number').fill(profile.registration)
+  await button('Search applications')
+  await p.getByText(profile.registration,{exact:false}).first().waitFor()
+  await p.getByRole('button',{name:'Review doctor',exact:true}).nth(1).waitFor({state:'detached'})
   await button('Review doctor')
   await p.getByText('Decision reason or correction instructions').waitFor()
   await shot('review',p.locator('section').filter({hasText:'Doctor Applications'}).last())
-  await decision(user,'APPROVED',5)
-  await decision(user,'APPROVED',5,400)
+  await decision(user,'APPROVED',8)
+  await decision(user,'APPROVED',8,400)
   assert.equal((await search())[0].id,listing)
   for(const q of ['q=Willowbrook','location=Willow%20Lane']){
     const result=await api('/search/hospitals?'+q,patient)
@@ -271,10 +340,10 @@ async function main(){
   assert.equal((await api('/appointments/'+appt.id,patient)).status,appt.status)
   await api('/appointments/'+appt.id+'/reschedule',patient,400,{appointmentDate:date(1),slotTime:'11:00'},'PATCH')
   await assign(listing,'ACTIVE',2)
-  await decision(user,'SUSPENDED',6)
+  await decision(user,'SUSPENDED',9)
   await api('/doctors/me/profile',doctor,403)
   await book(400)
-  await decision(user,'APPROVED',7)
+  await decision(user,'APPROVED',10)
   await decide('SUSPENDED',3)
   await book(400)
   assert.equal((await search()).length,0)
@@ -289,7 +358,7 @@ async function main(){
   stage='multiple hospitals'
   const another={...site,hospitalId:other.id,fee:710}
   await api(path+'/sites',doctor,409,another)
-  const afternoon=week.map(w=>({...w,hours:{...w.hours,start:'15:00',end:'18:00'}}))
+  const afternoon=week.map(w=>({...w,hours:{...w.hours,start:'15:00',end:'23:30'}}))
   await api(path+'/sites',doctor,200,{...another,schedule:{...site.schedule,week:afternoon}})
   const second=(await mine(doctor)).sites[1].id
   await assign(second,'ACTIVE',0,200,other.owner,path+'/hospitals/'+other.id)
@@ -298,18 +367,56 @@ async function main(){
   await book(201,{...booking,hospitalId:other.id,doctorId:second,slotTime:'15:00'})
   assert.equal((await mine(doctor)).sites.filter(s=>s.operational).length,2)
   stage='self-registration'
-  await register(6)
-  const self=await verify(6,'DOCTOR'),selfId=(await mine(self)).user_id
+  await p.evaluate(()=>sessionStorage.clear())
+  await p.goto(origin+'/register/doctor')
+  for(const [key,value] of Object.entries({name:names[6],email:mail(6),mobile:mobile(6),password,confirmation:password}))
+    await p.locator('[name='+key+']').fill(value)
+  await button('Create doctor account')
+  await p.getByRole('link',{name:'Sign in to continue'}).click()
+  await enter(6,true)
+  await p.waitForURL(origin+'/verification-pending')
+  const self=await verifyDoctor(6,true),selfId=(await mine(self)).user_id
   await api(path+'/documents/'+docId,self,403)
   await submit(self,0,{...profile,registration:'reg '+run},409)
   assert.ok((await api(path+'/hospitals?q=Willow',self)).some(h=>h.id===id))
-  await submit(self,0,{...profile,registration:'ABC-'+run})
+  for(const [name,value] of Object.entries({...profile,registration:'ABC-'+run}))if(name!=='site')await p.locator('form [name='+name+']').fill(String(value))
+  await next()
+  await p.getByLabel('Search by name or location').fill('Willow')
+  await p.locator('select[name=hospitalId]').selectOption(String(id))
+  await p.locator('[name=department]').fill('General Medicine')
+  await p.locator('[name=fee]').fill('500')
+  await p.locator('[name=end]').fill('23:30')
+  for(const d of [6,7])await p.locator('[name=day][value="'+d+'"]').check()
+  await next()
+  await p.getByText('Private documents',{exact:true}).waitFor()
+  await button('Back')
+  assert.equal(await p.locator('select[name=hospitalId]').inputValue(),String(id))
+  await button('Back')
+  await p.locator('form [name=qualification]').fill('MBBS, MS')
+  await next()
+  await p.getByText('Private documents',{exact:true}).waitFor()
+  const edited=(await mine(self)).draft
+  assert.equal(edited.qualification,'MBBS, MS')
+  assert.equal(edited.site.hospitalId,id)
+  assert.equal(edited.site.schedule.week.length,7)
+  await attach()
+  await button('Submit application')
+  await p.getByText('Verification pending',{exact:true}).waitFor()
   const requested=(await mine(self)).sites[0]
   assert.equal(requested.association_status,'REQUESTED')
-  await decision(selfId,'UNDER_REVIEW',1)
-  await decision(selfId,'APPROVED',2)
+  await decision(selfId,'UNDER_REVIEW',4)
+  await decision(selfId,'APPROVED',5)
+  await p.reload()
+  await p.getByText(/Hospital approval is pending/).waitFor()
+  await api('/doctors/me/profile',self,403)
   await book(400,{...booking,doctorId:requested.id})
   await assign(requested.id,'ACTIVE',0)
+  await p.goto(origin+'/doctor/onboarding')
+  await p.waitForURL(origin+'/dashboard/doctor')
+  await p.evaluate(()=>sessionStorage.clear())
+  await enter(6)
+  await p.waitForURL(origin+'/dashboard/doctor')
+  await p.getByText('Pause queue',{exact:true}).waitFor()
   await book(201,{...booking,doctorId:requested.id})
   assert.equal((await search()).length,2)
   await register(7)
@@ -321,6 +428,11 @@ async function main(){
   await decision(third.user_id,'REJECTED',2,200,'Synthetic documents declined')
   assert.equal((await mine(declined)).status,'REJECTED')
   console.log('Multiple hospitals, conflicting schedules, duplicate credentials, self-registration, rejection and booking passed')
+
+  const clinical=require('./consultations.cjs')({api,sql,base,origin,patient,outsider,doctor,self,owner,admin,
+    p,browser,mail,password,button,errors,patientId,id,other,second,requested,appt,date,decision,selfId,
+    stage:name=>{stage='Clinical / '+name}})
+  await clinical.firstVisit()
 
   stage='live queue'
   await p.evaluate(()=>sessionStorage.clear())
@@ -339,33 +451,30 @@ async function main(){
   await button('Resume queue')
   await p.getByText('Pause queue',{exact:true}).waitFor()
   const time=new Date(Date.now()+19800000)
-  if(time.getUTCHours()<13){
+  const switchSite=async()=>{
+    const switched=p.waitForResponse(r=>r.url().includes('/appointments/queue?hospitalId='+other.id+'&')&&r.status()===200)
+    await p.getByLabel('Working hospital').selectOption(String(second))
+    await switched
+  }
+  await switchSite()
+  if(time.getUTCHours()*60+time.getUTCMinutes()<22*60+30){
     stage='live patient tracking'
-    const today=await book(201,{...booking,appointmentDate:date(0),slotTime:'13:30'})
-    const visit=await browser.newPage({viewport:{width:1280,height:1024}})
-    visit.setDefaultTimeout(9000)
-    await visit.goto(origin+'/login')
-    await visit.locator('#login-identifier').fill(mail(3))
-    await visit.locator('#login-password').fill(password)
-    await visit.getByRole('button',{name:'Sign In to MADEASI'}).click()
+    const today=await book(201,{...booking,appointmentDate:date(0),hospitalId:other.id,doctorId:second,slotTime:'23:00'})
+    const visit=clinical.patientPage()
     await visit.getByText(/Queue position/).first().waitFor()
     await shot('doctor-portal')
     await button('Call next')
     await visit.getByText(/Your turn/).first().waitFor()
     await shot('live-queue',visit.locator('#my-appointments'))
-    await button('Complete')
-    await p.getByText(/updated to COMPLETED/).waitFor()
+    await clinical.secondVisit(today)
     assert.equal((await api('/appointments/'+today.id,patient)).status,'COMPLETED')
     await visit.close()
     console.log('Live patient tracking and completion passed')
-  }else await shot('doctor-portal')
-  const switched=p.waitForResponse(r=>r.url().includes('/appointments/queue?hospitalId='+other.id+'&')&&r.status()===200)
-  await p.getByLabel('Working hospital').selectOption(String(second))
-  await switched
+  }else throw Error('The last available same-day test slot has passed.')
   await p.close()
   const fresh=(await login(4)).accessToken
   assert.ok((await api('/notifications/user/'+user,fresh)).content.some(n=>n.notificationType==='DOCTOR_APPLICATION'))
-  await submit(doctor,8,{...profile,site:null,qualification:'MBBS, MS'})
+  await submit(doctor,11,{...profile,site:null,qualification:'MBBS, MS'})
   assert.equal((await mine(doctor)).status,'PENDING_VERIFICATION')
   assert.equal((await search()).length,1)
   assert.ok(Number(sql("select count(*) from audit_logs where target_table='doctor_applications' and actor_user_id="+users[2]))>=7)
@@ -378,6 +487,7 @@ async function main(){
     assert.ok(i<41)
   }
   await register(7,undefined,429)
+  assert.deepEqual(errors,[])
   console.log('Shared invitation and registration limits passed')
 
 }

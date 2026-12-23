@@ -1,27 +1,27 @@
 import PasswordInput from '../account/PasswordInput'
 import { useState } from 'react'
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import { LogIn, ShieldCheck, Stethoscope, Lock, Mail, AlertCircle, Loader2 } from 'lucide-react'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import { useAuth } from '../context/useAuth'
 import { beta } from '../beta/config'
 import { accounts } from '../account/policy'
-import { getDashboardPathForRole } from '../utils/authRoutes'
+import { postLoginPath } from '../utils/authRoutes'
 
 function Login() {
-  const [accountTab, setAccountTab] = useState('patient')
+  const location = useLocation()
+  const doctorVerified = accounts && !beta && location.state?.doctorEmailVerified === true
+  const [accountTab, setAccountTab] = useState(doctorVerified || location.state?.staff ? 'staff' : 'patient')
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [errorMessage, setErrorMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   const { isAuthenticated, user, login } = useAuth()
-  const navigate = useNavigate()
-  const location = useLocation()
 
   if (isAuthenticated && user) {
-    return <Navigate to={getDashboardPathForRole(user.role)} replace />
+    return <Navigate to={postLoginPath(user, location.state?.from, accounts && !beta)} replace />
   }
 
   const handleSubmit = async (event) => {
@@ -35,10 +35,7 @@ function Login() {
     setErrorMessage('')
     setSubmitting(true)
     try {
-      const authResponse = await login({ identifier: trimmedIdentifier, password })
-      const target =
-        location.state?.from || getDashboardPathForRole(authResponse?.user?.role)
-      navigate(target, { replace: true })
+      await login({ identifier: trimmedIdentifier, password })
     } catch (error) {
       setErrorMessage(
         error?.message || 'Unable to sign in. Please verify your credentials and try again.'
@@ -65,6 +62,11 @@ function Login() {
               {beta ? 'Use only your generated demo login or an assigned staff account.' : 'One Identity. Every Health Journey.'}
             </p>
           </div>
+
+          {doctorVerified && <p role="status" className="mt-4 rounded-xl bg-teal-50 px-4 py-3 text-sm text-teal-900">
+            <strong className="block">Email verified successfully.</strong>
+            Sign in with your doctor account to continue onboarding.
+          </p>}
 
           <div className="mt-5 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
             <button
@@ -128,7 +130,7 @@ function Login() {
                   onChange={(e) => setIdentifier(e.target.value)}
                   placeholder={
                     beta ? 'Your demo email' : accountTab === 'patient'
-                      ? 'patient@madeasi.org or +919876543210'
+                      ? 'Email or mobile number'
                       : 'doctor@hospital.org'
                   }
                   className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#1685D4] focus:ring-2 focus:ring-[#1685D4]/20 focus:outline-none"

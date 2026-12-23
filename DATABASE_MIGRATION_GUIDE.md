@@ -1,5 +1,27 @@
 # MADEASI / MediQueue — Database Migration Guide
 
+### Day 21 consultation records
+
+Apply [16_local_consultations.sql](database/migrations/16_local_consultations.sql) after migration 15 on the original local PostgreSQL 17 database. Back up the database privately and pause writes during the migration.
+
+```powershell
+& 'C:\Program Files\PostgreSQL\17\bin\psql.exe' -X -h 127.0.0.1 -U postgres -d mediqueue_db -v ON_ERROR_STOP=1 -f database/migrations/16_local_consultations.sql
+```
+
+The migration adds optional surgery and family history columns to `patient_profile_details`. The primary key of `consultation_sessions` references the existing appointment. This row holds a versioned draft, visit-specific sharing timestamps and a unique final health record link. The existing unique appointment key on `health_records` prevents duplicate summaries. `record_amendments` references the original record and author. History, amendment and audit indexes support lookups. Triggers block updates to finalized records, completed sessions and amendments, and record metadata for privileged database deletions.
+
+The script is transactional and replayable. It creates no patients or clinical seed data. Preserve draft, history, consent and audit data together in backups. For recovery, stop writes and restore a consistent backup with the matching application version. Avoid older raw record endpoints when restoring environments containing clinical notes.
+
+### Resumable doctor onboarding
+
+After migration 14, apply [15_local_doctor_onboarding.sql](database/migrations/15_local_doctor_onboarding.sql) to the original local database before starting the updated backend.
+
+```powershell
+& 'C:\Program Files\PostgreSQL\17\bin\psql.exe' -X -h 127.0.0.1 -U postgres -d mediqueue_db -v ON_ERROR_STOP=1 -f database/migrations/15_local_doctor_onboarding.sql
+```
+
+The script adds a nullable JSONB column to `doctor_applications` for unfinished profiles and site selections. It leaves existing records and approval states intact. Only DRAFT and CHANGES_REQUESTED applications may contain a saved draft. Treat backups as private. Dropping the column would discard saved progress.
+
 ### Day 20 doctor review and site calendars
 
 Apply [14_local_doctor_applications.sql](database/migrations/14_local_doctor_applications.sql) after migration 13 on the original Windows PostgreSQL database. Stop booking writes during the upgrade and back up the database, including private evidence, before changing versions. From the repository root using your authenticated local connection, run

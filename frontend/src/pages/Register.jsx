@@ -37,7 +37,7 @@ function Register() {
     fullName: '',
     dob: '',
     gender: 'MALE',
-    bloodGroup: 'O_POSITIVE',
+    bloodGroup: 'UNKNOWN',
     password: '',
     confirmPassword: '',
   })
@@ -338,7 +338,7 @@ function Register() {
                           htmlFor="reg-blood"
                           className="block text-xs font-bold text-slate-700"
                         >
-                          Blood Group
+                          Blood Group (optional)
                         </label>
                         <div className="relative mt-1">
                           <select
@@ -348,6 +348,7 @@ function Register() {
                             onChange={handleChange}
                             className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 pl-10 text-sm text-slate-900 focus:border-[#1685D4] focus:ring-2 focus:ring-[#1685D4]/20 focus:outline-none"
                           >
+                            <option value="UNKNOWN">Unknown or prefer not to say</option>
                             <option value="A_POSITIVE">A+</option>
                             <option value="A_NEGATIVE">A-</option>
                             <option value="B_POSITIVE">B+</option>

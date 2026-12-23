@@ -94,6 +94,7 @@ async function main(){
   }
   stage='registration'
   await p.goto(origin+'/login')
+  await button('Join MADEASI')
   await p.getByText('Register Your Hospital').click()
   await p.getByText('Opening time (IST)').waitFor()
   await shot('registration')

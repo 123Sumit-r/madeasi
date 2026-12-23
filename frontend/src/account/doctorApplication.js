@@ -13,6 +13,17 @@ export const labels = {
   INVITED:'Invited', REQUESTED:'Requested', PENDING_APPROVAL:'Pending approval', ACTIVE:'Active',
   INACTIVE:'Inactive', LEGACY:'Existing listing', SETTINGS:'Settings updated',
 }
+
+export function doctorDestination(hasOperationalSite, pathname) {
+  if (!hasOperationalSite) return '/doctor/onboarding'
+  return pathname === '/profile' ? '/profile' : '/dashboard/doctor'
+}
+
+export function resumeStep(item) {
+  if (!item.draft) return 'profile'
+  if (item.status === 'DRAFT' && !item.draft.site) return 'hospital'
+  return 'documents'
+}
 export function siteFrom(form, current) {
   const minutes=Number(form.get('minutes'))
   const start=form.get('start'),end=form.get('end')
