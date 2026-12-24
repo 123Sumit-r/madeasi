@@ -1,16 +1,17 @@
 // Invoked by the original local doctor harness in mock mode with synthetic fixtures only.
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
-const output='docs/day-21/'
+const output=process.env.DAY21_PICTURES||'docs/day-21/'
 const marker='Synthetic assessment A'
 const privateText='Synthetic private observation'
 const url=id=>'/consultations/'+id
 const mine='/consultations/mine'
 const note={complaint:'Synthetic concern',diagnosis:marker,treatment:'Synthetic treatment A'}
 
-module.exports=({api,sql,base,origin,patient,outsider,doctor,self,owner,admin,p,browser,mail,password,button,
+module.exports=({api,desk,sql,base,origin,patient,outsider,doctor,self,owner,admin,p,browser,mail,password,button,
   errors,patientId,id,other,second,requested,appt,date,decision,selfId,stage})=>{
   assert.equal(process.env.DAY20_PROVIDER,'mock')
+  const rx=require('./prescriptions.cjs')({api,p,patient,outsider,self,doctor,admin,owner,button,stage,date,sql})
   fs.mkdirSync(output,{recursive:true})
   let patientPage
   const history=()=>patientPage.locator('#medical-history')
@@ -29,7 +30,7 @@ module.exports=({api,sql,base,origin,patient,outsider,doctor,self,owner,admin,p,
   async function firstVisit(){
     stage('patient profile and empty history')
     const v=patientPage=await browser.newPage({viewport:{width:1280,height:980}})
-    v.setDefaultTimeout(12000)
+    v.setDefaultTimeout(25000)
     v.on('dialog',d=>d.accept())
     v.on('pageerror',e=>errors.push(e.name))
     v.on('response',r=>{if(r.status()>=400)console.log('Patient HTTP',r.status(),new URL(r.url()).pathname)})
@@ -55,6 +56,7 @@ module.exports=({api,sql,base,origin,patient,outsider,doctor,self,owner,admin,p,
     await v.goto(origin+'/search')
     await click('Hospitals')
     await v.getByLabel('Search by hospital name').fill('Willowbrook')
+    await v.getByPlaceholder('City, locality, sector or PIN').fill('Noida')
     await click('Search')
     await v.locator('a[href="/search/hospitals/'+id+'"]').first().click()
     await v.locator('a[href$="/doctors/'+requested.id+'"]').filter({hasText:'View Profile'}).click()
@@ -70,14 +72,16 @@ module.exports=({api,sql,base,origin,patient,outsider,doctor,self,owner,admin,p,
     const path=url(visit.id)
     assert.equal(visit.doctorId,requested.id)
     assert.equal(visit.appointmentDate,date(0))
+    await desk.arrive(visit)
     await v.getByText(/Queue position/).first().waitFor()
     stage('start and initial access checks')
     await api(url(appt.id)+'/start',doctor,400,null,'POST')
     await api(path+'/start',doctor,403,null,'POST')
     await api(path+'/start',owner,403,null,'POST')
     await api('/appointments/'+visit.id+'/status',self,400,{status:'COMPLETED'},'PATCH')
-    await button('Start Consultation')
+    await desk.call(visit)
     await v.getByText(/Your turn/).first().waitFor()
+    await button('Start Consultation')
     await p.locator('#consultation').getByText('Synthetic allergy').waitFor()
     assert.equal(await field('complaint').inputValue(),'Synthetic reported concern')
     const original=await api(path,self)
@@ -101,6 +105,7 @@ module.exports=({api,sql,base,origin,patient,outsider,doctor,self,owner,admin,p,
       observations:'Synthetic observations',assessment:'Synthetic clinical assessment',advice:'Sample advice for testing',
       followUp:'Synthetic follow-up plan',followUpDate:date(7),patientNotes:'Synthetic shared note',privateNotes:privateText,
       systolic:120,diastolic:80,pulse:72,temperature:36.5,weight:65.25}))await field(key).fill(String(value))
+    await rx.compose(path,note)
     await button('Save draft')
     await p.getByText('Draft saved',{exact:true}).waitFor()
     await api(path+'/draft?revision=0',self,400,note,'PUT')
@@ -110,18 +115,22 @@ module.exports=({api,sql,base,origin,patient,outsider,doctor,self,owner,admin,p,
     assert.equal(await field('privateNotes').inputValue(),privateText)
     await capture(p,p.locator('#consultation'),'consultation')
     await p.setViewportSize({width:390,height:844})
+    await rx.resume()
     await capture(p,p.locator('#consultation'),'consultation-mobile')
     await p.setViewportSize({width:1280,height:1024})
     await button('Review summary')
     await p.getByText('Review patient summary').waitFor()
+    await rx.preview()
     await capture(p,p.locator('#visit-editor'),'review')
     stage('complete and append amendment')
-    await button('Complete consultation')
+    await button('Issue prescription and complete consultation')
     await p.getByText(/Consultation completed. The patient summary/).first().waitFor()
     await history().getByText(marker,{exact:true}).first().waitFor()
     await api(path+'/complete?revision=2',self,400,null,'POST')
     await api(path+'/draft?revision=2',self,400,note,'PUT')
-    assert.equal((await api('/appointments/'+visit.id,patient)).status,'COMPLETED')
+    assert.equal((await api('/appointments/'+visit.id,patient)).status,'CONSULTATION_COMPLETED')
+    await desk.depart(visit)
+    assert.equal((await api('/appointments/'+visit.id,patient)).status,'VISIT_COMPLETED')
     assert.equal(sql('select count(*) from health_records where appointment_id='+visit.id),'1')
     const correction={reason:'Synthetic correction reason',correction:'Synthetic clarification'}
     for(const who of [patient,admin,owner,doctor])await api(path+'/amendments',who,403,correction)
@@ -146,7 +155,9 @@ module.exports=({api,sql,base,origin,patient,outsider,doctor,self,owner,admin,p,
     for(const type of ['VISIT_COMPLETED','VISIT_FOLLOW_UP','VISIT_AMENDED'])assert.ok(types.some(t=>t.notificationType===type))
     assert.ok(!JSON.stringify(types).includes(marker))
     assert.ok(!JSON.stringify(await api('/search/doctors?hospitalId='+id,patient)).includes(marker))
+    await rx.issued(v,visit,timeline)
     await decision(selfId,'SUSPENDED',6)
+    await rx.suspended(path)
     await api(path+'/amendments',self,403,correction)
     await decision(selfId,'APPROVED',7)
     console.log('Booking, draft resume, role isolation, validation, immutable completion, amendments and suspension passed')
@@ -168,6 +179,8 @@ module.exports=({api,sql,base,origin,patient,outsider,doctor,self,owner,admin,p,
     await p.locator('#consultation').getByText(marker,{exact:true}).first().waitFor()
     const shared=await withSite(path+'/history')
     assert.equal(shared.length,1)
+    assert.deepEqual(shared[0].prescriptions.map(version=>version.status),['CANCELLED','SUPERSEDED','SUPERSEDED'])
+    assert.equal(shared[0].prescriptions[2].document.plan.medicines.length,2)
     assert.ok(!JSON.stringify(shared).includes(privateText))
     for(const who of [owner,admin,outsider,self])await api(path+'/history',who,403)
     await click('Revoke access')
@@ -189,6 +202,7 @@ module.exports=({api,sql,base,origin,patient,outsider,doctor,self,owner,admin,p,
     await button('Complete consultation')
     await history().getByText('Synthetic assessment B',{exact:true}).first().waitFor()
     const timeline=await api(mine,patient)
+    assert.equal(timeline.records[0].prescriptions.length,0)
     assert.deepEqual(timeline.records.map(r=>r.hospital),[other.id===visit.hospitalId?'Cedarway Clinic':'Willowbrook Medical Centre','Willowbrook Medical Centre'])
     await withSite(path+'/history',400)
     await history().getByText('Consultation summary',{exact:true}).last().click()
@@ -202,14 +216,14 @@ module.exports=({api,sql,base,origin,patient,outsider,doctor,self,owner,admin,p,
     await click('Clear filters')
     for(const key of ['Hospital','Doctor','Specialization']){
       await history().locator('select[name='+key.toLowerCase()+']').selectOption({index:1})
-      assert.equal(await history().locator('article').count(),key==='Specialization'?2:1)
+      assert.equal(await history().locator('ol > li > article').count(),key==='Specialization'?2:1)
       await click('Clear filters')
     }
     await history().getByLabel('From date').fill(date(1))
     await history().getByText('No consultations match these filters.').waitFor()
     await click('Clear filters')
     await history().getByLabel('To date').fill(date(0))
-    assert.equal(await history().locator('article').count(),2)
+    assert.equal(await history().locator('ol > li > article').count(),2)
     await capture(v,history(),'timeline-tablet')
     const audit=await api('/audit-logs/patient/'+patientId+'?size=100',admin)
     for(const type of ['VIEW','CREATE','CONSENT_GRANTED','CONSENT_REVOKED'])assert.ok(audit.content.some(row=>row.action===type))

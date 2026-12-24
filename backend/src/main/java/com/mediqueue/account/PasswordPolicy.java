@@ -40,6 +40,8 @@ public final class PasswordPolicy {
         "welcometomadeasi", "welcometomediqueue", "qwerty", "qwertyuiop",
         "qwertyuiopasdfghjkl", "qwertyuiopasdfghjklzxcvbnm", "abcdefghijklmnopqrstuvwxyz");
 
+    public int minimumLength() { return minimum; }
+
     public void validate(String password) {
         if (password == null || password.isBlank() || password.length()>72 ||
                 password.codePointCount(0,password.length())<minimum ||

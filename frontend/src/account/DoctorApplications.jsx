@@ -10,7 +10,7 @@ import PasswordInput from './PasswordInput'
 import { accounts, guidance, passwordIssue } from './policy'
 import { beta } from '../beta/config'
 import { visitNames, primary, secondary, control, panel } from './doctor'
-import { decisions, labels, documents, siteFrom, doctorDestination, resumeStep } from './doctorApplication'
+import { decisions, labels, documents, siteFrom, doctorDestination, resumeStep, eligibleChoices } from './doctorApplication'
 
 const currentYear=new Date().getFullYear()
 const path='/v1/doctor-applications'
@@ -102,27 +102,55 @@ export function DoctorRegistration({token}){
     </form>}</Shell>
 }
 
-function HospitalChoice({invitation,saved,hospitalName}){
-  const [q,setQ]=useState(''),[options,setOptions]=useState(null)
-  const [chosen,setChosen]=useState(saved?.hospitalId||'')
-  const [error,setError]=useState('')
+function HospitalChoice({invitation,saved}){
+  const [q,setQ]=useState(''),[city,setCity]=useState('')
+  const [options,setOptions]=useState(null),[error,setError]=useState('')
+  const [chosen,setChosen]=useState(invitation?.hospital_id||saved?.hospitalId||'')
+  const [attempt,retry]=useState(0)
   useEffect(()=>{
-    if(invitation)return
     let active=true
-    const timer=setTimeout(()=>apiRequest(path+'/hospitals?q='+encodeURIComponent(q))
-      .then(list=>{if(active)setOptions(list)}).catch(e=>{if(active)setError(message(e))}),200)
-    return ()=>{active=false;clearTimeout(timer)}
-  },[invitation,q])
-  if(invitation)return <p><input type="hidden" name="hospitalId" value={invitation.hospital_id}/>
-    Invited by <strong>{invitation.name}</strong> · {invitation.message}</p>
-  return <div className={grid}>
-    <label>Search by name or location<input className={control} value={q} onChange={e=>{setQ(e.target.value);setOptions(null);setChosen('');setError('')}}/></label>
-    {!q&&options?.length===0&&<p role="status">An approved hospital is needed. Your account remains a draft until you submit.</p>}
-    <label>Approved hospital<select required className={control} name="hospitalId" value={chosen} onChange={e=>setChosen(e.target.value)}>
-      <option value="">{error||(!options?'Searching…':options.length?'Select a hospital':'No approved hospitals found')}</option>
-      {chosen && saved && !options?.some(h=>h.id===saved.hospitalId) && <option value={saved.hospitalId}>{hospitalName}</option>}
-      {options?.map(h=><option key={h.id} value={h.id}>{h.name} · {h.city}{h.is_demo?' (demo)':''}</option>)}
-    </select></label>
+    apiRequest(path+'/hospitals')
+      .then(list=>{if(active)setOptions(list)})
+      .catch(e=>{if(active)setError(message(e))})
+    return ()=>{active=false}
+  },[attempt])
+  const list=eligibleChoices(options||[],city,q,invitation?.hospital_id)
+  const selected=list.find(h=>String(h.id)===String(chosen))
+  const cities=[...new Set(options?.map(h=>h.city.trim()))].sort()
+  return <div id="hospital-choice" className="min-w-0 space-y-4 rounded-2xl border border-teal-100 bg-teal-50/40 p-4">
+    {invitation?<p>Invitation · {invitation.name} · {invitation.message}</p>:<div className={grid}>
+      <label className="min-w-0 font-semibold">Location
+        <select className={control} value={city} onChange={e=>{setCity(e.target.value);setChosen('')}}>
+          <option value="">All locations</option>
+          {cities.map(name=><option key={name}>{name}</option>)}
+        </select>
+      </label>
+      <label className="min-w-0 font-semibold">Search by name or location
+        <input type="search" className={control} value={q} placeholder="Hospital, locality or PIN code"
+          onChange={e=>{setQ(e.target.value);setChosen('')}}/>
+      </label>
+    </div>}
+    {error?<p role="alert" className="text-red-800">{error} <button type="button" className={secondary}
+      onClick={()=>{setError('');retry(attempt+1)}}>Try again</button></p>:!options?<p role="status">Loading approved hospitals…</p>:<>
+      {chosen&&!selected&&<p role="alert">This hospital is no longer available for association.</p>}
+      {!list.length?<p role="status">{invitation?'Contact the inviting hospital to check its status.':
+        'No eligible hospitals found. Try another location or search term. Your saved profile will be here when you return.'}</p>:
+        <p role="status" className="font-semibold text-teal-800">{list.length} eligible {list.length===1?'hospital':'hospitals'}{city?' in '+city:''}</p>}
+    </>}
+    <label className="block min-w-0 font-semibold">Approved hospital
+      <select required className={control+' max-w-full truncate'} name="hospitalId" value={selected?.id||''}
+        onChange={e=>setChosen(e.target.value)}>
+        {!invitation||!selected?<option value="">Select a hospital</option>:null}
+        {list.map(h=><option key={h.id} value={h.id}>{h.name} · {h.locality||h.city}</option>)}
+      </select>
+    </label>
+    {selected&&<article className="space-y-2 rounded-xl border border-slate-200 bg-white p-4">
+      <h4 className="text-base font-bold text-[#123B70]"><Building2 size={18} className="mr-2 inline text-teal-700"/>{selected.name}</h4>
+      <p>{[selected.address_line,selected.city,selected.state,selected.pincode].filter(Boolean).join(', ')}</p>
+      <p className="text-slate-600">{selected.hospital_type.replaceAll('_',' ')}{selected.opening_hours?' · '+selected.opening_hours+' IST':''}</p>
+      <p><strong>Departments</strong> · {selected.departments||'Contact the hospital for details'}</p>
+      {selected.is_demo&&<p className="font-medium text-amber-800">Demonstration only · Use synthetic information and documents.</p>}
+    </article>}
   </div>
 }
 
@@ -143,10 +171,10 @@ function Hours({schedule,prefix='site'}){
     </div></fieldset>
   </>
 }
-function Site({invitation,saved,hospitalName}){
+function Site({invitation,saved}){
   return <section className={stack}>
     <h3 className={title}><Building2 className="mr-2 inline"/>Hospital &amp; consultation</h3>
-    <HospitalChoice invitation={invitation} saved={saved} hospitalName={hospitalName}/>
+    <HospitalChoice invitation={invitation} saved={saved}/>
     <div className={grid}>
       <Field name="department" label="Department" maxLength={120} defaultValue={saved?.department||invitation?.department}/>
       <Field name="fee" label="Consultation fee (INR)" type="number" min={0} step=".01" defaultValue={saved?.fee}/>
@@ -235,7 +263,7 @@ function ApplicationForm({item,reload}){
     </div>
     <Field name="biography" type="textarea" label="Professional biography" maxLength={2000} defaultValue={draft?.biography ?? site?.biography}/>
     </>}
-    {step==='hospital'&&<Site invitation={invite} saved={draft?.site} hospitalName={item.draftHospital}/>}
+    {step==='hospital'&&<Site invitation={invite} saved={draft?.site}/>}
     {final&&<>
       {draft&&<div className="rounded-xl bg-slate-50 p-4">
         <strong>{draft.qualification} · {draft.specialization}</strong>

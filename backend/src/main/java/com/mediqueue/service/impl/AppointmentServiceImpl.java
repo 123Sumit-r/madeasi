@@ -5,6 +5,8 @@ import com.mediqueue.entity.Doctor;
 import com.mediqueue.entity.Hospital;
 import com.mediqueue.entity.Patient;
 import com.mediqueue.entity.enums.AppointmentStatus;
+import com.mediqueue.entity.enums.BookingSource;
+import com.mediqueue.entity.enums.PatientVisitType;
 import com.mediqueue.exception.DuplicateResourceException;
 import com.mediqueue.exception.InvalidOperationException;
 import com.mediqueue.exception.ResourceNotFoundException;
@@ -34,7 +36,14 @@ public class AppointmentServiceImpl implements AppointmentService {
     private static final int SLOT_INTERVAL_MINUTES = 30;
 
     private static final List<AppointmentStatus> ACTIVE_QUEUE_STATUSES =
-            List.of(AppointmentStatus.BOOKED, AppointmentStatus.WAITING, AppointmentStatus.IN_CONSULTATION);
+            List.of(
+                    AppointmentStatus.CONFIRMED,
+                    AppointmentStatus.BOOKED,
+                    AppointmentStatus.CHECKED_IN,
+                    AppointmentStatus.WAITING,
+                    AppointmentStatus.CALLED,
+                    AppointmentStatus.IN_CONSULTATION,
+                    AppointmentStatus.CONSULTATION_COMPLETED);
 
     private final AppointmentRepository appointmentRepository;
     private final PatientRepository patientRepository;
@@ -106,19 +115,38 @@ public class AppointmentServiceImpl implements AppointmentService {
             calendar.checkBooking(doctorId, hospitalId, appointment, appointment.getAppointmentDate(), appointment.getSlotTime());
         }
 
-        Integer tokenNumber = appointment.getTokenNumber();
-        if (tokenNumber == null) {
-            tokenNumber = appointmentRepository
-                    .findTopByHospitalIdAndDoctorIdAndAppointmentDateOrderByTokenNumberDesc(
-                            hospitalId, doctorId, appointment.getAppointmentDate())
-                    .map(existing -> existing.getTokenNumber() + 1)
-                    .orElse(1);
-            appointment.setTokenNumber(tokenNumber);
-        } else if (tokenNumber <= 0) {
-            throw new InvalidOperationException("Token number must be greater than zero");
-        } else if (appointmentRepository.existsByHospitalIdAndDoctorIdAndAppointmentDateAndTokenNumber(
-                hospitalId, doctorId, appointment.getAppointmentDate(), tokenNumber)) {
-            throw new DuplicateResourceException("Appointment", "tokenNumber", tokenNumber);
+        if (appointment.getVisitType() == null) {
+            appointment.setVisitType(PatientVisitType.EXISTING_PATIENT);
+        }
+
+        boolean deferredOnlineToken = calendar != null && appointment.getBookingSource() == BookingSource.ONLINE
+                && appointment.getTokenNumber() == null;
+        if (deferredOnlineToken) {
+            appointment.setTokenNumber(null);
+            appointment.setQueueToken(null);
+            if (appointment.getStatus() == null || appointment.getStatus() == AppointmentStatus.WAITING
+                    || appointment.getStatus() == AppointmentStatus.BOOKED) {
+                appointment.setStatus(AppointmentStatus.CONFIRMED);
+            }
+        } else {
+            Integer tokenNumber = appointment.getTokenNumber();
+            if (tokenNumber == null) {
+                tokenNumber = appointmentRepository
+                        .findTopByHospitalIdAndDoctorIdAndAppointmentDateOrderByTokenNumberDesc(
+                                hospitalId, doctorId, appointment.getAppointmentDate())
+                        .map(existing -> existing.getTokenNumber() == null ? 1 : existing.getTokenNumber() + 1)
+                        .orElse(1);
+                appointment.setTokenNumber(tokenNumber);
+            } else if (tokenNumber <= 0) {
+                throw new InvalidOperationException("Token number must be greater than zero");
+            } else if (appointmentRepository.existsByHospitalIdAndDoctorIdAndAppointmentDateAndTokenNumber(
+                    hospitalId, doctorId, appointment.getAppointmentDate(), tokenNumber)) {
+                throw new DuplicateResourceException("Appointment", "tokenNumber", tokenNumber);
+            }
+            if (appointment.getQueueToken() == null && appointment.getTokenNumber() != null
+                    && appointment.getBookingSource() == BookingSource.WALK_IN) {
+                appointment.setQueueToken(String.format("T-%03d", appointment.getTokenNumber()));
+            }
         }
 
         if (appointment.getSlotTime() != null
@@ -193,7 +221,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         Appointment appointment = forUpdate(id);
         if (appointment.getStatus() == status) return appointment;
         if (calendar!=null && appointment.getStatus()==AppointmentStatus.IN_CONSULTATION &&
-                status!=AppointmentStatus.COMPLETED)
+                status!=AppointmentStatus.CONSULTATION_COMPLETED)
             throw new InvalidOperationException("Finish the active consultation first.");
         if (!ACTIVE_QUEUE_STATUSES.contains(appointment.getStatus())) {
             throw new InvalidOperationException("A closed appointment cannot change status");
@@ -201,10 +229,25 @@ public class AppointmentServiceImpl implements AppointmentService {
         if (status == AppointmentStatus.IN_CONSULTATION && calendar != null
                 && calendar.queuePaused(appointment.getDoctor().getId(), appointment.getAppointmentDate()))
             throw new InvalidOperationException("Resume the queue before starting a consultation.");
+        if (calendar!=null && status==AppointmentStatus.IN_CONSULTATION) {
+            if(appointment.getStatus()!=AppointmentStatus.CALLED) throw new InvalidOperationException("Reception must call this patient first.");
+            appointment.setConsultationStartedAt(OffsetDateTime.now());
+        }
         appointment.setStatus(status);
-        if (status == AppointmentStatus.IN_CONSULTATION && appointment.getCheckedInAt() == null) {
-            appointment.setCheckedInAt(OffsetDateTime.now());
-        } else if (status == AppointmentStatus.COMPLETED && appointment.getCompletedAt() == null) {
+        if (status == AppointmentStatus.IN_CONSULTATION) {
+            if (appointment.getCheckedInAt() == null) {
+                appointment.setCheckedInAt(OffsetDateTime.now());
+            }
+            if (appointment.getConsultationStartedAt() == null) {
+                appointment.setConsultationStartedAt(OffsetDateTime.now());
+            }
+        } else if (status == AppointmentStatus.CONSULTATION_COMPLETED) {
+            if (appointment.getConsultationCompletedAt() == null) {
+                appointment.setConsultationCompletedAt(OffsetDateTime.now());
+            }
+
+        } else if ((status == AppointmentStatus.COMPLETED || status == AppointmentStatus.VISIT_COMPLETED)
+                && appointment.getCompletedAt() == null) {
             appointment.setCompletedAt(OffsetDateTime.now());
         }
         return save(appointment, null, status == AppointmentStatus.CANCELLED);
@@ -256,7 +299,9 @@ public class AppointmentServiceImpl implements AppointmentService {
                         hospitalId, doctorId, appointmentDate)
                 .stream()
                 .filter(appointment -> appointment.getSlotTime() != null
-                        && appointment.getStatus() != AppointmentStatus.CANCELLED)
+                        && appointment.getStatus() != AppointmentStatus.CANCELLED
+                        && appointment.getStatus() != AppointmentStatus.NO_SHOW
+                        && appointment.getStatus() != AppointmentStatus.RESCHEDULED)
                 .map(Appointment::getSlotTime)
                 .collect(java.util.stream.Collectors.toSet());
         return java.util.stream.IntStream.iterate(0, i -> i + SLOT_INTERVAL_MINUTES)
@@ -283,6 +328,8 @@ public class AppointmentServiceImpl implements AppointmentService {
             throw new InvalidOperationException("A new appointment date and slot time are required");
         }
         Appointment appointment = forUpdate(id);
+        if(calendar!=null && appointment.getCheckedInAt()!=null && appointment.getStatus()!=AppointmentStatus.EMERGENCY_LEAVE)
+            throw new InvalidOperationException("Contact reception after arrival.");
         requireMovable(appointment);
         validateAppointmentTarget(appointment.getDoctor(), appointment.getHospital().getId(), appointmentDate, slotTime);
         if (calendar != null) calendar.checkBooking(appointment.getDoctor().getId(), appointment.getHospital().getId(),
@@ -292,29 +339,47 @@ public class AppointmentServiceImpl implements AppointmentService {
                 appointmentDate, slotTime, AppointmentStatus.CANCELLED, appointment.getId())) {
             throw new DuplicateResourceException("Appointment", "slotTime", slotTime);
         }
-        if (!appointmentDate.equals(appointment.getAppointmentDate())) {
+        if (calendar!=null) {
+            appointment.setTokenNumber(null);
+            appointment.setQueueToken(null);
+            appointment.setCheckedInAt(null);
+            appointment.setCheckedInByUserId(null);
+            appointment.setCalledAt(null);
+            appointment.setLateAdjustmentNote(null);
+            appointment.setIsLateArrival(false);
+        } else if (!appointmentDate.equals(appointment.getAppointmentDate())
+                && !(appointment.getBookingSource() == BookingSource.ONLINE && appointment.getTokenNumber() == null)) {
             Integer nextToken = appointmentRepository
                     .findTopByHospitalIdAndDoctorIdAndAppointmentDateOrderByTokenNumberDesc(
                             appointment.getHospital().getId(),
                             appointment.getDoctor().getId(),
                             appointmentDate)
-                    .map(existing -> existing.getTokenNumber() + 1)
+                    .map(existing -> existing.getTokenNumber() == null ? 1 : existing.getTokenNumber() + 1)
                     .orElse(1);
             appointment.setTokenNumber(nextToken);
+            if (appointment.getQueueToken() != null) {
+                appointment.setQueueToken(String.format("T-%03d", nextToken));
+            }
         }
         var previous = appointment.getAppointmentDate();
         appointment.setAppointmentDate(appointmentDate);
         appointment.setSlotTime(slotTime);
-        appointment.setStatus(AppointmentStatus.BOOKED);
+        if (appointment.getBookingSource() == BookingSource.ONLINE && appointment.getTokenNumber() == null) {
+            appointment.setStatus(AppointmentStatus.CONFIRMED);
+        } else {
+            appointment.setStatus(AppointmentStatus.BOOKED);
+        }
         return save(appointment, previous, true);
     }
 
     private void requireMovable(Appointment appointment) {
         if (appointment.getStatus() == AppointmentStatus.EMERGENCY_LEAVE && calendar != null) {
             calendar.resolveVisit(appointment.getId());
-        } else if (appointment.getStatus() != AppointmentStatus.BOOKED
+        } else if (appointment.getStatus() != AppointmentStatus.CONFIRMED
+                && appointment.getStatus() != AppointmentStatus.BOOKED
+                && appointment.getStatus() != AppointmentStatus.CHECKED_IN
                 && appointment.getStatus() != AppointmentStatus.WAITING) {
-            throw new InvalidOperationException("Only booked, waiting or affected appointments can be changed");
+            throw new InvalidOperationException("Only confirmed, booked, checked-in, waiting or affected appointments can be changed");
         }
     }
 

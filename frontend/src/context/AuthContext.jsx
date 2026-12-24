@@ -40,7 +40,7 @@ export function AuthProvider({ children }) {
     return () => setUnauthorizedHandler(null)
   }, [logout])
 
-  const liveEnabled = accounts && !beta && ['PATIENT', 'DOCTOR', 'HOSPITAL_ADMIN'].includes(user?.role)
+  const liveEnabled = accounts && !beta && ['PATIENT', 'DOCTOR', 'HOSPITAL_ADMIN', 'RECEPTIONIST'].includes(user?.role)
     && !user?.emailVerificationRequired
   useEffect(() => {
     if (token && liveEnabled) return startLive(token, logout)
@@ -89,8 +89,8 @@ export function AuthProvider({ children }) {
     }
   }, [logout, token, user])
 
-  const login = useCallback(async ({ identifier, password }) => {
-    const authResponse = await loginUser({ identifier, password })
+  const login = useCallback(async ({ identifier, password, newPassword }) => {
+    const authResponse = await loginUser({ identifier, password, newPassword })
     storeToken(authResponse.accessToken)
     setToken(authResponse.accessToken)
     setUser(authResponse.user)

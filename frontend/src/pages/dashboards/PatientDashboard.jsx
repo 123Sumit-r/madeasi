@@ -27,14 +27,15 @@ import { beta, demoSymptoms } from '../../beta/config'
 import { FeedbackLink } from '../../beta/Welcome'
 import { accounts } from '../../account/policy'
 import { EmailBadge } from '../../account/Verification'
-import MedicalHistory from '../../account/MedicalHistory'
+import MedicalHistory, { Summary } from '../../account/MedicalHistory'
+import { MyPrescriptions } from '../../account/Prescriptions'
 
 const localCalendar = accounts && !beta
 const todayIso = localCalendar ? todayIST : () => new Date().toISOString().split('T')[0]
 
 const formatSlotLabel = (slot) => (slot ? String(slot).slice(0, 5) : 'Walk-in')
 
-const isActiveAppointment = status => ['BOOKED', 'WAITING', 'EMERGENCY_LEAVE'].includes(status)
+const isActiveAppointment = status => ['CONFIRMED', 'BOOKED', 'WAITING', 'EMERGENCY_LEAVE'].includes(status)
 const mergeById = (first, rest) => {
   const ids = new Set(first.map(item => item.id))
   return [...first, ...rest.filter(item => !ids.has(item.id))]
@@ -329,11 +330,19 @@ function PatientDashboard() {
       </div>
       <p className="my-2 font-medium">{appt.appointmentDate} · {formatSlotLabel(appt.slotTime)} IST
         {appt.appointmentType && ' · ' + consultationLabel(appt.appointmentType)}</p>
+      {localCalendar && !history && <>
+        <p className="my-1 font-bold">Appointment #{appt.id} · {appt.queueToken || 'Check in at reception with your registered number'}</p>
+        {appt.status==='CALLED' && <p role="status" className="font-bold text-teal-800">Your turn · Please see the doctor</p>}
+        {info && !appt.checkedInAt && <p className="text-xs text-slate-600">
+          Late arrival · {info.grace == null ? 'Reception review' : info.grace+' min grace'+(info.allowLate?'':' then reschedule')}
+          {' · '}No-show · {info.cutoff == null ? 'Reception review' : 'Review after '+info.cutoff+' min'}
+        </p>}
+      </>}
       {position && <p aria-live="polite" className="font-bold text-teal-800">
         Queue position {position.position}{position.paused && ' · Queue paused'}</p>}
       {appt.status === 'IN_CONSULTATION' && <p className="font-bold text-teal-800">Your turn · In consultation</p>}
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        {!history && isActiveAppointment(appt.status) && <>
+        {!history && (!appt.checkedInAt || affectedVisit) && isActiveAppointment(appt.status) && <>
           <button className={secondary + ' text-xs'} onClick={()=>openReschedule(appt)}>
             {affectedVisit ? 'Reschedule Appointment' : 'Reschedule'}
           </button>
@@ -342,7 +351,7 @@ function PatientDashboard() {
         </>}
         <details className="group text-xs open:w-full">
           <summary className="cursor-pointer rounded-lg py-2 font-bold text-teal-800">View Details</summary>
-          <p className="mt-1">Appointment #{appt.id} · Token #{appt.tokenNumber ?? '—'}</p>
+          <p className="mt-1">Appointment #{appt.id} · {appt.queueToken ?? (appt.tokenNumber ? 'Token #'+appt.tokenNumber : 'Token assigned at reception')}</p>
           <p className="mt-1">{appt.chiefComplaint || 'General consultation'}</p>
           {appt.estimatedWaitMins != null && <p>Estimated wait · {appt.estimatedWaitMins} min</p>}
         </details>
@@ -414,6 +423,7 @@ function PatientDashboard() {
               <Link to="/profile" className="rounded-xl bg-white px-3 py-2 text-[#123B70] hover:bg-teal-50">Manage profile</Link>
               <a href="#my-appointments" className="rounded-xl border border-white/70 px-3 py-2">My Appointments</a>
               <a href="#medical-history" className="rounded-xl border border-white/70 px-3 py-2">Medical History</a>
+              <a href="#prescriptions" className="rounded-xl border border-white/70 px-3 py-2">My Prescriptions</a>
               <Link to="/search" className="rounded-xl bg-teal-50 px-3 py-2 text-[#123B70] hover:bg-white">Find Doctors &amp; Hospitals</Link>
             </div>}
           </div>
@@ -622,6 +632,10 @@ function PatientDashboard() {
                 </div>
               </section>
               {localCalendar && <MedicalHistory history={medical}/>}
+              {localCalendar && <MyPrescriptions history={medical}>{r=><>
+                {r.amendments?.map((m,i)=><p key={i} className="mt-2 font-bold text-amber-900">Correction · {m.correction}</p>)}
+                <Summary note={{...r.details,...r.measurements,...r}}/>
+              </>}</MyPrescriptions>}
               <div className="mt-8 grid gap-6 lg:grid-cols-2">
                 {/* Health Records & Diagnostic Reports */}
                 <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -766,6 +780,8 @@ function PatientDashboard() {
                               {n.subject || n.notificationType}
                             </p>
                             <p className="mt-0.5 text-slate-600">{n.messageBody}</p>
+                            {localCalendar&&n.notificationType?.startsWith('RX_')&&
+                              <a className="block py-2 font-bold text-teal-800" href="#prescriptions">Open My Prescriptions</a>}
                           </div>
                           {!n.readAt && (
                             <button

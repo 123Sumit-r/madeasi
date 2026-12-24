@@ -89,8 +89,10 @@ public class DoctorCalendar {
                 throw new DuplicateResourceException("Working hours overlap another hospital.");
             // Inactive listings can still have confirmed visits.
             for (var visit:appointments.findByDoctorIdAndAppointmentDateGreaterThanEqualAndStatusIn(other,
-                    LocalDate.now(ZONE),List.of(AppointmentStatus.BOOKED,AppointmentStatus.WAITING,
-                    AppointmentStatus.IN_CONSULTATION,AppointmentStatus.EMERGENCY_LEAVE))) {
+                    LocalDate.now(ZONE),List.of(AppointmentStatus.CONFIRMED,AppointmentStatus.BOOKED,
+                    AppointmentStatus.CHECKED_IN,AppointmentStatus.WAITING,AppointmentStatus.CALLED,
+                    AppointmentStatus.IN_CONSULTATION,AppointmentStatus.CONSULTATION_COMPLETED,
+                    AppointmentStatus.EMERGENCY_LEAVE))) {
                 var date=visit.getAppointmentDate();
                 var hours=proposed.hours(date);
                 if (hours==null) continue;
@@ -199,8 +201,10 @@ public class DoctorCalendar {
             throw new DuplicateResourceException("Your schedule changed elsewhere. Reload before editing.");
         var now = LocalDateTime.now(ZONE);
         var active = appointments.findByDoctorIdAndAppointmentDateGreaterThanEqualAndStatusIn(
-                doctorId, now.toLocalDate(), List.of(AppointmentStatus.BOOKED, AppointmentStatus.WAITING,
-                        AppointmentStatus.IN_CONSULTATION, AppointmentStatus.EMERGENCY_LEAVE));
+                doctorId, now.toLocalDate(), List.of(AppointmentStatus.CONFIRMED, AppointmentStatus.BOOKED,
+                        AppointmentStatus.CHECKED_IN, AppointmentStatus.WAITING, AppointmentStatus.CALLED,
+                        AppointmentStatus.IN_CONSULTATION, AppointmentStatus.CONSULTATION_COMPLETED,
+                        AppointmentStatus.EMERGENCY_LEAVE));
         for (var visit : active) {
             var date = visit.getAppointmentDate();
             var time = visit.getSlotTime();
@@ -230,7 +234,10 @@ public class DoctorCalendar {
     public Day day(Doctor doctor, DoctorSchedule schedule, LocalDate date) {
         var booked = appointments.findByHospitalIdAndDoctorIdAndAppointmentDateOrderBySlotTimeAsc(
                 doctor.getHospital().getId(), doctor.getId(), date).stream()
-                .filter(a -> a.getStatus() != AppointmentStatus.CANCELLED && a.getSlotTime() != null)
+                .filter(a -> a.getStatus() != AppointmentStatus.CANCELLED
+                        && (a.getStatus() != AppointmentStatus.NO_SHOW || a.isHoldNoShowSlot())
+                        && a.getStatus() != AppointmentStatus.RESCHEDULED
+                        && a.getSlotTime() != null)
                 .map(Appointment::getSlotTime).collect(Collectors.toSet());
         return day(doctor.getIsAvailable(), effective(schedule, closures(doctor.getId(), date)), date, booked, LocalDateTime.now(ZONE));
     }
@@ -313,7 +320,7 @@ public class DoctorCalendar {
         var visits = new HashMap<Long, Map<LocalDate, Set<LocalTime>>>();
         db.query("""
                 select doctor_id, appointment_date, slot_time from appointments
-                where hospital_id=? and slot_time is not null and status <> 'CANCELLED'
+                where hospital_id=? and slot_time is not null and status not in ('CANCELLED','RESCHEDULED') and (status<>'NO_SHOW' or hold_no_show_slot)
                 and (appointment_date=? or (doctor_id=? and appointment_date>?))
                 """, rs -> {
             visits.computeIfAbsent(rs.getLong(1), k -> new HashMap<>())

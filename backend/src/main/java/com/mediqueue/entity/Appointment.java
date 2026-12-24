@@ -2,6 +2,8 @@ package com.mediqueue.entity;
 
 import com.mediqueue.entity.enums.AppointmentStatus;
 import com.mediqueue.entity.enums.AppointmentType;
+import com.mediqueue.entity.enums.BookingSource;
+import com.mediqueue.entity.enums.PatientVisitType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -54,8 +56,59 @@ public class Appointment {
     @Column(name = "slot_time")
     private LocalTime slotTime;
 
-    @Column(name = "token_number", nullable = false)
+    @Column(name = "token_number")
     private Integer tokenNumber;
+
+    @Column(name="booked_by_user_id")
+    private Long bookedByUserId;
+    public Long getBookedByUserId() { return bookedByUserId; }
+    public void setBookedByUserId(Long id) { bookedByUserId=id; }
+
+    @Column(name="hold_no_show_slot",nullable=false)
+    private boolean holdNoShowSlot;
+    public boolean isHoldNoShowSlot() { return holdNoShowSlot; }
+    public void setHoldNoShowSlot(boolean hold) { holdNoShowSlot=hold; }
+
+    @Column(name = "queue_token", length = 20)
+    private String queueToken;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "booking_source", nullable = false, length = 20)
+    private BookingSource bookingSource = BookingSource.ONLINE;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "visit_type", nullable = false, length = 30)
+    private PatientVisitType visitType = PatientVisitType.EXISTING_PATIENT;
+
+    @Column(name = "checked_in_by_user_id")
+    private Long checkedInByUserId;
+
+    @Column(name = "called_at")
+    private OffsetDateTime calledAt;
+
+    @Column(name = "consultation_started_at")
+    private OffsetDateTime consultationStartedAt;
+
+    @Column(name = "consultation_completed_at")
+    private OffsetDateTime consultationCompletedAt;
+
+    @Column(name = "visit_completed_at")
+    private OffsetDateTime visitCompletedAt;
+
+    @Column(name = "visit_completed_by_user_id")
+    private Long visitCompletedByUserId;
+
+    @Column(name = "is_late_arrival", nullable = false)
+    private Boolean isLateArrival = Boolean.FALSE;
+
+    @Column(name = "late_adjustment_note", length = 500)
+    private String lateAdjustmentNote;
+
+    @Column(name = "priority_authorized_by", length = 150)
+    private String priorityAuthorizedBy;
+
+    @Column(name = "priority_reason", length = 500)
+    private String priorityReason;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "appointment_type", nullable = false, length = 30)
@@ -110,6 +163,15 @@ public class Appointment {
         }
         if (this.status == null) {
             this.status = AppointmentStatus.WAITING;
+        }
+        if (this.bookingSource == null) {
+            this.bookingSource = BookingSource.ONLINE;
+        }
+        if (this.visitType == null) {
+            this.visitType = PatientVisitType.EXISTING_PATIENT;
+        }
+        if (this.isLateArrival == null) {
+            this.isLateArrival = Boolean.FALSE;
         }
     }
 
@@ -252,5 +314,109 @@ public class Appointment {
 
     public void setUpdatedAt(OffsetDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public String getQueueToken() {
+        return queueToken;
+    }
+
+    public void setQueueToken(String queueToken) {
+        this.queueToken = queueToken;
+    }
+
+    public BookingSource getBookingSource() {
+        return bookingSource;
+    }
+
+    public void setBookingSource(BookingSource bookingSource) {
+        this.bookingSource = bookingSource;
+    }
+
+    public PatientVisitType getVisitType() {
+        return visitType;
+    }
+
+    public void setVisitType(PatientVisitType visitType) {
+        this.visitType = visitType;
+    }
+
+    public Long getCheckedInByUserId() {
+        return checkedInByUserId;
+    }
+
+    public void setCheckedInByUserId(Long checkedInByUserId) {
+        this.checkedInByUserId = checkedInByUserId;
+    }
+
+    public OffsetDateTime getCalledAt() {
+        return calledAt;
+    }
+
+    public void setCalledAt(OffsetDateTime calledAt) {
+        this.calledAt = calledAt;
+    }
+
+    public OffsetDateTime getConsultationStartedAt() {
+        return consultationStartedAt;
+    }
+
+    public void setConsultationStartedAt(OffsetDateTime consultationStartedAt) {
+        this.consultationStartedAt = consultationStartedAt;
+    }
+
+    public OffsetDateTime getConsultationCompletedAt() {
+        return consultationCompletedAt;
+    }
+
+    public void setConsultationCompletedAt(OffsetDateTime consultationCompletedAt) {
+        this.consultationCompletedAt = consultationCompletedAt;
+    }
+
+    public OffsetDateTime getVisitCompletedAt() {
+        return visitCompletedAt;
+    }
+
+    public void setVisitCompletedAt(OffsetDateTime visitCompletedAt) {
+        this.visitCompletedAt = visitCompletedAt;
+    }
+
+    public Long getVisitCompletedByUserId() {
+        return visitCompletedByUserId;
+    }
+
+    public void setVisitCompletedByUserId(Long visitCompletedByUserId) {
+        this.visitCompletedByUserId = visitCompletedByUserId;
+    }
+
+    public Boolean getIsLateArrival() {
+        return isLateArrival;
+    }
+
+    public void setIsLateArrival(Boolean isLateArrival) {
+        this.isLateArrival = isLateArrival;
+    }
+
+    public String getLateAdjustmentNote() {
+        return lateAdjustmentNote;
+    }
+
+    public void setLateAdjustmentNote(String lateAdjustmentNote) {
+        this.lateAdjustmentNote = lateAdjustmentNote;
+    }
+
+    public String getPriorityAuthorizedBy() {
+        return priorityAuthorizedBy;
+    }
+
+    public void setPriorityAuthorizedBy(String priorityAuthorizedBy) {
+        this.priorityAuthorizedBy = priorityAuthorizedBy;
+    }
+
+    public String getPriorityReason() {
+        return priorityReason;
+    }
+
+    public void setPriorityReason(String priorityReason) {
+        this.priorityReason = priorityReason;
     }
 }

@@ -7,6 +7,7 @@ import Login from './pages/Login'
 import Register from './pages/Register'
 import Profile from './pages/Profile'
 import Dashboard from './pages/Dashboard'
+const Reception=lazy(()=>import('./pages/dashboards/Reception'))
 const PatientDashboard=lazy(()=>import('./pages/dashboards/PatientDashboard'))
 import Discovery, { HospitalDetails } from './pages/Discovery'
 import DoctorVisit from './pages/DoctorVisit'
@@ -51,6 +52,9 @@ function App() {
         <Routes>
           <Route path="/" element={beta ? <Welcome /> : <Home />} />
           {beta && <Route path="/feedback" element={<ProtectedRoute><Feedback /></ProtectedRoute>} />}
+          {accounts && !beta && <Route path="/dashboard/reception" element={
+            <ProtectedRoute allowedRoles={['RECEPTIONIST']}><Reception /></ProtectedRoute>
+          }/>}
           <Route path="/login" element={<Login />} />
           {accounts && <Route path="/forgot-password" element={<Recovery />} />}
           {accounts && <Route path="/reset-password" element={<AccountLink key="reset" reset />} />}

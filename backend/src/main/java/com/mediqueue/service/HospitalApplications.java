@@ -196,20 +196,23 @@ public class HospitalApplications {
         if (current.status!=Status.SUSPENDED || current.owner==reviewer.getId())
             throw invalid("Refresh the suspended application before changing a visit.");
         var appointment=appointments.getAppointmentById(visit);
-        if (appointment.getHospital().getId()!=id || !Set.of(AppointmentStatus.BOOKED,AppointmentStatus.WAITING,
+        if (appointment.getHospital().getId()!=id || !Set.of(AppointmentStatus.CONFIRMED,AppointmentStatus.BOOKED,
+                AppointmentStatus.CHECKED_IN,AppointmentStatus.WAITING,AppointmentStatus.CALLED,
                 AppointmentStatus.EMERGENCY_LEAVE).contains(appointment.getStatus()))
             throw invalid("Visit is not eligible for cancellation.");
         appointments.cancelAppointment(visit);
         audit(reviewer.getId(),id,"UPDATE","Cancelled appointment #"+visit);
-        long patient=appointment.getPatient().getUser().getId();
-        Notification notice=new Notification();
-        notice.setNotificationType("HOSPITAL_CANCELLATION");
-        notice.setChannel(NotificationChannel.IN_APP);
-        notice.setStatus(NotificationStatus.DELIVERED);
-        notice.setRecipientAddress("user:"+patient);
-        notice.setSubject("Appointment cancelled");
-        notice.setMessageBody("Appointment #"+visit+" cancelled. "+request.reason().trim());
-        notifications.createNotification(notice,patient,visit);
+        if (appointment.getPatient().getUser() != null) {
+            long patient=appointment.getPatient().getUser().getId();
+            Notification notice=new Notification();
+            notice.setNotificationType("HOSPITAL_CANCELLATION");
+            notice.setChannel(NotificationChannel.IN_APP);
+            notice.setStatus(NotificationStatus.DELIVERED);
+            notice.setRecipientAddress("user:"+patient);
+            notice.setSubject("Appointment cancelled");
+            notice.setMessageBody("Appointment #"+visit+" cancelled. "+request.reason().trim());
+            notifications.createNotification(notice,patient,visit);
+        }
     }
 
     private void change(long id,long owner,long actor,Status status,String reason) {
@@ -296,7 +299,7 @@ public class HospitalApplications {
         } else {
             result.put("visits",db.queryForList("""
                     select id,appointment_date,slot_time,status from appointments where hospital_id=?
-                    and status in ('BOOKED','WAITING','IN_CONSULTATION','EMERGENCY_LEAVE') order by appointment_date,slot_time
+                    and status in ('CONFIRMED','BOOKED','CHECKED_IN','WAITING','CALLED','IN_CONSULTATION','CONSULTATION_COMPLETED','EMERGENCY_LEAVE') order by appointment_date,slot_time
                     """,id));
         }
         return result;

@@ -1,6 +1,6 @@
 # MADEASI Day 21 · Patient Medical History and Consultation Records
 
-22 December 2026 · [Local application](http://localhost:5173) · [API](../../API_ENDPOINTS.md) · [Migration](../../DATABASE_MIGRATION_GUIDE.md)
+Verified 23 December 2026 · [Local application](http://localhost:5173) · [API](../../API_ENDPOINTS.md) · [Migration](../../DATABASE_MIGRATION_GUIDE.md)
 
 ## Scope and baseline
 
@@ -47,6 +47,29 @@ Final health records are insert-only in Hibernate. PostgreSQL blocks updates to 
 6. Start a second visit at the other hospital. Request history access, approve it in the patient's Medical History, then open shared history. Withdraw access and check that the previous records disappear and a fresh history request is rejected. Confirm the second visit can finish without history access.
 7. Verify that another patient, unassigned doctor and both administrator roles cannot read the chart. Inspect the System Admin audit metadata. Use synthetic data for all captures.
 
+## Verification
+
+| Regression | Result |
+| --- | --- |
+| Spring Boot · Maven offline | 184 passed, including four new clinical validation and privacy tests |
+| React · Node test runner | 38 passed, including three new history, sharing and vital sign tests |
+| FastAPI · unittest | 5 passed |
+| Frontend lint and local accounts production build | Passed |
+| Migration 16 on original PostgreSQL | Applied twice with no row replacement |
+| Hospital onboarding and login navigation | Passed, including suspension, recovery and email/mobile routing |
+
+Cleanup retained the original 47 users, 28 listings, 2 doctor drafts, 10 hospitals, 4 appointments and 2 notifications. No consultation sessions, amendments or final test records remained. Database removal audit metadata was retained.
+
+The integrated [Chrome and API test](../../frontend/e2e/consultations.cjs) ran with the [Day 20 fixtures](../../frontend/e2e/doctor-applications.cjs). It exercised both registration paths, verification, approval, conflicts and double-booking, patient profile edits, search, same-day booking, live queue and two consultations at different facilities. Draft reload, stale writes, incomplete pressure readings, invalid measurements, markup, injected patient IDs, direct status changes, duplicate completion, closed appointment restrictions and amendment permissions were checked. Two summary entries appeared newest first. The suite checked search, provider filters, date boundaries and responsive widths of 390, 820 and 1280 pixels.
+
+The suite confirmed isolation from another patient, another doctor, a mismatched listing and administrative roles. A suspended doctor could not amend. The second doctor saw the first summary only with consent. Revocation cleared it in the connected UI and denied the next API read. Moving the synthetic grant timestamps into the past also prevented access. The patient timeline and consented view excluded the private note. Notices persisted, the authorized audit response omitted clinical content and the final queue reflected completion.
+
+During testing, Hibernate tried to update an inserted record during dirty checking. The database rejected the update and rolled back completion. Marking the JPA record immutable eliminated the extra write. The successful rerun retained the database protection.
+
+### Synthetic screenshots
+
+[Medical profile](profile.png) · [Doctor workspace](consultation.png) · [Mobile workspace](consultation-mobile.png) · [Review](review.png) · [Correction](amendment.png) · [Consent](consent.png) · [Desktop timeline](timeline.png) · [Tablet timeline](timeline-tablet.png) · [Mobile timeline](timeline-mobile.png)
+
 ## Changed files
 
 | Area | Files |
@@ -66,4 +89,4 @@ Final health records are insert-only in Hibernate. PostgreSQL blocks updates to 
 - Revocation blocks subsequent API reads. A refresh signal clears the open shared history on connected clients. Revocation cannot retrieve information a recipient has already seen or copied.
 - Filtering runs in the browser over the authorized timeline. Large histories may eventually need server pagination. Only completed patient-visible summaries are shared. Private notes are retained for record integrity and have no general retrieval endpoint.
 - The demo and unverified legacy listings cannot author clinical records. A verified doctor with an approved application and active association is required. No existing account is silently upgraded.
-- The existing appointment and final record IDs provide references for future document, lab, reminder and prescription work. Day 22 has not started.
+- The existing appointment and final record IDs provide references for future document, lab, reminder and prescription work.

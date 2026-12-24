@@ -38,7 +38,7 @@ public class JwtService {
     }
 
     boolean currentPassword(Claims claims,String encoded) {
-        return !bindPassword || (encoded!=null && stamp(encoded).equals(claims.get("credential",String.class)));
+        return (!bindPassword && !"RECEPTIONIST".equals(claims.get("role"))) || (encoded!=null && stamp(encoded).equals(claims.get("credential",String.class)));
     }
 
     public JwtService(
@@ -76,7 +76,7 @@ public class JwtService {
         Date expiry = new Date(now.getTime() + expirationMs);
         return Jwts.builder()
                 .subject(user.getEmail())
-                .claim("credential",bindPassword ? stamp(user.getPasswordHash()) : null)
+                .claim("credential",bindPassword || user.getRole()==com.mediqueue.entity.enums.UserRole.RECEPTIONIST ? stamp(user.getPasswordHash()) : null)
                 .claim("userId", user.getId())
                 .claim("role", user.getRole() != null ? user.getRole().name() : null)
                 .issuedAt(now)

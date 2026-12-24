@@ -2,6 +2,8 @@ package com.mediqueue.controller;
 
 import com.mediqueue.service.Consultations;
 import com.mediqueue.dto.ClinicalNote;
+import com.mediqueue.dto.PrescriptionPlan;
+import org.springframework.http.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.security.Principal;
@@ -29,6 +31,11 @@ public class ConsultationController {
     @PreAuthorize("hasRole('PATIENT')")
     public void consent(Principal user,@PathVariable long id,@RequestParam boolean grant) {
         visits.consent(user.getName(),id,grant);
+    }
+
+    @GetMapping("/current")
+    public Map<String,Object> current(Principal user) {
+        return visits.current(user.getName());
     }
 
     @PostMapping("/{id}/start")
@@ -75,5 +82,36 @@ public class ConsultationController {
     @PostMapping("/{id}/amendments")
     public void amend(Principal user,@PathVariable long id,@Valid @RequestBody Amendment amendment) {
         visits.amend(user.getName(),id,amendment.reason(),amendment.correction());
+    }
+
+    @GetMapping("/{id}/prescription-status")
+    public Map<String,Object> status(Principal user,@PathVariable long id) {
+        return visits.prescriptionStatus(user.getName(),id);
+    }
+
+    public record Revision(@NotBlank @Size(max=500) @Pattern(regexp=ClinicalNote.TEXT) String reason,
+                           @Valid @NotNull PrescriptionPlan replacement) {
+        @Override public String toString() { return "Revision [redacted]"; }
+    }
+    public record Cancellation(@NotBlank @Size(max=500) @Pattern(regexp=ClinicalNote.TEXT) String reason) {
+        @Override public String toString() { return "Cancellation [redacted]"; }
+    }
+
+    @PostMapping("/{id}/prescription/revise")
+    public void revise(Principal user,@PathVariable long id,@RequestParam int version,@Valid @RequestBody Revision body) {
+        visits.retire(user.getName(),id,version,body.reason(),body.replacement());
+    }
+
+    @PostMapping("/{id}/prescription/cancel")
+    public void cancel(Principal user,@PathVariable long id,@RequestParam int version,@Valid @RequestBody Cancellation body) {
+        visits.retire(user.getName(),id,version,body.reason(),null);
+    }
+
+    @GetMapping(value="/prescriptions/{key}/pdf",produces=MediaType.APPLICATION_PDF_VALUE)
+    @PreAuthorize("hasRole('PATIENT')")
+    public ResponseEntity<byte[]> download(Principal user,@PathVariable long key) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=\"MADEASI-prescription.pdf\"")
+                .contentType(MediaType.APPLICATION_PDF).body(visits.prescriptionPdf(user.getName(),key));
     }
 }

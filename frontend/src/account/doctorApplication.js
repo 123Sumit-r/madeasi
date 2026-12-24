@@ -21,8 +21,14 @@ export function doctorDestination(hasOperationalSite, pathname) {
 
 export function resumeStep(item) {
   if (!item.draft) return 'profile'
-  if (item.status === 'DRAFT' && !item.draft.site) return 'hospital'
+  if (item.status === 'DRAFT' && (!item.draft.site||item.hospitalUnavailable)) return 'hospital'
   return 'documents'
+}
+export function eligibleChoices(options,city,query,invitedId) {
+  const term=query.trim().toLowerCase()
+  return options.filter(h=>(!invitedId||h.id===invitedId)
+    && (!city||h.city.trim().toLowerCase()===city.trim().toLowerCase())
+    && [h.name,h.city,h.locality,h.state,h.pincode,h.address_line].join(' ').toLowerCase().includes(term))
 }
 export function siteFrom(form, current) {
   const minutes=Number(form.get('minutes'))

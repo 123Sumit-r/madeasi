@@ -22,6 +22,17 @@ import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
 @Profile("local & !beta")
 @EnableWebSocketMessageBroker
 public class LiveSocket implements WebSocketMessageBrokerConfigurer, ChannelInterceptor {
+    private final Map<WebSocketSession,Long> staffSockets=new java.util.concurrent.ConcurrentHashMap<>();
+
+    @org.springframework.transaction.event.TransactionalEventListener
+    public void revoked(com.mediqueue.service.HospitalOperationsService.CredentialsChanged change) {
+        staffSockets.forEach((socket,id)->{
+            if(id==change.userId()) {
+                try { socket.close(CloseStatus.POLICY_VIOLATION); } catch (java.io.IOException ignored) {}
+            }
+        });
+    }
+
     private final JwtService jwt;
     private final UserRepository users;
     private final EmailVerification verification;
@@ -79,6 +90,7 @@ public class LiveSocket implements WebSocketMessageBrokerConfigurer, ChannelInte
             }
             @Override public void afterConnectionClosed(WebSocketSession session, CloseStatus status) throws Exception {
                 if (session.getAttributes().remove("expiry") instanceof ScheduledFuture<?> task) task.cancel(false);
+                staffSockets.remove(session);
                 super.afterConnectionClosed(session, status);
             }
         });
@@ -98,7 +110,7 @@ public class LiveSocket implements WebSocketMessageBrokerConfigurer, ChannelInte
                         && jwt.currentPassword(claims, user.getPasswordHash())
                         && user.getId().equals(claims.get("userId", Long.class))
                         && role.equals(claims.get("role"))
-                        && Set.of("PATIENT","DOCTOR","HOSPITAL_ADMIN").contains(role)
+                        && Set.of("PATIENT","DOCTOR","HOSPITAL_ADMIN","RECEPTIONIST").contains(role)
                         && !verification.status(user.getEmail()).emailVerificationRequired())
                     return new Member(role, user.getId(), claims.getExpiration().toInstant());
             } catch (io.jsonwebtoken.JwtException | IllegalArgumentException | NoSuchElementException ignored) {
@@ -130,6 +142,10 @@ public class LiveSocket implements WebSocketMessageBrokerConfigurer, ChannelInte
             if (attributes.containsKey("expiry")) throw denied();
             var member = authenticate(header);
             var socket = (WebSocketSession) attributes.get("socket");
+            if(member.role().equals("RECEPTIONIST")) {
+                staffSockets.put(socket,member.id());
+                authenticate(header);
+            }
             attributes.put("expiry", liveScheduler().schedule(() -> {
                 try { socket.close(CloseStatus.POLICY_VIOLATION); } catch (java.io.IOException ignored) {}
             }, member.expiry()));

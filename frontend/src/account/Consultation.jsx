@@ -1,213 +1,504 @@
 import { useEffect, useState } from 'react'
-import { ClipboardCheck, HeartPulse, LockKeyhole } from 'lucide-react'
+import { AlertCircle, CheckCircle2, ClipboardCheck, FileHeart, HeartPulse, LockKeyhole, Stethoscope } from 'lucide-react'
 import { apiRequest } from '../services/apiClient'
 import { dashboard, onRefresh } from '../services/live'
-import { primary, secondary, control, panel, todayIST, visitNames } from './doctor'
-import { SelfReported, Timeline, Summary } from './MedicalHistory'
-import { buildNote, measurements, noteFields, needed, sharingLabel, visitPath } from './medical'
+import { primary, secondary, control, panel, todayIST } from './doctor'
+import { Timeline } from './MedicalHistory'
+import { PrescriptionForm } from './Prescriptions'
+import { previewPlan, readPlan } from './prescription'
+import { buildNote, measurements, sharingLabel, visitPath } from './medical'
 
-const title='text-lg font-bold text-[#123B70]'
-const grid='grid gap-4 sm:grid-cols-2'
-const actions='flex flex-wrap items-center gap-3'
-const errorStyle='rounded-xl bg-red-50 p-3 font-medium text-red-800'
-function failure(e){
-  if(e.validationErrors)return Object.entries(e.validationErrors).map(([key,value])=>key+' '+value).join(' · ')
-  return e.status===403?'Access denied. Check the active hospital and verification status.':e.message
+const title = 'text-base font-bold text-[#123B70]'
+const grid = 'grid gap-4 sm:grid-cols-2'
+const errorStyle = 'rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-800'
+
+function failure(e) {
+  if (e.validationErrors) {
+    return Object.entries(e.validationErrors).map(([key, value]) => `${key} ${value}`).join(' · ')
+  }
+  return e.status === 403 ? 'Access denied. Check your hospital assignment and verification status.' : e.message
 }
 
-function SharedRecords({url,initial}){
-  const [access,setAccess]=useState(initial)
-  const [records,setRecords]=useState()
-  const [error,setError]=useState('')
-  const [refresh,retry]=useState(0)
-  const [busy,setBusy]=useState(false)
-  const status=sharingLabel(access)
-  useEffect(()=>{
-    let sequence=0
-    const check=async()=>{
-      const current=++sequence
-      try{
-        const result=await apiRequest(url+'/access')
-        if(current!==sequence)return
+function AuthorizedHistory({ url, initial }) {
+  const [open, setOpen] = useState(false)
+  const [access, setAccess] = useState(initial)
+  const [records, setRecords] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const status = sharingLabel(access)
+
+  useEffect(() => {
+    let sequence = 0
+    const check = async () => {
+      const current = ++sequence
+      try {
+        const result = await apiRequest(url + '/access')
+        if (current !== sequence) return
         setAccess(result)
         setError('')
-        if(sharingLabel(result)!=='GRANTED')setRecords(null)
-      }catch{
-        if(current===sequence){
+        if (sharingLabel(result) !== 'GRANTED') setRecords(null)
+      } catch {
+        if (current === sequence) {
           setRecords(null)
           setAccess({})
-          setError('Access could not be verified.')
         }
       }
     }
-    const stop=onRefresh(dashboard,check)
-    if(refresh)check()
-    return ()=>{sequence++;stop()}
-  },[url,refresh])
-  useEffect(()=>{
-    if(access.access!=='GRANTED')return
-    const timer=setTimeout(()=>{
+    const stop = onRefresh(dashboard, check)
+    return () => { sequence++; stop() }
+  }, [url])
+
+  useEffect(() => {
+    if (access.access !== 'GRANTED') return
+    const timer = setTimeout(() => {
       setRecords(null)
-      setAccess({access:'EXPIRED'})
-    },Math.max(0,Date.parse(access.expires_at)-Date.now()))
-    return ()=>clearTimeout(timer)
-  },[access])
-  async function action(){
+      setAccess({ access: 'EXPIRED' })
+    }, Math.max(0, Date.parse(access.expires_at) - Date.now()))
+    return () => clearTimeout(timer)
+  }, [access])
+
+  async function loadOrRequest() {
     setBusy(true)
-    try{
-      if(status==='GRANTED')setRecords(await apiRequest(url+'/history'))
-      else await apiRequest(url+'/request',{method:'POST'})
-      retry(n=>n+1)
-    }catch(e){setRecords(null);setError(failure(e))}finally{setBusy(false)}
+    setError('')
+    try {
+      if (status === 'GRANTED') {
+        setLoading(true)
+        const list = await apiRequest(url + '/history')
+        setRecords(list)
+        setOpen(true)
+      } else {
+        await apiRequest(url + '/request', { method: 'POST' })
+        setAccess((prev) => ({ ...prev, access: 'REQUESTED' }))
+      }
+    } catch (e) {
+      setError(failure(e))
+    } finally {
+      setLoading(false)
+      setBusy(false)
+    }
   }
-  return <section className="space-y-3 rounded-xl border border-teal-200 p-4">
-    <h3 className={title}><LockKeyhole size={18} className="mr-2 inline"/>Previous medical history</h3>
-    <p>{{NOT_REQUESTED:'The patient must approve access to previous summaries across hospitals.',
-      REQUESTED:'Request sent. Waiting for the patient to approve.',REVOKED:'The patient withdrew access.',
-      EXPIRED:'Access expired.',GRANTED:'The patient granted temporary access for this visit.'}[status]}</p>
-    <div className={actions}>
-      {['NOT_REQUESTED','GRANTED'].includes(status)&&<button disabled={busy} className={secondary} onClick={action}>
-        {status==='GRANTED'?'View shared history':'Request history access'}</button>}
-      <button className="font-bold text-teal-800" onClick={()=>retry(n=>n+1)}>Check access</button>
-    </div>
-    {error&&<p role="alert" className={errorStyle}>{error}</p>}
-    {records&&status==='GRANTED'&&<Timeline records={records}/>}
-  </section>
+
+  const badgeText = {
+    NOT_REQUESTED: 'Authorization required',
+    REQUESTED: 'Waiting for consent',
+    REVOKED: 'Access withdrawn',
+    EXPIRED: 'Access expired',
+    GRANTED: 'Authorized',
+  }[status] || 'Unavailable'
+
+  return (
+    <details
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4"
+    >
+      <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 font-bold text-[#123B70]">
+          <LockKeyhole size={17} className="text-teal-700" />
+          <span>Authorized Medical History</span>
+          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+            status === 'GRANTED' ? 'bg-teal-100 text-teal-900' : 'bg-slate-200 text-slate-700'
+          }`}>
+            {badgeText}
+          </span>
+        </div>
+        <span className="text-xs font-semibold text-teal-800">{open ? 'Hide' : 'Open when needed'}</span>
+      </summary>
+
+      <div className="mt-3 space-y-3 border-t border-slate-200 pt-3 text-sm">
+        {initial.accountless && status !== 'GRANTED' ? (
+          <p className="text-slate-600">
+            For walk-in patients without a MADEASI account, reception records in-person consent if they choose to share previous visits at this hospital.
+          </p>
+        ) : (
+          <p className="text-slate-600">
+            {{
+              NOT_REQUESTED: 'Request patient authorization if previous visit summaries from MADEASI are needed for this checkup.',
+              REQUESTED: 'Consent request sent to the patient. Access opens automatically once approved.',
+              REVOKED: 'The patient withdrew medical history access for this consultation.',
+              EXPIRED: 'Temporary history access expired.',
+              GRANTED: 'Authorized for this active consultation.',
+            }[status]}
+          </p>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2">
+          {(status === 'GRANTED' || (!initial.accountless && status === 'NOT_REQUESTED')) && (
+            <button type="button" disabled={busy} className={secondary} onClick={loadOrRequest}>
+              {status === 'GRANTED' ? 'Load Authorized History' : 'Request History Access'}
+            </button>
+          )}
+          <button
+            type="button"
+            className="px-2 py-1 text-xs font-bold text-teal-800 hover:underline"
+            onClick={async () => {
+              const latest = await apiRequest(url + '/access')
+              setAccess(latest)
+            }}
+          >
+            Refresh status
+          </button>
+        </div>
+
+        {loading && <p role="status" className="text-slate-500">Loading authorized records…</p>}
+        {error && <p role="alert" className={errorStyle}>{error}</p>}
+        {records && status === 'GRANTED' && (
+          records.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-slate-300 bg-white p-4 text-center text-slate-600">
+              No previous medical history available.
+            </p>
+          ) : (
+            <Timeline records={records} />
+          )
+        )}
+      </div>
+    </details>
+  )
 }
 
-function Editor({url,chart,onComplete}){
-  const [note,setNote]=useState(chart.draft||{complaint:chart.chief_complaint})
-  const [revision,setRevision]=useState(chart.revision)
-  const [review,setReview]=useState(false)
-  const [error,setError]=useState('')
-  const [saved,setSaved]=useState(!!chart.draft)
-  const [busy,setBusy]=useState(false)
-  async function save(e){
+function ClinicalWorkspace({ url, chart, onComplete, children }) {
+  const draft = chart.draft || {}
+  const [revision, setRevision] = useState(chart.revision)
+  const [error, setError] = useState('')
+  const [savedNotice, setSavedNotice] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  function buildPayload(form, completing) {
+    const details = buildNote(form)
+    const complaintValue = (chart.chief_complaint || details.symptoms || 'Outpatient checkup').trim()
+    details.complaint = complaintValue
+    if (!details.treatment) {
+      details.treatment = (details.advice || details.diagnosis || 'Clinical advice provided').trim()
+    }
+    details.prescription = readPlan(form)
+    if (completing) {
+      if (!details.diagnosis || !details.diagnosis.trim()) {
+        throw Error('Enter a diagnosis before completing this consultation.')
+      }
+      if (details.prescription) {
+        previewPlan(details.prescription, details)
+      }
+    }
+    return details
+  }
+
+  async function handleSubmit(e) {
     e.preventDefault()
-    const reviewing=e.nativeEvent.submitter?.value==='review'
-    const form=new FormData(e.currentTarget)
-    setError('');setBusy(true)
-    try{
-      const details=buildNote(form)
-      if(reviewing&&needed.some(key=>!details[key]))throw Error('Enter a chief complaint, diagnosis and treatment summary to review.')
-      const next=await apiRequest(url+'/draft?revision='+revision,{method:'PUT',body:details})
-      setRevision(next);setNote(details);setSaved(true);setReview(reviewing)
-      if(reviewing)document.getElementById('visit-editor')?.scrollIntoView()
-    }catch(err){setError(failure(err))}finally{setBusy(false)}
-  }
-  async function complete(){
-    if(!window.confirm('Complete this consultation and release the patient summary? Corrections must be appended separately.'))return
-    setBusy(true);setError('')
-    try{
-      await apiRequest(url+'/complete?revision='+revision,{method:'POST'})
+    if (busy) return
+    const action = e.nativeEvent.submitter?.value || 'complete'
+    const completing = action === 'complete'
+    const form = new FormData(e.currentTarget)
+
+    setError('')
+    setSavedNotice('')
+    setBusy(true)
+    try {
+      const payload = buildPayload(form, completing)
+      const nextRev = await apiRequest(url + '/draft?revision=' + revision, {
+        method: 'PUT',
+        body: payload,
+      })
+      setRevision(nextRev)
+      if (!completing) {
+        setSavedNotice('Draft saved.')
+        return
+      }
+      await apiRequest(url + '/complete?revision=' + nextRev, { method: 'POST' })
       onComplete()
-    }catch(e){setError(failure(e))}finally{setBusy(false)}
+    } catch (err) {
+      setError(failure(err))
+    } finally {
+      setBusy(false)
+    }
   }
-  function textField(key){
-    return <label className={'block min-w-0 font-semibold '+(key==='patientNotes'?'sm:col-span-2':'')} key={key}>
-      {noteFields[key]||'Private clinical notes'}{needed.includes(key)?' *':''}
-      <textarea className={control} name={key} defaultValue={note[key]||''} maxLength={2000} rows={3}/>
-    </label>
-  }
-  return <section id="visit-editor" className="scroll-mt-20 space-y-4">
-    {review?<div className="space-y-4">
-      <h3 className={title}><ClipboardCheck className="mr-2 inline"/>Review patient summary</h3>
-      <Summary note={note}/>
-      {note.privateNotes&&<div className="rounded-xl bg-slate-100 p-4">
-        <strong>Private notes · Excluded from the patient summary</strong><p>{note.privateNotes}</p>
-      </div>}
-      <div className={actions}>
-        <button className={secondary} disabled={busy} onClick={()=>setReview(false)}>Edit draft</button>
-        <button className={primary} disabled={busy} onClick={complete}>Complete consultation</button>
-      </div>
-    </div>:<form onSubmit={save} onChange={()=>setSaved(false)}>
+
+  return (
+    <form id="visit-editor" onSubmit={handleSubmit} onChange={() => setSavedNotice('')} className="space-y-5">
       <fieldset disabled={busy} className="min-w-0 space-y-5">
-        <h3 className={title}>Consultation record</h3>
-        <p>Fields marked * are required to complete. The patient will see these entries except private notes.</p>
-        <div className={grid}>{['complaint','symptoms','observations'].map(textField)}</div>
-        <div className="space-y-3 rounded-xl bg-slate-50 p-4">
-          <h4 className="font-bold text-[#123B70]"><HeartPulse size={19} className="mr-2 inline"/>Vital signs · Optional</h4>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            {Object.entries(measurements).map(([key,[label,unit,min,max,step]])=><label key={key} className="min-w-0 text-xs font-bold">
-              {label} ({unit})<input type="number" name={key} defaultValue={note[key]??''} min={min} max={max} step={step} className={control}/>
-            </label>)}
-          </div>
-        </div>
         <div className={grid}>
-          {['assessment','diagnosis','treatment','advice','followUp'].map(textField)}
-          <label className="min-w-0 font-semibold">Recommended follow-up date
-            <input type="date" name="followUpDate" defaultValue={note.followUpDate||''} min={todayIST()} className={control}/></label>
-          {textField('patientNotes')}
+          <label className="block min-w-0 font-semibold text-slate-800">
+            Symptoms
+            <textarea
+              className={control}
+              name="symptoms"
+              defaultValue={draft.symptoms || ''}
+              maxLength={2000}
+              rows={3}
+              placeholder="Patient symptoms reported during checkup..."
+            />
+          </label>
+          <label className="block min-w-0 font-semibold text-slate-800">
+            Examination Findings
+            <textarea
+              className={control}
+              name="observations"
+              defaultValue={draft.observations || ''}
+              maxLength={2000}
+              rows={3}
+              placeholder="Physical exam and clinical findings..."
+            />
+          </label>
         </div>
-        <div className="rounded-xl bg-slate-100 p-4">{textField('privateNotes')}
-          <p className="mt-1 text-xs">Excluded from patient and shared history.</p>
+
+        <details className="rounded-xl bg-slate-50 p-3.5">
+          <summary className="flex cursor-pointer items-center gap-2 text-sm font-bold text-[#123B70]">
+            <HeartPulse size={17} className="text-teal-700" />
+            Vital Signs (Optional)
+          </summary>
+          <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-5">
+            {Object.entries(measurements).map(([key, [label, unit, min, max, step]]) => (
+              <label key={key} className="min-w-0 text-xs font-bold text-slate-700">
+                {label} ({unit})
+                <input
+                  type="number"
+                  name={key}
+                  defaultValue={draft[key] ?? ''}
+                  min={min}
+                  max={max}
+                  step={step}
+                  className={control}
+                />
+              </label>
+            ))}
+          </div>
+        </details>
+
+        <div>
+          <label className="block min-w-0 font-semibold text-slate-800">
+            Diagnosis *
+            <textarea
+              className={control}
+              name="diagnosis"
+              required
+              defaultValue={draft.diagnosis || ''}
+              maxLength={2000}
+              rows={2}
+              placeholder="Primary clinical diagnosis or impression..."
+            />
+          </label>
         </div>
-        <div className={actions}>
-          <button type="submit" className={secondary} value="save">Save draft</button>
-          <button type="submit" className={primary} value="review">Review summary</button>
-          {saved&&<span role="status" className="font-bold text-teal-800">Draft saved</span>}
+
+        <PrescriptionForm initial={draft.prescription} visit={chart.prescriber} />
+
+        <div>
+          <label className="block min-w-0 font-semibold text-slate-800">
+            Medical Advice &amp; Treatment Plan
+            <textarea
+              className={control}
+              name="advice"
+              defaultValue={draft.advice || draft.treatment || ''}
+              maxLength={2000}
+              rows={3}
+              placeholder="Care instructions, precautions, and treatment advice..."
+            />
+          </label>
+        </div>
+
+        <div className="grid gap-4 rounded-xl bg-slate-50 p-4 sm:grid-cols-[14rem_1fr]">
+          <label className="block min-w-0 font-semibold text-slate-800">
+            Follow-up Date (Optional)
+            <input
+              type="date"
+              name="followUpDate"
+              defaultValue={draft.followUpDate || ''}
+              min={todayIST()}
+              className={control}
+            />
+          </label>
+          <label className="block min-w-0 font-semibold text-slate-800">
+            Follow-up Recommendation (Optional)
+            <input
+              type="text"
+              name="followUp"
+              defaultValue={draft.followUp || ''}
+              maxLength={2000}
+              placeholder="When to return or warning signs to watch..."
+              className={control}
+            />
+          </label>
+        </div>
+
+        <details className="rounded-xl border border-slate-200 p-3.5">
+          <summary className="cursor-pointer text-sm font-semibold text-slate-700">
+            Private Doctor Notes &amp; Diagnostic Test Orders (Optional)
+          </summary>
+          <div className="mt-3 space-y-4">
+            <label className="block font-semibold text-slate-800">
+              Private Clinical Notes (Excluded from patient summary)
+              <textarea
+                className={control}
+                name="privateNotes"
+                defaultValue={draft.privateNotes || ''}
+                maxLength={2000}
+                rows={2}
+              />
+            </label>
+            {children && <div className="border-t border-slate-200 pt-3">{children}</div>}
+          </div>
+        </details>
+
+        {error && <p className={errorStyle} role="alert">{error}</p>}
+        {savedNotice && (
+          <p role="status" className="flex items-center gap-1.5 text-sm font-bold text-teal-800">
+            <CheckCircle2 size={16} /> {savedNotice}
+          </p>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
+          <button type="submit" value="save" className={secondary}>
+            Save Draft
+          </button>
+          <button
+            type="submit"
+            value="complete"
+            className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-6 py-3 text-sm font-extrabold text-white shadow-sm hover:bg-teal-800 disabled:opacity-50"
+          >
+            <ClipboardCheck size={18} />
+            {busy ? 'Completing Consultation...' : 'Complete Consultation'}
+          </button>
         </div>
       </fieldset>
-    </form>}
-    {busy&&<p role="status">Saving…</p>}
-    {error&&<p className={errorStyle} role="alert">{error}</p>}
-  </section>
+    </form>
+  )
 }
 
-export function Consultation({id,onClose,onComplete,children}){
-  const url=visitPath+id
-  const [chart,setChart]=useState()
-  const [error,setError]=useState('')
-  useEffect(()=>{
-    let active=true
-    document.getElementById('consultation')?.scrollIntoView()
-    apiRequest(url).then(data=>{if(active)setChart(data)}).catch(e=>{if(active)setError(failure(e))})
-    return ()=>{active=false}
-  },[url])
-  return <section id="consultation" className={panel+' mt-6 scroll-mt-20 space-y-5 wrap-anywhere text-slate-700'}>
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2 className="text-xl font-extrabold text-[#123B70]">Consultation in progress</h2>
-      <button className={secondary} onClick={()=>{if(window.confirm('Close the workspace? Only saved changes will be kept.'))onClose()}}>Close workspace</button>
-    </div>
-    {error?<p role="alert" className={errorStyle}>{error}</p>:!chart?<p role="status">Loading consultation…</p>:<>
-      <div className="space-y-1 rounded-2xl bg-gradient-to-r from-[#123B70] to-teal-700 p-5 text-white">
-        <h3 className="text-xl font-bold">{chart.full_name} · {chart.age} years</h3>
-        <p>Health ID · {chart.madeasi_health_id} · {chart.gender}</p>
-        <p>{chart.hospital} · {visitNames[chart.appointment_type]} · Token #{chart.token_number}</p>
-        <p>{chart.appointment_date} · {chart.slot_time?.slice(0,5)||'Walk-in'} IST</p>
-        <p>Reported at booking · {chart.chief_complaint||'Not provided'}</p>
-      </div>
-      <SelfReported profile={chart}/>
-      <SharedRecords url={url} initial={chart}/>
-      <Editor url={url} chart={chart} onComplete={onComplete}/>
-      <details><summary className="cursor-pointer font-bold text-teal-800">Diagnostic orders</summary>{children}</details>
-    </>}
-  </section>
+export function Consultation({ id, onComplete, children }) {
+  const url = visitPath + id
+  const [chart, setChart] = useState(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    apiRequest(url)
+      .then((data) => { if (active) setChart(data) })
+      .catch((e) => { if (active) setError(failure(e)) })
+    return () => { active = false }
+  }, [url])
+
+  const hasAllergies = Boolean(chart?.allergies_summary && chart.allergies_summary.trim())
+  const hasConditions = Boolean(chart?.chronic_conditions && chart.chronic_conditions.trim())
+  const hasMeds = Boolean(chart?.current_medications && chart.current_medications.trim())
+
+  return (
+    <section id="consultation" className={panel + ' scroll-mt-20 space-y-5 wrap-anywhere text-slate-700'}>
+      {error ? (
+        <p role="alert" className={errorStyle}>{error}</p>
+      ) : !chart ? (
+        <div role="status" className="py-10 text-center text-sm text-slate-600">
+          Loading assigned patient checkup...
+        </div>
+      ) : (
+        <>
+          {/* Essential Current Patient Card */}
+          <div className="rounded-2xl bg-gradient-to-r from-[#123B70] to-teal-700 p-5 text-white shadow-sm">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider text-teal-100">
+                  <Stethoscope size={15} />
+                  <span>Current Patient</span>
+                  {chart.queue_token && (
+                    <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-white">
+                      {chart.queue_token}
+                    </span>
+                  )}
+                  {chart.booking_source && (
+                    <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-teal-50">
+                      {chart.booking_source === 'WALK_IN' ? 'Walk-in' : 'Online'}
+                    </span>
+                  )}
+                </div>
+                <h2 className="mt-2 font-['Plus_Jakarta_Sans'] text-2xl font-extrabold">
+                  {chart.full_name} · {chart.age ?? '—'} years
+                </h2>
+                <p className="mt-1 text-sm text-teal-50">
+                  Health ID: <strong>{chart.madeasi_health_id || chart.hospital_patient_id || '—'}</strong> · {chart.gender || '—'}
+                  {chart.blood_group && chart.blood_group !== 'UNKNOWN' ? ` · Blood Group ${chart.blood_group}` : ''}
+                </p>
+              </div>
+              <div className="rounded-xl bg-white/10 px-4 py-2.5 text-xs sm:text-right">
+                <span className="block font-semibold text-teal-100">Reason for Visit</span>
+                <strong className="mt-0.5 block text-sm text-white">
+                  {chart.chief_complaint || 'General outpatient checkup'}
+                </strong>
+              </div>
+            </div>
+
+            <div className="mt-4 grid gap-3 border-t border-white/15 pt-4 text-xs sm:grid-cols-3">
+              <div className={`rounded-xl p-3 ${hasAllergies ? 'bg-amber-400/20 ring-1 ring-amber-200/60' : 'bg-white/10'}`}>
+                <span className="flex items-center gap-1 font-semibold text-teal-100">
+                  {hasAllergies && <AlertCircle size={13} />}
+                  Known Allergies
+                </span>
+                <p className="mt-1 font-semibold text-white">
+                  {hasAllergies ? chart.allergies_summary : 'None reported'}
+                </p>
+              </div>
+              <div className="rounded-xl bg-white/10 p-3">
+                <span className="flex items-center gap-1 font-semibold text-teal-100">
+                  <FileHeart size={13} />
+                  Medical Conditions
+                </span>
+                <p className="mt-1 font-semibold text-white">
+                  {hasConditions ? chart.chronic_conditions : 'None reported'}
+                </p>
+              </div>
+              <div className="rounded-xl bg-white/10 p-3">
+                <span className="font-semibold text-teal-100">Current Medications</span>
+                <p className="mt-1 font-semibold text-white">
+                  {hasMeds ? chart.current_medications : 'None reported'}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <AuthorizedHistory url={url} initial={chart} />
+
+          <div>
+            <h3 className={title + ' mb-3'}>Clinical Consultation</h3>
+            <ClinicalWorkspace url={url} chart={chart} onComplete={onComplete}>
+              {children}
+            </ClinicalWorkspace>
+          </div>
+        </>
+      )}
+    </section>
+  )
 }
 
-export function Amendment({visit}){
-  const [error,setError]=useState('')
-  const [done,setDone]=useState(false)
-  const [busy,setBusy]=useState(false)
-  async function submit(e){
+export function Amendment({ visit }) {
+  const [error, setError] = useState('')
+  const [done, setDone] = useState(false)
+  const [busy, setBusy] = useState(false)
+  async function submit(e) {
     e.preventDefault()
-    if(!window.confirm('Append this correction to the patient summary? The original record will remain unchanged.'))return
-    const body=Object.fromEntries(new FormData(e.currentTarget))
-    setBusy(true);setError('')
-    try{
-      await apiRequest(visitPath+visit.id+'/amendments',{method:'POST',body})
+    if (!window.confirm('Append this correction to the patient summary? The original record will remain unchanged.')) return
+    const body = Object.fromEntries(new FormData(e.currentTarget))
+    setBusy(true)
+    setError('')
+    try {
+      await apiRequest(visitPath + visit.id + '/amendments', { method: 'POST', body })
       setDone(true)
-    }catch(err){setError(failure(err))}finally{setBusy(false)}
+    } catch (err) {
+      setError(failure(err))
+    } finally {
+      setBusy(false)
+    }
   }
-  return <details className="w-full">
-    <summary className="cursor-pointer font-bold text-teal-800">Amend record</summary>
-    {done?<p role="status">Correction appended to the original record.</p>:
-    <form onSubmit={submit} className="mt-3 space-y-3">
-      <p>Appointment #{visit.id} · Patient #{visit.patientId}. Both entries will be visible to the patient.</p>
-      <label className="block">Reason for correction<input name="reason" required maxLength={500} className={control}/></label>
-      <label className="block">Correction<textarea name="correction" required maxLength={2000} className={control}/></label>
-      <button className={primary} disabled={busy}>Append correction</button>
-      {error&&<p role="alert" className={errorStyle}>{error}</p>}
-    </form>}
-  </details>
+  return (
+    <details className="w-full">
+      <summary className="cursor-pointer font-bold text-teal-800">Amend record</summary>
+      {done ? (
+        <p role="status">Correction appended to the original record.</p>
+      ) : (
+        <form onSubmit={submit} className="mt-3 space-y-3">
+          <p>Appointment #{visit.id} · Patient #{visit.patientId}. Both entries will be visible to the patient.</p>
+          <label className="block">Reason for correction<input name="reason" required maxLength={500} className={control} /></label>
+          <label className="block">Correction<textarea name="correction" required maxLength={2000} className={control} /></label>
+          <button className={primary} disabled={busy}>Append correction</button>
+          {error && <p role="alert" className={errorStyle}>{error}</p>}
+        </form>
+      )}
+    </details>
+  )
 }

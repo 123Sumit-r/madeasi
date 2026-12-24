@@ -12,7 +12,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 @Profile("accounts")
-class PasswordRecovery {
+public class PasswordRecovery {
+    @org.springframework.beans.factory.annotation.Autowired private org.springframework.context.ApplicationEventPublisher events;
+    @org.springframework.beans.factory.annotation.Autowired private org.springframework.core.env.Environment env;
     private final PasswordPolicy policy;
     private final JdbcTemplate db;
     private final TransactionTemplate tx;
@@ -24,7 +26,7 @@ class PasswordRecovery {
         this.policy=policy; this.db=db; this.tx=tx; this.encoder=encoder; this.ops=ops; this.mail=mail;
     }
 
-    void request(String input) {
+    public void request(String input) {
         String email=input.trim().toLowerCase(Locale.ROOT);
         ops.dispatch(()->{
             if (!ops.allow("reset-user",email,4)) { ops.audit(null,"RESET_SUPPRESSED"); return; }
@@ -69,6 +71,11 @@ class PasswordRecovery {
             if (claimed!=1) return null;
             db.update("update users set password_hash=?,updated_at=clock_timestamp() where id=?",
                     encoder.encode(password),row.userId());
+            if (env!=null && env.matchesProfiles("local & !beta") && db.update("""
+                    update hospital_receptionists set must_change_password=false, temporary_expires_at=null,
+                    updated_at=now() where user_id=?
+                    """,row.userId())>0)
+                events.publishEvent(new com.mediqueue.service.HospitalOperationsService.CredentialsChanged(row.userId()));
             revoke(row.userId());
             ops.audit(row.userId(),"PASSWORD_CHANGED");
             return row;

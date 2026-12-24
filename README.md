@@ -1,5 +1,7 @@
 # MADEASI
 
+The original local app supports [family profile reuse, walk-in identity checks and prescription handoff](docs/day-24/REPORT.md). Apply [migrations 19 through 21](DATABASE_MIGRATION_GUIDE.md) after Day 22.1. Start with `.\start-madeasi.cmd` and use **Reception & queue** in Hospital Administration. See the [hospital workflow and access rules](docs/day-24/WORKFLOW.md).
+
 For V1.2 Day 20, open [Register as Doctor](http://localhost:5173/register/doctor). Confirm your email, then sign in to [resume onboarding](http://localhost:5173/doctor/onboarding). Hospital administrators can invite new doctors from **Doctors Management** after hospital approval. See [setup, verification results and screenshots](docs/day-20/REPORT.md), [migrations 14 and 15](DATABASE_MIGRATION_GUIDE.md) and the [API reference](API_ENDPOINTS.md).
 
 For Day 19, open [Register Your Hospital](http://localhost:5173/register/hospital) in the original local app. See the [hospital onboarding guide, test results and screenshots](docs/day-19/REPORT.md), [local migration 13](DATABASE_MIGRATION_GUIDE.md) and [API reference](API_ENDPOINTS.md).

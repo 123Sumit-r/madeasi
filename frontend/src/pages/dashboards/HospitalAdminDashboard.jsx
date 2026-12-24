@@ -1,5 +1,6 @@
 import { beta } from '../../beta/config'
 import { accounts } from '../../account/policy'
+import ReceptionSettings from '../../account/ReceptionSettings'
 import { DoctorManagement } from '../../account/DoctorApplications'
 import { HospitalAccess } from '../../account/HospitalApplications'
 import { useEffect, useState } from 'react'
@@ -242,6 +243,7 @@ function Operations({ application }) {
           </div>
 
           {application}
+          {hospital && accounts && !beta && <ReceptionSettings key={hospital.id} hospital={hospital.id}/>}
           {hospital && application && accounts && !beta && <DoctorManagement hospital={hospital.id}/>}
           {syncFailed && <p role="status" className="mt-4 text-sm text-amber-800">
             Appointment updates delayed. Retrying automatically.
@@ -518,7 +520,7 @@ function Operations({ application }) {
                         >
                           <div>
                             <p className="font-bold text-slate-900">
-                              Token #{appt.tokenNumber ?? '-'} • Doctor #{appt.doctorId} • Patient #
+                              {appt.queueToken || 'Appointment #'+appt.id} • Doctor #{appt.doctorId} • Patient #
                               {appt.patientId}
                             </p>
                             <p className="text-slate-600">
@@ -529,15 +531,7 @@ function Operations({ application }) {
                           <span className="rounded-full bg-slate-200 px-2.5 py-0.5 font-semibold text-slate-700">
                             {appt.status}
                           </span>
-                          {!beta && selectedDate===todayIso() && ['WAITING','BOOKED','IN_CONSULTATION'].includes(appt.status) &&
-                            <button className="rounded-lg bg-teal-700 px-3 py-2 font-bold text-white" onClick={async()=>{
-                              const status=appt.status==='IN_CONSULTATION'?'COMPLETED':'IN_CONSULTATION'
-                              if(!window.confirm('Update queue token #'+appt.tokenNumber+' to '+status.replaceAll('_',' ')+'?'))return
-                              try {
-                                await apiRequest('/v1/appointments/'+appt.id+'/status',{method:'PATCH',body:{status}})
-                                await refreshData(selectedDate)
-                              } catch(err){setError(err.message)}
-                            }}>{appt.status==='IN_CONSULTATION'?'Complete visit':'Start consultation'}</button>}
+
                         </div>
                       ))}
                     </div>

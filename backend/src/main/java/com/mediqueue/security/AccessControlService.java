@@ -160,8 +160,11 @@ public class AccessControlService {
         if (doctor.isPresent() && doctor.get().getHospital() != null) {
             return hasConsent(patientId, doctor.get().getHospital().getId(), auth, scope)
                     || (summary && appointmentRepository.existsByPatientIdAndDoctorIdAndStatusIn(
-                    patientId, doctor.get().getId(), List.of(AppointmentStatus.BOOKED,
-                            AppointmentStatus.WAITING, AppointmentStatus.IN_CONSULTATION)));
+                    patientId, doctor.get().getId(), List.of(
+                            AppointmentStatus.CONFIRMED, AppointmentStatus.BOOKED,
+                            AppointmentStatus.CHECKED_IN, AppointmentStatus.WAITING,
+                            AppointmentStatus.CALLED, AppointmentStatus.IN_CONSULTATION,
+                            AppointmentStatus.CONSULTATION_COMPLETED)));
         }
         return hospitalRepository.findByAdminUserId(userId).stream()
                 .anyMatch(h -> hasConsent(patientId, h.getId(), auth, scope));
@@ -504,7 +507,8 @@ public class AccessControlService {
     }
 
     private boolean canViewAppointment(Authentication auth, Appointment appt) {
-        return (appt.getPatient() != null && isPatientOwner(auth, appt.getPatient().getId()))
+        return (appt.getBookedByUserId()!=null && isUserSelf(auth,appt.getBookedByUserId()))
+                || (appt.getPatient() != null && isPatientOwner(auth, appt.getPatient().getId()))
                 || (appt.getDoctor() != null && isDoctorOwner(auth, appt.getDoctor().getId()))
                 || (appt.getHospital() != null && isHospitalAdmin(auth, appt.getHospital().getId()));
     }

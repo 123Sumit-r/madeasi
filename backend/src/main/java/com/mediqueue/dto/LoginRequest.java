@@ -9,6 +9,9 @@ public record LoginRequest(
         String identifier,
 
         @NotBlank(message = "Password is required")
-        String password
+        String password,
+        String newPassword
 ) {
+    public LoginRequest(String identifier,String password) { this(identifier,password,null); }
+    @Override public String toString() { return "LoginRequest[private]"; }
 }

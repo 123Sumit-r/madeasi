@@ -1,16 +1,46 @@
 # MADEASI / MediQueue V1.0 status
 
+## Day 24 · MADEASI V1.1 hospital acceptance · 24 December 2026
+
+The original application now supports authorized family reuse, same-hospital duplicate review, in-person consent for accountless history and audited prescription handoff. Registration, calling and departure stay with reception. Only clinicians edit clinical content. Migration 21 committed twice in QA and twice on the original database, with unchanged original rows.
+
+The local automated suites passed 194 backend, 49 frontend and 5 FastAPI tests. Synthetic Chrome and live API checks covered five roles, mixed queues, two hospital visits, identity separation and private PDF access. See the [report and limitations](docs/day-24/REPORT.md), [workflow and security guide](docs/day-24/WORKFLOW.md) and [browser tests](docs/day-24/BROWSER_TESTS.md). Temporary password expiry remains unset pending approval.
+
+## Day 23 · Receptionist-controlled visits · 24 December 2026
+
+The original local app now separates online booking, patient verification, queue entry, clinical completion and departure. Hospital Admins manage staff and optional policies. Migration 19 was present and 20 ran twice. The final suites passed 187 backend, 47 frontend and 5 AI tests, plus lint, build, isolated API and STOMP checks, and a Chrome workflow. See the [handoff, verification and limitations](docs/day-23/REPORT.md).
+
+## Day 22.1 · Hospital eligibility restored · 23 December 2026
+
+**9 of 10 hospitals now qualify for new doctor associations**, with three demonstration sites each in Noida, Delhi and Ghaziabad. The original directory predated hospital review, leaving application status and administrator confirmation unset. [Migration 18](database/migrations/18_local_hospital_eligibility.sql) centralizes the approval and active verified owner checks. The development-only import updated nine original demo sites and zero on replay. The non-demo hospital remains unapproved. All 28 original doctor listings and five appointments were preserved.
+
+All **236 tests passed** (187 backend, 44 frontend, 5 AI), plus lint, production build and local browser/API checks for eligibility, admin isolation, both approval orders, booking, consultations, prescriptions and live updates. Restricted Resend was restored. See the [Day 22.1 report and screenshots](docs/day-22.1/REPORT.md).
+
+## Day 22 · Digital prescriptions · 23 December 2026
+
+The existing consultation now supports optional prescription drafts, preview, manual medicine entry and issue during completion. Patients can search their prescriptions and open authenticated A4 PDFs. Replacements and cancellations preserve earlier versions. Historical sharing follows the Day 21 visit and consent checks. [Migration 17](database/migrations/17_local_prescriptions.sql) ran twice.
+
+All **234 tests passed** (187 backend, 42 frontend, 5 AI), plus lint, the accounts production build and mock-delivery browser suites for hospital approval, doctor onboarding, booking, consultation, consent, prescriptions and live updates. The [Day 22 report](docs/day-22/REPORT.md) contains screenshots, sample PDFs, security results, changed files and manual checks.
+
+At the end of Day 22, the local database retained 47 users, 28 doctor listings, 2 doctor applications, 10 hospitals, 5 appointments and 3 notifications. One new booking and its notice were outside the test fixtures. No synthetic clinical records remained. The eligibility gap was addressed on Day 22.1.
+
+## Day 21 · Consultation records and medical history · 23 December 2026
+
+The original local dashboards now support clinical drafts, reviewed consultation completion, patient-visible summaries, visit-specific consent across hospitals and append-only corrections. Patient profiles include optional surgery and family history. [Migration 16](database/migrations/16_local_consultations.sql) ran twice. The existing Health ID, appointment, queue, notification and audit services remain in use.
+
+All **227 regression tests** passed (184 backend, 38 frontend, 5 AI), along with lint, production build, role navigation and the hospital, doctor and consultation Chrome/API suites. Tests used mock delivery. Cleanup retained 47 users, 28 listings, 2 doctor drafts, 10 hospitals, 4 appointments and 2 notifications, with no synthetic clinical rows left. Privileged fixture deletion leaves audit metadata. See the [Day 21 report and screenshots](docs/day-21/REPORT.md).
+
 ## Doctor sign-in and resumable onboarding · 22 December 2026
 
 Successful doctor email confirmation returns to Sign In with Doctor / Admin selected. A fresh authenticated lookup routes doctors to [onboarding](http://localhost:5173/doctor/onboarding) or the existing dashboard. [Migration 15](database/migrations/15_local_doctor_onboarding.sql) adds private, revision-checked progress to the existing application. Uploads occur at submission. Pending applicants can see both reviews and doctors can respond to correction requests.
 
 All **220 tests** passed across the backend (180), frontend (35) and AI service (5). Lint and production build passed. Local Chrome checks covered both doctor registration paths, email verification, saved steps, restricted URLs and APIs, correction, both approval orders, login navigation, hospital review, booking, live patient tracking and password reset routing. Mock delivery and synthetic links kept email offline. Separate Resend input and file checks passed.
 
-After cleanup, the original database retained 47 users, 28 doctor listings, 2 existing drafts, 10 hospitals and 4 appointments. No hospital currently meets the approval criteria for new associations. A self-registering doctor can save the professional profile and resume once a hospital is approved.
+After cleanup, the original database retained 47 users, 28 doctor listings, 2 existing drafts, 10 hospitals and 4 appointments. No hospital met the approval criteria at that point. A self-registering doctor could save the professional profile and resume once a hospital was approved.
 
 ## V1.2 Day 20 · Doctor registration and verification · 22 December 2026
 
-The [original local app](http://localhost:5173) supports [doctor registration](http://localhost:5173/register/doctor), hospital invitations, versioned private evidence, professional review, independent hospital approval, multiple site calendars and automatic patient discovery. Existing listings keep their eligibility. A new association requires a Day 19 approved hospital. The nine demo hospitals remain patient examples and cannot approve applications.
+The [original local app](http://localhost:5173) supports [doctor registration](http://localhost:5173/register/doctor), hospital invitations, versioned private evidence, professional review, independent hospital approval, multiple site calendars and automatic patient discovery. Existing listings keep their eligibility. A new association requires a Day 19 approved hospital. The nine demo hospitals first became eligible on Day 22.1.
 
 The baseline passed 209 tests. The final suite passed **217** (180 backend, 32 frontend, 5 AI), plus frontend lint, production build, Day 19 regression and Day 20 Chrome/API checks with mock delivery. Checked concurrent booking, cross-site schedules, suspension, existing visits, emergency leave, call next, live patient updates and consultation completion. After fixture cleanup PostgreSQL retained 45 users, 6 patients, 10 hospitals, 28 doctors and 4 appointments. No external authority verification or real mail testing was performed.
 

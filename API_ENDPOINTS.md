@@ -1,5 +1,61 @@
 # MADEASI / MediQueue — REST API Endpoints Reference
 
+## Day 24 · Patient identity and prescription handoff
+
+These paths use the original local profile under `/api/v1`. Use an authenticated session and JSON request bodies. Keep contact numbers and Health IDs out of paths and query strings.
+
+| Method and path | Authorization and contract |
+| --- | --- |
+| GET `/appointments/family` | Verified patient. Returns the caller's previous accountless booking profiles with `id`, `name`, `dob`, `healthId`, `relationship` and `verified`. The last field indicates prior check-in. |
+| POST `/appointments/family` | Verified patient. Send `hospitalId`, `doctorId`, `date`, `slot`, `type` and optional `complaint`. Select a previous profile using both `patientId` and `healthId`, or create one using `patient` with `name`, `dob`, `gender` plus optional top-level `contact` and `relationship`. Returns the appointment `id`. |
+| POST `/reception/matches` | Active receptionist. Send `name`, `dob` and `phone`. Each match includes only `id`, `name`, `dob` and `healthId` for a patient previously checked in at this hospital. |
+| POST `/reception/{id}/consent?grant=true` | Record an accountless patient's express in-person permission during consultation. Use `grant=false` to withdraw it. Only the assigned doctor can use the resulting same-hospital access. |
+| POST `/reception/{id}/prescription/{version}/pdf?output=PRINT` | Returns the current issued A4 PDF with `Cache-Control: no-store`. Use `output=DOWNLOAD` for a download. Each request creates an export audit event. |
+| POST `/reception/{id}/prescription/{version}/handoff` | The receptionist who requested output confirms delivery once for this version. Further desk exports of that version are closed. |
+
+The last three routes require `verified: true` and the patient's `healthId` in the body. The appointment must belong to the receptionist's hospital. Output and delivery require an accountless, checked-in patient in `CONSULTATION_COMPLETED`. Use the appointment ID and integer version number shown by GET `/reception`. The board adds `accountless`, `shared`, `rx_version` and `handed` without clinical content. The assigned doctor's queue includes `assignedPatient` during the call and consultation.
+
+For new family bookings and new `/reception/walk-in` registrations, a potential duplicate blocks creation until the operator confirms a different person using `distinctFrom` with the exact current candidate IDs. Reuse at reception requires `patientId`, `healthId`, `phone` and identity confirmation. The server repeats the checks at submission. `/reception/verify` returns `appointment_date` and `date_of_birth` as calendar dates in YYYY-MM-DD format. See [identity checks, access and audit](docs/day-24/WORKFLOW.md).
+
+## Day 23 · Reception
+
+Paths below are relative to `/api/v1`. Use the original local profile and authenticated role. Send contact details in JSON bodies. See [workflow and tests](docs/day-23/REPORT.md).
+
+| Caller | Endpoints |
+| --- | --- |
+| Patient | POST `/appointments/family` with patient name, dob and gender under patient, plus hospitalId, doctorId, date, slot, type and optional complaint |
+| Hospital Admin | GET `/hospital-admin/my-hospital`. Under `/hospital-admin/{hospitalId}` use GET or POST `/receptionists`, PATCH `/receptionists/{id}/status`, POST `/receptionists/{id}/reset-access`, GET `/receptionists/activity`, GET or PUT `/policy` and GET `/statistics` |
+| Receptionist | GET `/reception` and `/reception/doctors/{doctor}/slots`. POST under `/reception` to `/verify`, `/check-in`, `/identify`, `/walk-in`, `/doctors/{doctor}/next`, `/{id}/no-show` or `/{id}/depart` |
+| Doctor | POST `/consultations/{id}/start` after Call Next. Completing the clinical record alerts reception and leaves the visit open until departure |
+
+Temporary login uses POST `/auth/login` with identifier, password and newPassword. No token is issued until the change succeeds. Creation and reset responses include the temporaryPassword once. Never persist these responses or include them in logs.
+
+## Day 22.1 · Association directory
+
+`GET /api/v1/doctor-applications/hospitals` requires a verified doctor session. The optional `city` parameter matches a trimmed city exactly, ignoring case. The optional `q` parameter searches the hospital name, city, locality, state, PIN and address by substring. Combine the parameters to restrict a search to one city. A search without matches returns an empty array. The previous 50-row cutoff has been removed.
+
+Each row includes `id`, `name`, `city`, `state`, `locality`, `address_line`, `pincode`, `is_demo`, `hospital_type`, `opening_hours` and available `departments` as a comma-separated string. No admin identifier, email, documents or credentials are returned. The browser filters this directory for both onboarding and requests for additional sites.
+
+The database view `association_hospitals` requires active, approved and verified facilities with an active, email-confirmed Hospital Admin. Invitations, draft saves, final submissions, additional site requests and roster decisions recheck the policy server-side. `GET /api/v1/doctor-applications/mine` flags `hospitalUnavailable` when a saved choice is no longer eligible. Reopening the draft returns to hospital selection. An invitation remains restricted to its inviting hospital.
+
+## Day 22 · Digital prescriptions
+
+Use the existing authenticated `/api/v1/consultations` base. The appointment ID also identifies the one-to-one consultation session. A version key identifies a single issued document. No Health ID, patient ID, supplied prescriber credentials or client-provided status authorizes an operation.
+
+| Method and suffix | Caller | Effect |
+| --- | --- | --- |
+| GET /{id} | Treating doctor | Adds server-derived prescriber, patient and facility details to the in-progress workspace |
+| PUT /{id}/draft?revision=N | Treating doctor | Optional `prescription` in [ClinicalNote](backend/src/main/java/com/mediqueue/dto/ClinicalNote.java). Its [plan](backend/src/main/java/com/mediqueue/dto/PrescriptionPlan.java) accepts 0–30 manual medicine rows and instructions. Omit it for a visit without a prescription. |
+| POST /{id}/complete?revision=N | Treating doctor | Issue the saved plan, if present, and complete the consultation in one transaction |
+| GET /mine | Patient | Own history with prescription versions, latest version first per record |
+| GET /{id}/history | Treating doctor | Patient-authorized history including prior versions while consent and the current treatment relationship remain valid |
+| GET /{id}/prescription-status | Original doctor | Latest version number and state only for a completed visit |
+| POST /{id}/prescription/revise?version=N | Original doctor | JSON `reason` and a complete `replacement` plan. Retires N and issues N+1 atomically. |
+| POST /{id}/prescription/cancel?version=N | Original doctor | JSON `reason`. Retire the current version without a replacement. |
+| GET /prescriptions/{key}/pdf | Owning patient | Private A4 PDF attachment for that version with its current status and no-store headers |
+
+Use the signed-in dashboard to download or print. The browser sends the bearer token in the authorization header. In-app notices link to the protected dashboard section. A stale draft, closed visit, invalid plan or retired version cannot issue a new document. Prescription operations use existing audit metadata and generic dashboard refresh events.
+
 ## Day 21 · Consultations and medical history
 
 Local accounts use `/api/v1/consultations` with the existing JWT. The ID below is the appointment ID. The server derives the patient, doctor and hospital from that visit. A doctor must select the matching active listing via the existing `X-Doctor-Site` mechanism. A missing header selects the first operational listing. No route accepts a Health ID as authorization.

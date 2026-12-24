@@ -11,7 +11,7 @@ class ClinicalNoteTest {
 
     private ClinicalNote note(String diagnosis,Integer systolic,Integer diastolic,LocalDate followUp) {
         return new ClinicalNote("Synthetic complaint",null,null,systolic,diastolic,null,null,null,null,
-                diagnosis,"Synthetic plan",null,null,followUp,"Synthetic patient note","Synthetic private note");
+                diagnosis,"Synthetic plan",null,null,followUp,"Synthetic patient note","Synthetic private note",null);
     }
 
     @Test void incompleteDraftCannotBeFinalized() {

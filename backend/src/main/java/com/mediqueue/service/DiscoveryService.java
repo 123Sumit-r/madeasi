@@ -54,9 +54,10 @@ public class DiscoveryService {
     // The local verification fixtures use reserved domains. Their active flag is
     // needed for regression logins, but should not make them discoverable.
     private static final String RESERVED = "'[.](test|invalid|example)$|@example[.](com|org|net)$'";
-    static final String HOSPITAL = "h.is_active and (h.application_status='APPROVED' or h.is_demo or (coalesce(h.email,'') !~* " + RESERVED
+    static final String HOSPITAL = "h.is_active and (exists(select from association_hospitals e where e.id=h.id)"
+            + " or (h.application_status is null and (h.is_demo or (coalesce(h.email,'') !~* " + RESERVED
             + " and not exists (select 1 from users owner where owner.id=h.admin_user_id and owner.email ~* "
-            + RESERVED + ") and h.name !~* '(^|[[:space:]])(qa|synthetic|dummy|demo|test)([[:space:]]|$)'))";
+            + RESERVED + ") and h.name !~* '(^|[[:space:]])(qa|synthetic|dummy|demo|test)([[:space:]]|$)'))))";
     static final String DOCTOR = """
             u.is_active and exists(select from operational_doctors o where o.id=d.id)
             and (d.is_demo or (exists(select from doctor_applications a where a.user_id=u.id)
@@ -196,7 +197,7 @@ public class DiscoveryService {
         var params = Map.of("ids", ids, "today", today);
         db.query("""
                 select doctor_id, appointment_date, slot_time from appointments
-                where doctor_id in (:ids) and appointment_date>=:today and slot_time is not null and status<>'CANCELLED'
+                where doctor_id in (:ids) and appointment_date>=:today and slot_time is not null and status not in ('CANCELLED','RESCHEDULED') and (status<>'NO_SHOW' or hold_no_show_slot)
                 """, params, rs -> {
             occupied.computeIfAbsent(rs.getLong(1), k -> new HashMap<>())
                     .computeIfAbsent(rs.getObject(2,LocalDate.class), k -> new HashSet<>())
@@ -239,7 +240,7 @@ public class DiscoveryService {
                        d.consultation_fee,p.languages,p.photo_jpeg,r.rating,d.department,d.conditions_treated,d.is_demo
                 """ + DOCTORS + """
                 left join (select f.doctor_id, round(avg(f.rating),1) rating from feedback f
-                    join appointments a on a.id=f.appointment_id and a.status='COMPLETED'
+                    join appointments a on a.id=f.appointment_id and a.status in ('COMPLETED','CONSULTATION_COMPLETED','VISIT_COMPLETED')
                       and a.doctor_id=f.doctor_id and a.patient_id=f.patient_id and a.hospital_id=f.hospital_id
                     where f.doctor_id in (:ids) group by f.doctor_id) r on r.doctor_id=d.id
                 where d.id in (:ids)

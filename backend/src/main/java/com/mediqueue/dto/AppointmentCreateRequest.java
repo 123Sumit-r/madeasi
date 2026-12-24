@@ -1,6 +1,8 @@
 package com.mediqueue.dto;
 
 import com.mediqueue.entity.enums.AppointmentType;
+import com.mediqueue.entity.enums.BookingSource;
+import com.mediqueue.entity.enums.PatientVisitType;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -36,6 +38,25 @@ public record AppointmentCreateRequest(
         String chiefComplaint,
 
         @Min(value = 0, message = "Estimated wait minutes cannot be negative")
-        Integer estimatedWaitMins
+        Integer estimatedWaitMins,
+
+        BookingSource bookingSource,
+
+        PatientVisitType visitType
 ) {
+    public AppointmentCreateRequest(
+            Long patientId,
+            Long doctorId,
+            Long hospitalId,
+            LocalDate appointmentDate,
+            LocalTime slotTime,
+            Integer tokenNumber,
+            AppointmentType appointmentType,
+            Boolean isEmergencyPriority,
+            Short priorityLevel,
+            String chiefComplaint,
+            Integer estimatedWaitMins) {
+        this(patientId, doctorId, hospitalId, appointmentDate, slotTime, tokenNumber,
+                appointmentType, isEmergencyPriority, priorityLevel, chiefComplaint, estimatedWaitMins, null, null);
+    }
 }

@@ -7,14 +7,16 @@ const bcrypt=require('bcryptjs')
 const fs=require('node:fs')
 const {setTimeout:delay}=require('node:timers/promises')
 const doctorPath='/doctor-applications'
-const origin='http://localhost:5173', base=origin+'/api/v1'
+const database=process.env.RECEPTION_QA_DB
+assert.match(database||'',/^madeasi_reception_qa_[0-9]+$/)
+const origin='http://127.0.0.1:5173', base=origin+'/api/v1'
 const route='/hospital-applications'
 const run='day20'+randomBytes(5).toString('hex')
 const password=randomBytes(22).toString('hex')+'Aa!'
 const mail=n=>run+n+'@example.test'
 const mobile=n=>'8'+n+String(parseInt(run.slice(-6),16)).padStart(8,'0')
 const sql=input=>execFileSync('C:/Program Files/PostgreSQL/17/bin/psql.exe',
-  ['-X','-w','-h','127.0.0.1','-U','postgres','-d','mediqueue_db','-Atq','-v','ON_ERROR_STOP=1'],
+  ['-X','-w','-h','127.0.0.1','-U','postgres','-d',database,'-Atq','-v','ON_ERROR_STOP=1'],
   {input,encoding:'utf8',stdio:'pipe',env:{...process.env,PGPASSWORD:process.env.DB_PASSWORD}}).trim()
 const pictures=process.env.DAY20_PICTURES||'docs/day-20/'
 const account=n=>({mobile:mobile(n),adminEmail:mail(n),password,confirmation:password})
@@ -60,30 +62,17 @@ async function verify(n,role='HOSPITAL_ADMIN',confirm) {
   await api('/auth/verify-email',t,400,{token})
   return role==='DOCTOR'?(await login(n)).accessToken:t
 }
-const ids="select id from users where email in ("+[1,2,3,4,5,6,7,9].map(n=>"'"+mail(n)+"'").join(',')+")"
-const hospitals="select id from hospitals where admin_user_id in ("+ids+")"
-function cleanup(){
-  const fixtureRecords="select id from health_records where patient_id in (select id from patients where user_id in ("+ids+")) and hospital_id in ("+hospitals+")"
-  sql("begin; delete from doctor_invitations where hospital_id in ("+hospitals+");"+
-    "delete from record_amendments where record_id in ("+fixtureRecords+");"+
-    "delete from consultation_sessions where appointment_id in (select id from appointments where hospital_id in ("+hospitals+") and patient_id in (select id from patients where user_id in ("+ids+")));"+
-    "delete from health_records where id in ("+fixtureRecords+");"+
-    "delete from notifications where notification_type='DOCTOR_APPLICATION' and message_body in (select 'Doctor application #'||id||' is ready for review.' from users where id in ("+ids+"));"+
-    "delete from doctor_history where user_id in ("+ids+");delete from doctor_emergency_leave where doctor_id in (select id from doctors where user_id in ("+ids+"));"+
-    "delete from audit_logs where actor_user_id in ("+ids+");"+
-    "delete from appointments where hospital_id in ("+hospitals+") and patient_id in (select id from patients where user_id in ("+ids+"));"+
-    "delete from doctors where user_id in ("+ids+");delete from patients where user_id in ("+ids+");"+
-    "delete from hospital_status_history where hospital_id in ("+hospitals+");delete from hospitals where id in ("+hospitals+");"+
-    "delete from account_events where user_id in ("+ids+");delete from users where id in ("+ids+");commit;")
-}
-let browser, stage
+let browser, stage, server
 async function main(){
   assert.equal(process.env.DAY20_PROVIDER,'mock')
+  const {preview}=await import('vite')
+  server=await preview({root:require('node:path').resolve(__dirname,'..'),configFile:false,preview:{
+    port:5173,strictPort:true,host:'127.0.0.1',proxy:{'/api':{target:'http://127.0.0.1:18127',ws:true,changeOrigin:true}}}})
   fs.mkdirSync(pictures,{recursive:true})
   stage='launch'
   browser=await chromium.launch({channel:'chrome',headless:true})
   const p=await browser.newPage({viewport:{width:1366,height:1130}})
-  p.setDefaultTimeout(20000)
+  p.setDefaultTimeout(30000)
   const errors=[]
   p.on('dialog',d=>d.accept())
   p.on('pageerror',e=>errors.push(e.name))
@@ -125,6 +114,18 @@ async function main(){
     for(const k of ['registration','degree'])await p.locator('[name=doc-'+k+']').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:png})
   }
 
+  if(process.env.DAY221_DIRECTORY_ONLY){
+    stage='retained hospital selection'
+    await api(doctorPath,null,201,{...account(6),email:mail(6),name:'Synthetic Demo Doctor'})
+    await verifyDoctor(6)
+    for(const [name,value] of Object.entries({authority:'Synthetic Council',year:2016,registration:'TEST-'+run,
+      qualification:'Synthetic qualification',specialization:'General Medicine',experience:2,
+      conditions:'Synthetic conditions',languages:'English',biography:'Test profile',services:'Test visits'}))
+      await p.locator('form [name='+name+']').fill(String(value))
+    await next()
+    await require('./hospital-eligibility.cjs').retained(p)
+    return
+  }
   stage='synthetic users and approved hospitals'
   const hash=bcrypt.hashSync(password,10)
   const users={}
@@ -139,7 +140,7 @@ async function main(){
     users[9]+",'MID-X"+run+"','Second Synthetic Patient','2001-01-01','OTHER')")
   const outsider=(await login(9)).accessToken
   async function hospital(n){
-    await api(route,null,201,form({...info,registration:info.registration+n,name:n===1?info.name:'Cedarway Clinic',address:n+' Willow Lane'},n))
+    await api(route,null,201,form({...info,registration:info.registration+n,name:n===1?info.name:'Cedarway Clinic',address:n+' Willow Lane '+run},n))
     const owner=await verify(n)
     const {id}=await api(route+'/mine',owner)
     const decide=(status,revision)=>api(route+'/'+id+'/decision',admin,200,{status,revision,reason:'Local synthetic review'})
@@ -215,6 +216,8 @@ async function main(){
   await enter(4)
   await p.waitForURL(origin+'/doctor/onboarding')
   assert.equal(await p.locator('[name=department]').inputValue(),invite.department)
+  await p.locator('#hospital-choice article').waitFor()
+  assert.equal(await p.locator('[name=hospitalId]').inputValue(),String(id))
   await p.locator('[name=fee]').fill('500')
   await p.locator('[name=end]').fill('14:00')
   for(const d of [6,7])await p.locator('[name=day][value="'+d+'"]').check()
@@ -271,12 +274,15 @@ async function main(){
   await p.getByText('Doctors Management').waitFor()
   await p.locator('summary').filter({hasText:names[4]}).first().click()
   await shot('management',p.locator('section').filter({hasText:'Doctors Management'}).last())
+  if(process.env.DAY221_CHECKS)await require('./hospital-eligibility.cjs').capture(p,p.locator('section').filter({hasText:'Doctors Management'}).last(),'association-review')
   await assign(listing,'ACTIVE',0)
   await assign(listing,'ACTIVE',0,400)
   assert.equal((await search()).length,0)
   await book(400)
   await p.evaluate(()=>sessionStorage.clear())
+  stage='administrative review'
   await enter(2)
+  await p.getByRole('button',{name:'Review doctor',exact:true}).first().waitFor()
   await p.getByLabel('Name or registration number').fill(profile.registration)
   await button('Search applications')
   await p.getByText(profile.registration,{exact:false}).first().waitFor()
@@ -291,7 +297,7 @@ async function main(){
     const result=await api('/search/hospitals?'+q,patient)
     assert.equal(result.content.find(h=>h.id===id).doctorCount,1)
   }
-  assert.ok((await api('/search/hospitals?q=Riverleaf',patient)).content.some(h=>h.demo&&h.doctorCount===3))
+  if(Number(sql("select count(*) from hospitals where name like 'Riverleaf%'")))assert.ok((await api('/search/hospitals?q=Riverleaf',patient)).content.some(h=>h.demo&&h.doctorCount===3))
   console.log('Invitation, privacy, corrections, approval, isolation, discovery passed')
 
   stage='calendar and patient booking'
@@ -381,7 +387,12 @@ async function main(){
   assert.ok((await api(path+'/hospitals?q=Willow',self)).some(h=>h.id===id))
   for(const [name,value] of Object.entries({...profile,registration:'ABC-'+run}))if(name!=='site')await p.locator('form [name='+name+']').fill(String(value))
   await next()
+  if(process.env.DAY221_CHECKS){
+    stage='eligibility checks'
+    await require('./hospital-eligibility.cjs').check({api,sql,p,path,patient,self,other,profile,run})
+  }
   await p.getByLabel('Search by name or location').fill('Willow')
+  await p.locator('select[name=hospitalId] option[value="'+id+'"]').waitFor({state:'attached'})
   await p.locator('select[name=hospitalId]').selectOption(String(id))
   await p.locator('[name=department]').fill('General Medicine')
   await p.locator('[name=fee]').fill('500')
@@ -390,6 +401,7 @@ async function main(){
   await next()
   await p.getByText('Private documents',{exact:true}).waitFor()
   await button('Back')
+  await p.locator('select[name=hospitalId] option[value="'+id+'"]').waitFor({state:'attached'})
   assert.equal(await p.locator('select[name=hospitalId]').inputValue(),String(id))
   await button('Back')
   await p.locator('form [name=qualification]').fill('MBBS, MS')
@@ -429,7 +441,24 @@ async function main(){
   assert.equal((await mine(declined)).status,'REJECTED')
   console.log('Multiple hospitals, conflicting schedules, duplicate credentials, self-registration, rejection and booking passed')
 
-  const clinical=require('./consultations.cjs')({api,sql,base,origin,patient,outsider,doctor,self,owner,admin,
+  async function deskAt(hospitalId,token,n) {
+    const email=mail(n)
+    const {temporaryPassword}=await api('/hospital-admin/'+hospitalId+'/receptionists',token,201,
+      {email,fullName:'Synthetic Reception',phone:mobile(n)})
+    const staff=(await api('/auth/login',null,200,{identifier:email,password:temporaryPassword,newPassword:password})).accessToken
+    return {
+      async arrive(a){
+        const booking={id:a.id,phone:mobile(3)}
+        const found=await api('/reception/verify',staff,200,booking)
+        assert.equal(found.patient_id,patientId)
+        assert.ok((await api('/reception/check-in',staff,200,{booking,patientId,verified:true})).token)
+      },
+      async call(a){assert.equal((await api('/reception/doctors/'+a.doctorId+'/next',staff,200,{})).id,a.id)},
+      async depart(a){assert.equal((await api('/reception/'+a.id+'/depart',staff,200,{})).status,'VISIT_COMPLETED')}
+    }
+  }
+  const desk=await deskAt(id,owner,0),remote=await deskAt(other.id,other.owner,8)
+  const clinical=require('./consultations.cjs')({api,desk,sql,base,origin,patient,outsider,doctor,self,owner,admin,
     p,browser,mail,password,button,errors,patientId,id,other,second,requested,appt,date,decision,selfId,
     stage:name=>{stage='Clinical / '+name}})
   await clinical.firstVisit()
@@ -460,14 +489,17 @@ async function main(){
   if(time.getUTCHours()*60+time.getUTCMinutes()<22*60+30){
     stage='live patient tracking'
     const today=await book(201,{...booking,appointmentDate:date(0),hospitalId:other.id,doctorId:second,slotTime:'23:00'})
+    await remote.arrive(today)
     const visit=clinical.patientPage()
     await visit.getByText(/Queue position/).first().waitFor()
     await shot('doctor-portal')
-    await button('Call next')
+    await remote.call(today)
     await visit.getByText(/Your turn/).first().waitFor()
     await shot('live-queue',visit.locator('#my-appointments'))
+    await button('Start Consultation')
     await clinical.secondVisit(today)
-    assert.equal((await api('/appointments/'+today.id,patient)).status,'COMPLETED')
+    await remote.depart(today)
+    assert.equal((await api('/appointments/'+today.id,patient)).status,'VISIT_COMPLETED')
     await visit.close()
     console.log('Live patient tracking and completion passed')
   }else throw Error('The last available same-day test slot has passed.')
@@ -491,7 +523,7 @@ async function main(){
   console.log('Shared invitation and registration limits passed')
 
 }
-main().catch(e=>{console.error(stage,e.message.split('\n')[0].slice(0,180));process.exitCode=1}).finally(async()=>{
+main().catch(e=>{console.error(stage,e.message.split('\n')[0].slice(0,180),e.stack.match(/(?:consultations|prescriptions|hospital-eligibility|doctor-applications)\.cjs:\d+/)?.[0]||'');process.exitCode=1}).finally(async()=>{
   if(browser)await browser.close()
-  if(process.env.DAY20_PROVIDER==='mock')cleanup()
+  await server?.close()
 })

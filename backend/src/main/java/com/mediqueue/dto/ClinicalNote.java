@@ -23,7 +23,8 @@ public record ClinicalNote(
         @Size(max=2000) @Pattern(regexp=TEXT) String followUp,
         LocalDate followUpDate,
         @Size(max=2000) @Pattern(regexp=TEXT) String patientNotes,
-        @Size(max=2000) @Pattern(regexp=TEXT) String privateNotes) {
+        @Size(max=2000) @Pattern(regexp=TEXT) String privateNotes,
+        @jakarta.validation.Valid PrescriptionPlan prescription) {
 
     public static final String TEXT="[^<>\\p{Cc}&&[^\\n\\r\\t]]*";
     @JsonAnySetter public void reject(String field,Object value) { throw new IllegalArgumentException("Unknown field"); }

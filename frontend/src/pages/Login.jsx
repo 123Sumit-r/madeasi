@@ -16,6 +16,8 @@ function Login() {
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [errorMessage, setErrorMessage] = useState('')
+  const [changing,setChanging] = useState(false)
+  const [replacement,setReplacement] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   const { isAuthenticated, user, login } = useAuth()
@@ -35,8 +37,9 @@ function Login() {
     setErrorMessage('')
     setSubmitting(true)
     try {
-      await login({ identifier: trimmedIdentifier, password })
+      await login({ identifier: trimmedIdentifier, password, newPassword: changing ? replacement : undefined })
     } catch (error) {
+      if (error?.message === 'Change your temporary password to continue.') setChanging(true)
       setErrorMessage(
         error?.message || 'Unable to sign in. Please verify your credentials and try again.'
       )
@@ -97,7 +100,7 @@ function Login() {
                 }`}
             >
               <Stethoscope className="h-4 w-4 text-[#1685D4]" />
-              Doctor / Admin
+              Doctor / Admin{accounts && !beta && ' / Reception'}
             </button>
           </div>
 
@@ -127,7 +130,7 @@ function Login() {
                   type="text"
                   autoComplete="username"
                   value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
+                  onChange={(e) => { setIdentifier(e.target.value); setChanging(false); setReplacement('') }}
                   placeholder={
                     beta ? 'Your demo email' : accountTab === 'patient'
                       ? 'Email or mobile number'
@@ -160,6 +163,10 @@ function Login() {
               </div>
             </div>
 
+            {changing && <label className="block text-sm font-bold">Choose a new password
+              <input className="mt-1 w-full rounded-xl border border-slate-300 p-3" required type="password"
+                autoComplete="new-password" value={replacement} onChange={e=>setReplacement(e.target.value)}/>
+            </label>}
             <button
               type="submit"
               disabled={submitting}
@@ -171,7 +178,7 @@ function Login() {
                   Signing In...
                 </>
               ) : (
-                'Sign In to MADEASI'
+                changing ? 'Change password and sign in' : 'Sign In to MADEASI'
               )}
             </button>
           </form>

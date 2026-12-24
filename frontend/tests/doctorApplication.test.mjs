@@ -1,7 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {siteFrom,decisions,doctorDestination,resumeStep} from '../src/account/doctorApplication.js'
+import {siteFrom,decisions,doctorDestination,resumeStep,eligibleChoices} from '../src/account/doctorApplication.js'
 import {postLoginPath} from '../src/utils/authRoutes.js'
+
+test('locations are exact and name, address and PIN search use the eligible directory',()=>{
+  const hospital={name:'Example Centre',id:1,city:'Delhi',locality:'Demo Road',pincode:'110001'}
+  const data=[hospital,{...hospital,id:2,city:'New Delhi'}]
+  for(const q of ['EXAMPLE','demo road','110001'])assert.deepEqual(eligibleChoices(data,'Delhi',q),[hospital])
+  assert.deepEqual(eligibleChoices(data,'','missing'),[])
+  assert.equal(eligibleChoices(data,'','Delhi').length,2)
+})
+
+test('a missing saved or invited hospital is never appended to current choices',()=>{
+  assert.deepEqual(eligibleChoices([{id:1,city:'Delhi'}],'','',2),[])
+  assert.equal(resumeStep({status:'DRAFT',draft:{site:{hospitalId:2}},hospitalUnavailable:true}),'hospital')
+})
 
 test('verification and the authenticated role take priority over previous URLs',()=>{
   const doctor={role:'DOCTOR'}

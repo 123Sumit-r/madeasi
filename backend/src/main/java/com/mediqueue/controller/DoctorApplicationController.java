@@ -76,8 +76,9 @@ public class DoctorApplicationController {
 
     @GetMapping("/hospitals")
     @PreAuthorize("hasRole('DOCTOR')")
-    public List<Map<String,Object>> hospitals(@RequestParam(defaultValue="") String q) {
-        return service.hospitals(q);
+    public List<Map<String,Object>> hospitals(@RequestParam(defaultValue="") String q,
+                                              @RequestParam(defaultValue="") String city) {
+        return service.hospitals(q,city);
     }
 
     @PostMapping("/sites")

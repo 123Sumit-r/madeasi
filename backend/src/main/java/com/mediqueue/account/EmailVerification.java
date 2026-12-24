@@ -107,8 +107,8 @@ public class EmailVerification {
         if (!status(email).emailVerified()) return false;
         if (path.startsWith("/api/v1/hospital-applications/")) return true;
         return Boolean.TRUE.equals(db.queryForObject("""
-            select exists(select from hospitals h join users u on u.id=h.admin_user_id
-                where lower(u.email)=lower(?) and h.application_status='APPROVED' and h.is_active)
+            select exists(select from association_hospitals h join users u on u.id=h.admin_user_id
+                where lower(u.email)=lower(?))
             """,Boolean.class,email));
     }
 

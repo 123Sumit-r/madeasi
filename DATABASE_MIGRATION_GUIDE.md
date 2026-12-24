@@ -1,5 +1,49 @@
 # MADEASI / MediQueue — Database Migration Guide
 
+### Day 24 family booking and handoff
+
+After migration 20, run [21_local_patient_handoff.sql](database/migrations/21_local_patient_handoff.sql) with PostgreSQL psql and an already configured local connection. For a fresh QA environment apply it to an isolated schema copy first. The script accepts only `mediqueue_db` and names matching `^madeasi_reception_qa_[0-9]+$`.
+
+```powershell
+psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d mediqueue_db -f database/migrations/21_local_patient_handoff.sql
+```
+
+The transaction adds nullable `appointments.family_relationship` for family bookings, indexes for profile selection, demographic review and prior site check-ins, and `prescription_handoffs`. A receipt references one prescription version and the handing staff account, with a database timestamp. The version primary key prevents duplicate receipts. The script leaves existing profiles, appointments, prescriptions and audit history in place. It performs no merge or backfill. A lock timeout aborts the transaction. Resolve contention and rerun the same script.
+
+On the Day 24 workstation both the QA copy and original database have already committed this migration twice. [Preservation checks and results](docs/day-24/REPORT.md) cover the original installation.
+
+### Day 23 reception and queue operations
+
+For the original local mediqueue_db after 18, apply [19](database/migrations/19_local_receptionist_queue_workflow.sql) then [20](database/migrations/20_local_receptionist_access.sql) using psql with ON_ERROR_STOP. Migration 19 adds hospital staff, nullable policy thresholds, accountless records, deferred tokens and visit states. Migration 20 adds temporary password expiry, the booking account, retained no-show reservations and emergency-leave support for the new statuses. Both were already applied on the handoff workstation by the end of Day 23. No data import or password provisioning is needed. See the [verification report](docs/day-23/REPORT.md).
+
+### Day 22.1 hospital eligibility
+
+Apply [18_local_hospital_eligibility.sql](database/migrations/18_local_hospital_eligibility.sql) after 17 before starting the new backend. The transaction defines the `association_hospitals` view and updates `operational_doctors` to use it. This schema change never approves a hospital or modifies a stored record. Previously provisioned doctor listings without an application retain the original legacy rule on active, unclassified hospitals. That rule cannot authorize a new application.
+
+The [separate local utility](verification/local-demo-hospitals.ps1) is exclusively for the original Windows development checkout, its pinned PostgreSQL cluster and the existing Day 18 dataset. It is outside the Spring artifact, launcher and migration chain. Never include local demo data or its credentials in production backups or releases. The schema migration and the development import both support replay.
+
+From the original checkout with its existing private local database environment, make a private backup first. Run the SQL migration with the local PostgreSQL administrator. The last two lines apply only to the original local development database with the Day 18 fixtures.
+
+```powershell
+& 'C:\Program Files\PostgreSQL\17\bin\psql.exe' -X -h 127.0.0.1 -U postgres -d mediqueue_db -v ON_ERROR_STOP=1 -f database/migrations/18_local_hospital_eligibility.sql
+$env:SPRING_PROFILES_ACTIVE='local,accounts'
+.\verification\local-demo-hospitals.ps1 -Reconcile
+```
+
+The [fixture importer](verification/LocalDemoHospitals.java) verifies the original identities, reserved addresses, disabled passwords, unmodified application state and existing doctors. It imports simulated email confirmation, approval metadata, three available departments and clearly marked placeholder documents for each original demo hospital. It records the synthetic source in status history and audit logs. Already classified rows are skipped, including suspended or rejected hospitals. It never resets credentials or creates doctors or hospitals. Restore a consistent private backup for a rollback. Keep the per-user Windows DPAPI credential files under `%LOCALAPPDATA%\MADEASI-LocalDemo` private and separate from the repository.
+
+### Day 22 prescription versions
+
+Use [17_local_prescriptions.sql](database/migrations/17_local_prescriptions.sql) after migration 16 on the existing local PostgreSQL 17 database. Back up the database privately, pause writes and apply from the project root.
+
+```powershell
+& 'C:\Program Files\PostgreSQL\17\bin\psql.exe' -X -h 127.0.0.1 -U postgres -d mediqueue_db -v ON_ERROR_STOP=1 -f database/migrations/17_local_prescriptions.sql
+```
+
+The transactional migration adds `prescription_versions` with foreign keys to consultation sessions and author accounts. Each version stores a structured JSONB snapshot of the visit identity, instructions and ordered medicine entries. Per-visit version numbers are unique. A partial unique index permits at most one ISSUED row per consultation. PostgreSQL prevents changes to document content, author, issue time and version. Only a reasoned retirement with the original author can change the status. The existing privileged deletion audit trigger is reused.
+
+The optional DRAFT is part of the existing revision-controlled consultation JSON. The final health record references version 1. Ownership and facility associations follow the existing consultation and appointment keys. The migration creates no clinical seed data. Preserve sessions, versions, health records, accounts and audit history together during recovery. Restore a consistent backup and compatible code if necessary. Dropping this table would lose prescriptions and retirement evidence.
+
 ### Day 21 consultation records
 
 Apply [16_local_consultations.sql](database/migrations/16_local_consultations.sql) after migration 15 on the original local PostgreSQL 17 database. Back up the database privately and pause writes during the migration.

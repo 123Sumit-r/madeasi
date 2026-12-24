@@ -1,0 +1,489 @@
+package com.mediqueue.service;
+
+import com.mediqueue.entity.Appointment;
+import com.mediqueue.entity.Patient;
+import com.mediqueue.entity.enums.*;
+import com.mediqueue.exception.InvalidOperationException;
+import com.mediqueue.repository.AppointmentRepository;
+import com.mediqueue.repository.PatientRepository;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import java.time.*;
+import java.util.*;
+import org.springframework.context.annotation.Profile;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import static com.mediqueue.dto.DoctorSchedule.ZONE;
+import static com.mediqueue.entity.enums.AppointmentStatus.*;
+
+@Service
+@Profile("local & !beta")
+@Transactional
+public class Reception {
+    private final JdbcTemplate db;
+    private final DoctorCalendar calendar;
+    private final AppointmentRepository visits;
+    private final PatientRepository patients;
+    private final AppointmentService bookings;
+    private final HospitalOperationsService operations;
+    private final LiveUpdates live;
+    private final Prescriptions prescriptions;
+
+    public Reception(JdbcTemplate db, DoctorCalendar calendar, AppointmentRepository visits,
+                     PatientRepository patients, AppointmentService bookings, HospitalOperationsService operations,
+                     LiveUpdates live, Prescriptions prescriptions) {
+        this.prescriptions=prescriptions;
+        this.db=db;
+        this.calendar=calendar;
+        this.visits=visits;
+        this.patients=patients;
+        this.bookings=bookings;
+        this.operations=operations;
+        this.live=live;
+    }
+
+    public record Identity(@NotBlank @Size(min=2,max=150) String name, @NotNull @PastOrPresent LocalDate dob,
+                           @NotNull Gender gender) {}
+    public record Family(@Valid Identity patient, long hospitalId, long doctorId, @NotNull LocalDate date,
+                         @NotNull LocalTime slot, @NotNull AppointmentType type, @Size(max=2000) String complaint,
+                         Long patientId, @Size(max=40) String healthId, @Size(max=40) String relationship,
+                         @Size(max=20) String contact, @Size(max=100) List<@NotNull Long> distinctFrom) {}
+    public record Member(long id,String name,LocalDate dob,String healthId,String relationship,boolean verified) {}
+    public record ReviewIdentity(@NotBlank @Size(max=150) String name, @NotNull LocalDate dob,
+                                 @NotBlank @Size(max=20) String phone) {}
+    public record Lookup(long id,@NotBlank @Size(max=20) String phone) {}
+    public record Arrival(@NotNull @Valid Lookup booking, long patientId, @AssertTrue boolean verified,
+                          @Size(max=500) String review) {}
+    public record Search(@NotBlank @Size(max=40) String healthId,@NotBlank @Size(max=20) String phone) {}
+    public record WalkIn(long doctorId, @NotNull LocalTime slot, @NotNull AppointmentType type,
+                         @NotBlank @Size(max=20) String phone, @Valid Identity patient,
+                         @Size(max=40) String healthId, Long patientId, @AssertTrue boolean verified,
+                         @Size(max=100) List<@NotNull Long> distinctFrom) {}
+    public record Staff(long user,long hospital,String name) {}
+    public record Ticket(long id,String token,String healthId,AppointmentStatus status) {}
+    public record Match(long id,String name,LocalDate dob,String healthId) {}
+    private static LocalDate today() { return LocalDate.now(ZONE); }
+    private static InvalidOperationException invalid(String message) { return new InvalidOperationException(message); }
+
+    private Staff staff(String email) {
+        return db.query("""
+            select u.id,h.id,h.name from hospital_receptionists r join users u on u.id=r.user_id
+            join hospitals h on h.id=r.hospital_id
+            where lower(u.email)=lower(?) and u.role='RECEPTIONIST' and u.is_active and h.is_active
+            and not r.must_change_password for share of u,r,h
+            """,(r,i)->new Staff(r.getLong(1),r.getLong(2),r.getString(3)),email)
+            .stream().findFirst().orElseThrow(()->new AccessDeniedException("Reception access unavailable."));
+    }
+
+    private static String digits(String value) {
+        String number=value.replaceAll("[ +()-]","");
+        if(!number.matches("[0-9]{7,15}")) throw invalid("Check the contact number.");
+        return number;
+    }
+
+    private void audit(long actor,long id,String table,String action,String event) {
+        db.update("""
+            insert into audit_logs(actor_user_id,target_table,target_record_id,action,details_json)
+            values(?,?,?,?,jsonb_build_object('event',cast(? as text)))
+            """,actor,table,id,action,event);
+    }
+
+    private Patient register(long hospital,Identity details,String phone) {
+        if(details.name.strip().length()<2) throw invalid("Enter the patient's full name.");
+        var p=new Patient();
+        p.setHasAccount(false);
+        p.setRegisteredHospitalId(hospital);
+        p.setContactPhone(digits(phone));
+        p.setFullName(details.name.strip());
+        p.setDateOfBirth(details.dob);
+        p.setGender(details.gender);
+        p.setMadeasiHealthId("MQ-"+UUID.randomUUID().toString().replace("-","").substring(0,20));
+        p.setHospitalPatientId(p.getMadeasiHealthId());
+        return patients.save(p);
+    }
+
+    private List<Member> members(long owner) {
+        return db.query("""
+            select p.id,p.full_name,p.date_of_birth,p.madeasi_health_id,
+                (array_agg(a.family_relationship order by a.id desc))[1],
+                bool_or(a.checked_in_by_user_id is not null)
+            from appointments a join patients p on p.id=a.patient_id
+            where a.booked_by_user_id=? and p.user_id is null and not p.has_account
+            group by p.id order by p.full_name,p.id
+            """,(r,i)->new Member(r.getLong(1),r.getString(2),r.getObject(3,LocalDate.class),
+                r.getString(4),r.getString(5),r.getBoolean(6)),owner);
+    }
+
+    public List<Member> familyMembers(String email) {
+        long user=db.queryForObject("""
+            select id from users where lower(email)=lower(?) and is_active and role='PATIENT'
+            and email_verified_at is not null
+            """,Long.class,email);
+        return members(user);
+    }
+
+    // Confirmation must refer to the exact current set, including matches created by a parallel request.
+    private void reviewed(long actor,List<Long> candidates,List<Long> excluded) {
+        if(candidates.isEmpty() && (excluded==null || excluded.isEmpty())) return;
+        if(excluded==null || !new HashSet<>(candidates).equals(new HashSet<>(excluded)))
+            throw invalid("Possible duplicate. Review matching records before adding a different person.");
+        for(long id:candidates) audit(actor,id,"patients","VIEW","Identity reviewed as a different person");
+    }
+
+    // Only appointment access follows the booking account. Chart access follows the actual patient.
+    public long family(String email,Family request) {
+        var owner=db.queryForMap("""
+            select id,phone from users where lower(email)=lower(?) and role='PATIENT'
+            and email_verified_at is not null and is_active for update
+            """,email);
+        long user=(Long)owner.get("id");
+        var profiles=members(user);
+        long patient;
+        boolean existing=request.patientId!=null;
+        String relation=request.relationship==null?null:request.relationship.strip();
+        if(existing) {
+            if(request.patient!=null || request.contact!=null) throw invalid("Select one existing family member.");
+            var member=profiles.stream().filter(m->Objects.equals(m.id,request.patientId)
+                && m.healthId.equals(request.healthId)).findFirst()
+                .orElseThrow(()->new AccessDeniedException("Family profile unavailable."));
+            patient=member.id;
+            relation=member.relationship;
+            audit(user,patient,"patients","VIEW","Authorized family profile selected");
+        } else {
+            if(request.patient==null || request.healthId!=null)
+                throw invalid("Choose an authorized profile or enter new patient details.");
+            var matches=profiles.stream().filter(m->m.dob.equals(request.patient.dob)
+                && m.name.strip().equalsIgnoreCase(request.patient.name.strip())).map(Member::id).toList();
+            reviewed(user,matches,request.distinctFrom);
+            String phone=request.contact==null || request.contact.isBlank()?(String)owner.get("phone"):request.contact;
+            patient=register(request.hospitalId,request.patient,phone).getId();
+            audit(user,patient,"patients","CREATE","New family profile");
+        }
+        var a=new Appointment();
+        a.setBookedByUserId(user);
+        a.setVisitType(existing?PatientVisitType.EXISTING_PATIENT:PatientVisitType.NEW_PATIENT);
+        a.setAppointmentDate(request.date);
+        a.setSlotTime(request.slot);
+        a.setAppointmentType(request.type);
+        a.setIsEmergencyPriority(request.type==AppointmentType.EMERGENCY_PRIORITY);
+        a.setChiefComplaint(request.complaint);
+        var saved=bookings.createAppointment(a,patient,request.doctorId,request.hospitalId);
+        if(relation!=null && !relation.isBlank())
+            db.update("update appointments set family_relationship=? where id=?",relation,saved.getId());
+        audit(user,saved.getId(),"appointments","CREATE","Family appointment booked");
+        return saved.getId();
+    }
+
+    public Map<String,Object> dashboard(String email) {
+        var s=staff(email);
+        var day=today();
+        var doctors=db.queryForList("""
+            select d.id,d.full_name as name,d.department,coalesce(p.queue_paused_on=?,false) paused
+            from operational_doctors o join doctors d on d.id=o.id
+            left join doctor_profile_details p on p.doctor_id=d.id
+            where d.hospital_id=? and d.is_available order by d.full_name
+            """,day,s.hospital);
+        var rows=db.queryForList("""
+            select a.id,d.full_name doctor,a.doctor_id,a.slot_time,a.booking_source,a.visit_type,
+                a.checked_in_at,a.visit_completed_at,a.status,a.queue_token,a.is_late_arrival,
+                case when a.checked_in_at is not null then p.full_name end as patient,
+                p.user_id is null as accountless, v.version as rx_version, receipt.version_id is not null as handed,
+                coalesce(cs.expires_at>now() and cs.revoked_at is null,false) as shared
+            from appointments a join doctors d on d.id=a.doctor_id join patients p on p.id=a.patient_id
+            left join consultation_sessions cs on cs.appointment_id=a.id
+            left join prescription_versions v on v.appointment_id=a.id and v.status='ISSUED'
+                and a.status='CONSULTATION_COMPLETED' and p.user_id is null
+            left join prescription_handoffs receipt on receipt.version_id=v.id
+            where a.hospital_id=? and (a.appointment_date=? or a.status in ('IN_CONSULTATION','CONSULTATION_COMPLETED'))
+            order by d.full_name,a.priority_level,a.token_number,a.slot_time,a.id
+            """,s.hospital,day);
+        return Map.of("hospital",s.name,"date",day,"policy",operations.getPolicy(s.hospital),"doctors",doctors,"visits",rows);
+    }
+
+    private void listing(Staff s,long doctor) {
+        if(db.queryForList("select id from operational_doctors where hospital_id=? and id=?",Long.class,s.hospital,doctor).isEmpty())
+            throw invalid("Choose a doctor at this hospital.");
+    }
+
+    public Map<String,Object> slots(String email,long doctor) {
+        var s=staff(email);
+        listing(s,doctor);
+        return Map.of("times",bookings.getAvailableSlots(s.hospital,doctor,today()),"types",calendar.read(doctor).types());
+    }
+
+    private void available(Staff s,long doctor) {
+        listing(s,doctor);
+        if(!calendar.lockDoctor(doctor) || calendar.queuePaused(doctor,today()))
+            throw invalid("This doctor is unavailable or the queue is paused.");
+        calendar.requireListed(doctor);
+        var schedule=DoctorCalendar.effective(calendar.read(doctor),calendar.closures(doctor,today()));
+        var hours=schedule.hours(today());
+        if(hours==null || !hours.end().isAfter(LocalTime.now(ZONE)))
+            throw invalid("No remaining clinic hours today.");
+    }
+
+    public Map<String,Object> verify(String email,Lookup lookup) {
+        return verify(staff(email),lookup);
+    }
+
+    private Map<String,Object> verify(Staff s,Lookup lookup) {
+        var found=db.queryForList("""
+            select a.id,a.patient_id,p.full_name,to_char(p.date_of_birth,'YYYY-MM-DD') as date_of_birth,
+                to_char(a.appointment_date,'YYYY-MM-DD') as appointment_date,a.slot_time,d.full_name doctor,
+                a.booked_by_user_id is not null as family,a.status,a.checked_in_at
+            from appointments a join patients p on p.id=a.patient_id join doctors d on d.id=a.doctor_id
+            join users u on u.id=coalesce(a.booked_by_user_id,p.user_id)
+            where a.hospital_id=? and a.id=? and a.booking_source='ONLINE'
+            and regexp_replace(u.phone,'[^0-9]','','g')=?
+            """,s.hospital,lookup.id,digits(lookup.phone));
+        if(found.size()!=1) throw invalid("No matching online appointment at this hospital.");
+        audit(s.user,lookup.id,"appointments","VIEW","Online booking checked");
+        return found.getFirst();
+    }
+
+    public List<Match> candidates(String email,ReviewIdentity identity) {
+        return candidates(staff(email),identity);
+    }
+
+    // Only records already known to this hospital can be surfaced by demographics.
+    // Other verified online records require the exact Health ID + contact lookup.
+    private List<Match> candidates(Staff s,ReviewIdentity identity) {
+        var results=db.query("""
+            select p.id,p.full_name,p.date_of_birth,p.madeasi_health_id
+            from patients p left join users u on u.id=p.user_id
+            where lower(btrim(p.full_name))=lower(btrim(?)) and p.date_of_birth=?
+            and regexp_replace(coalesce(u.phone,p.contact_phone),'[^0-9]','','g')=?
+            and (p.user_id is null or (u.role='PATIENT' and u.email_verified_at is not null and u.is_active))
+            and exists(select from appointments a where a.patient_id=p.id and a.hospital_id=?
+                and a.checked_in_by_user_id is not null) order by p.id
+            """,(r,i)->new Match(r.getLong(1),r.getString(2),r.getObject(3,LocalDate.class),r.getString(4)),
+            identity.name.strip(),identity.dob,digits(identity.phone),s.hospital);
+        for(var match:results) audit(s.user,match.id,"patients","VIEW","Potential duplicate reviewed at this hospital");
+        return results;
+    }
+
+    public Match identify(String email,Search search) {
+        return identify(staff(email),search);
+    }
+
+    private Match identify(Staff s,Search search) {
+        var matches=db.query("""
+            select p.id,p.full_name,p.date_of_birth,p.madeasi_health_id
+            from patients p left join users u on u.id=p.user_id
+            where p.madeasi_health_id=? and regexp_replace(coalesce(u.phone,p.contact_phone),'[^0-9]','','g')=?
+            and ((u.role='PATIENT' and u.email_verified_at is not null and u.is_active)
+                or (p.user_id is null and not p.has_account and exists
+                    (select from appointments a where a.patient_id=p.id and a.hospital_id=? and a.checked_in_by_user_id is not null)))
+            """,(r,i)->new Match(r.getLong(1),r.getString(2),r.getObject(3,LocalDate.class),r.getString(4)),
+            search.healthId.strip(),digits(search.phone),s.hospital);
+        if(matches.size()!=1) throw invalid("No verified match. Check the Health ID and contact number.");
+        var match=matches.getFirst();
+        audit(s.user,match.id,"patients","VIEW","Health ID and contact matched");
+        return match;
+    }
+
+    private Appointment locked(Staff s,long id) {
+        if(db.queryForList("select id from appointments where id=? and hospital_id=?",Long.class,id,s.hospital).isEmpty())
+            throw invalid("Visit unavailable.");
+        calendar.lockVisit(id);
+        return visits.findByIdAndHospitalId(id,s.hospital).orElseThrow(()->invalid("Visit unavailable."));
+    }
+
+    private Ticket save(Staff s,Appointment a,AppointmentStatus status) {
+        a.setStatus(status);
+        visits.saveAndFlush(a);
+        audit(s.user,a.getId(),"appointments","UPDATE",status.name()+(a.getIsLateArrival()?" · late arrival":""));
+        live.appointment(a,null,status==NO_SHOW);
+        return new Ticket(a.getId(),a.getQueueToken(),a.getPatient().getMadeasiHealthId(),status);
+    }
+
+    private static boolean pending(Appointment a) {
+        return a.getCheckedInAt()==null && Set.of(CONFIRMED,BOOKED,WAITING).contains(a.getStatus());
+    }
+
+    public Ticket arrive(String email,Arrival request) {
+        var s=staff(email);
+        var a=locked(s,request.booking.id);
+        verify(s,request.booking);
+        if(!request.verified || !a.getPatient().getId().equals(request.patientId) || !pending(a)
+                || !a.getAppointmentDate().equals(today())) throw invalid("Verify today's pending appointment and patient.");
+        long doctor=a.getDoctor().getId();
+        available(s,doctor);
+        var policy=operations.getPolicy(s.hospital);
+        var grace=policy.lateArrivalGraceMins();
+        var due=a.getSlotTime()==null?null:today().atTime(a.getSlotTime());
+        var now=LocalDateTime.now(ZONE);
+        boolean late=due!=null && now.isAfter(due.plusMinutes(grace==null?0:grace));
+        if(late && grace!=null && !policy.allowLateCheckIn()) throw invalid("Hospital policy requires rescheduling.");
+        if(late || due==null) {
+            if(request.review==null || request.review.isBlank()) throw invalid("Record your review and confirm doctor availability.");
+            a.setLateAdjustmentNote(request.review.strip());
+            a.setIsLateArrival(late);
+        }
+        if(a.getTokenNumber()==null) {
+            int next=db.queryForObject("""
+                select coalesce(max(token_number),0)+1 from appointments
+                where hospital_id=? and doctor_id=? and appointment_date=?
+                """,Integer.class,s.hospital,doctor,today());
+            a.setTokenNumber(next);
+        }
+        a.setQueueToken(String.format(Locale.ROOT,"T-%03d",a.getTokenNumber()));
+        a.setCheckedInByUserId(s.user);
+        a.setCheckedInAt(OffsetDateTime.now());
+        return save(s,a,WAITING);
+    }
+
+    public Ticket walkIn(String email,WalkIn request) {
+        var s=staff(email);
+        available(s,request.doctorId);
+        if(!request.verified) throw invalid("Verify the patient's identity first.");
+        boolean existing=request.healthId!=null && !request.healthId.isBlank();
+        long patient;
+        if(existing) {
+            var match=identify(s,new Search(request.healthId,request.phone));
+            if(!Objects.equals(match.id,request.patientId) || request.patient!=null) throw invalid("Verify this patient again.");
+            patient=match.id;
+        } else {
+            if(request.patient==null || request.patientId!=null) throw invalid("Enter the new patient's details.");
+            // Serialize new registrations even when two desks picked different doctors.
+            db.queryForList("select pg_advisory_xact_lock(hashtextextended(?,?))",digits(request.phone),s.hospital);
+            var check=new ReviewIdentity(request.patient.name,request.patient.dob,request.phone);
+            reviewed(s.user,candidates(s,check).stream().map(Match::id).toList(),request.distinctFrom);
+            patient=register(s.hospital,request.patient,request.phone).getId();
+            audit(s.user,patient,"patients","CREATE","Registered walk-in");
+        }
+        var a=new Appointment();
+        a.setBookingSource(BookingSource.WALK_IN);
+        a.setVisitType(existing?PatientVisitType.EXISTING_PATIENT:PatientVisitType.NEW_PATIENT);
+        a.setAppointmentDate(today());
+        a.setSlotTime(request.slot);
+        a.setAppointmentType(request.type);
+        a.setCheckedInAt(OffsetDateTime.now());
+        a.setCheckedInByUserId(s.user);
+        return save(s,bookings.createAppointment(a,patient,request.doctorId,s.hospital),WAITING);
+    }
+
+    public Ticket next(String email,long doctor) {
+        var s=staff(email);
+        available(s,doctor);
+        if(!db.queryForList("""
+            select a.id from appointments a join doctors d on d.id=a.doctor_id
+            where d.user_id=(select user_id from doctors where id=?)
+            and a.status in ('CALLED','IN_CONSULTATION','CONSULTATION_COMPLETED')
+            """,Long.class,doctor).isEmpty()) throw invalid("Finish the current visit before calling another patient.");
+        long id=db.queryForList("""
+            select id from appointments where hospital_id=? and doctor_id=? and appointment_date=?
+            and status='WAITING' and checked_in_at is not null and queue_token is not null
+            order by priority_level,token_number limit 1 for update
+            """,Long.class,s.hospital,doctor,today()).stream().findFirst().orElseThrow(()->invalid("No patients waiting."));
+        var a=visits.findById(id).orElseThrow();
+        a.setCalledAt(OffsetDateTime.now());
+        return save(s,a,CALLED);
+    }
+
+    public boolean setQueuePaused(String email,long doctor,boolean paused) {
+        var s=staff(email);
+        listing(s,doctor);
+        calendar.lockDoctor(doctor);
+        if (paused) {
+            db.update("""
+                insert into doctor_profile_details(doctor_id,queue_paused_on) values(?,?)
+                on conflict (doctor_id) do update set queue_paused_on=excluded.queue_paused_on
+                """,doctor,today());
+        } else {
+            db.update("update doctor_profile_details set queue_paused_on=null where doctor_id=? and queue_paused_on=?",
+                    doctor,today());
+        }
+        audit(s.user,doctor,"doctors","UPDATE",paused?"Reception paused queue":"Reception resumed queue");
+        live.doctor(doctor,today(),false);
+        return paused;
+    }
+
+    public record VerifyPatient(@NotBlank @Size(max=32) String healthId, @AssertTrue boolean verified) {}
+    public enum Output { PRINT, DOWNLOAD }
+
+    private Appointment offlineVisit(Staff s,long id,VerifyPatient check) {
+        var a=locked(s,id);
+        var person=a.getPatient();
+        if(!check.verified || person.getUser()!=null || !Boolean.FALSE.equals(person.getHasAccount())
+                || a.getCheckedInByUserId()==null || !person.getMadeasiHealthId().equals(check.healthId.strip()))
+            throw new AccessDeniedException("Check the patient and visit.");
+        return a;
+    }
+
+    // The receptionist records the attending patient's explicit decision. The booking user
+    // never becomes the consent principal. Only this hospital's finalized summaries are shared.
+    public void localConsent(String email,long id,VerifyPatient check,boolean grant) {
+        var s=staff(email);
+        var a=offlineVisit(s,id,check);
+        if(a.getStatus()!=IN_CONSULTATION) throw invalid("No active consultation.");
+        int changed=grant?db.update("""
+            update consultation_sessions set granted_at=now(),expires_at=now()+interval '1 hour',revoked_at=null
+            where appointment_id=? and record_id is null
+            and (expires_at is null or expires_at<=now() or revoked_at is not null)
+            """,id):db.update("""
+            update consultation_sessions set revoked_at=now() where appointment_id=? and record_id is null
+            and revoked_at is null and granted_at is not null
+            """,id);
+        if(changed!=1) throw invalid("Access has changed. Refresh this visit.");
+        audit(s.user,id,"appointments",grant?"CONSENT_GRANTED":"CONSENT_REVOKED","In-person decision for this hospital");
+        live.appointment(a,null,false);
+    }
+
+    private Prescriptions.Version handoffVersion(Staff s,Appointment a,int version) {
+        var rx=prescriptions.forHandoff(s.hospital,a.getId(),version);
+        if(!rx.document().visit().healthId().equals(a.getPatient().getMadeasiHealthId()))
+            throw new AccessDeniedException("Prescription identity mismatch.");
+        return rx;
+    }
+
+    public byte[] export(String email,long id,int version,VerifyPatient check,Output output) {
+        var s=staff(email);
+        var a=offlineVisit(s,id,check);
+        var rx=handoffVersion(s,a,version);
+        var pdf=PrescriptionPdf.render(rx);
+        audit(s.user,rx.id(),"prescription_versions","EXPORT","Reception "+output.name()+" requested for visit "+id);
+        return pdf;
+    }
+
+    public void handoff(String email,long id,int version,VerifyPatient check) {
+        var s=staff(email);
+        var a=offlineVisit(s,id,check);
+        var rx=handoffVersion(s,a,version);
+        if(db.update("""
+            insert into prescription_handoffs(version_id,handed_by)
+            select ?,? where exists(select from audit_logs where target_table='prescription_versions'
+                and target_record_id=? and actor_user_id=? and action='EXPORT')
+            on conflict do nothing
+            """,rx.id(),s.user,rx.id(),s.user)!=1) throw invalid("Open the current prescription before confirming handoff.");
+        audit(s.user,rx.id(),"prescription_versions","UPDATE","Prescription handed to patient for visit "+id);
+        live.appointment(a,null,false);
+    }
+
+    public Ticket depart(String email,long id) {
+        var s=staff(email);
+        var a=locked(s,id);
+        if(a.getStatus()!=CONSULTATION_COMPLETED) throw invalid("The doctor must complete the consultation first.");
+        a.setVisitCompletedAt(OffsetDateTime.now());
+        a.setCompletedAt(a.getVisitCompletedAt());
+        a.setVisitCompletedByUserId(s.user);
+        return save(s,a,VISIT_COMPLETED);
+    }
+
+    public Ticket absent(String email,long id,String reason) {
+        var s=staff(email);
+        var a=locked(s,id);
+        if(!pending(a) && a.getStatus()!=CALLED) throw invalid("Only absent or unanswered visits can be marked no-show.");
+        var policy=operations.getPolicy(s.hospital);
+        var cutoff=policy.noShowCutoffMins();
+        var due=a.getAppointmentDate().atTime(a.getSlotTime()==null?LocalTime.MIN:a.getSlotTime());
+        if(LocalDateTime.now(ZONE).isBefore(due.plusMinutes(cutoff==null?0:cutoff)))
+            throw invalid("The scheduled time or configured cutoff has not been reached.");
+        if(reason==null || reason.isBlank() || reason.length()>500) throw invalid("Record the manual no-show review.");
+        a.setLateAdjustmentNote(reason.strip());
+        a.setHoldNoShowSlot(!policy.releaseNoShowSlot());
+        return save(s,a,NO_SHOW);
+    }
+}

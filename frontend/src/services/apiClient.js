@@ -75,7 +75,7 @@ export async function apiRequest(path, options = {}) {
     throw new ApiError('Sign in to continue.', 401)
   }
   const headers = {
-    Accept: 'application/json',
+    Accept: options.download ? '*/*' : 'application/json',
   }
 
   const multipart = typeof FormData !== 'undefined' && body instanceof FormData

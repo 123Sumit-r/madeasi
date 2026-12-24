@@ -28,13 +28,15 @@ public class Consultations {
     private final AppointmentService appointments;
     private final HealthRecordService records;
     private final NotificationService notifications;
+    private final Prescriptions prescriptions;
     private final LiveUpdates live;
     private final JsonMapper json;
     private final TransactionTemplate independent;
 
     public Consultations(JdbcTemplate db,DoctorScope scope,DoctorCalendar calendar,AppointmentService appointments,
                          HealthRecordService records,NotificationService notifications,LiveUpdates live,
-                         JsonMapper json,PlatformTransactionManager manager) {
+                         JsonMapper json,PlatformTransactionManager manager,Prescriptions prescriptions) {
+        this.prescriptions=prescriptions;
         this.db=db;
         this.scope=scope;
         this.calendar=calendar;
@@ -97,6 +99,7 @@ public class Consultations {
     }
 
     private void notice(long recipient,long id,String event,String text) {
+        if(recipient==0) return; // No account for a walk-in or dependent
         var n=new Notification();
         n.setChannel(NotificationChannel.IN_APP);
         n.setStatus(NotificationStatus.DELIVERED);
@@ -107,12 +110,27 @@ public class Consultations {
         notifications.createNotification(n,recipient,id);
     }
 
+    public Map<String,Object> current(String email) {
+        long actor=user(email,"DOCTOR");
+        var listing=scope.selected(actor);
+        if (listing.isEmpty()) return Map.of("active",false);
+        var rows=db.queryForList("""
+            select a.id,a.status from appointments a
+            where a.doctor_id=? and (a.status='IN_CONSULTATION' or (a.status='CALLED' and a.appointment_date=?))
+            order by case when a.status='IN_CONSULTATION' then 0 else 1 end, a.called_at desc nulls last, a.id desc
+            limit 1
+            """,listing.get().getId(),today());
+        if (rows.isEmpty()) return Map.of("active",false);
+        var row=rows.getFirst();
+        return Map.of("active",true,"appointmentId",row.get("id"),"status",row.get("status"));
+    }
+
     public void start(String email,long id) {
         long actor=user(email,"DOCTOR");
         var v=visit(id,actor,true);
         if (!v.status.equals("IN_CONSULTATION")) {
-            if (!v.day.equals(today()) || !Set.of("BOOKED","WAITING").contains(v.status))
-                throw invalid("Start a booked or waiting appointment on its scheduled day.");
+            if (!v.day.equals(today()) || !v.status.equals("CALLED"))
+                throw invalid("Reception must call this patient first.");
             if (!db.queryForList("""
                 select a.id from appointments a join doctors d on a.doctor_id=d.id
                 where d.user_id=? and a.status='IN_CONSULTATION'
@@ -134,10 +152,12 @@ public class Consultations {
     public Map<String,Object> chart(String email,long id) {
         var v=active(email,id);
         var result=db.queryForMap("""
-            select p.full_name,p.madeasi_health_id,p.gender,extract(year from age(?,p.date_of_birth))::int as age,
+            select p.full_name,p.madeasi_health_id,p.hospital_patient_id,p.gender,
+                   extract(year from age(?,p.date_of_birth))::int as age,
                    p.blood_group,p.allergies_summary,p.chronic_conditions,x.current_medications,
                    x.previous_surgeries,x.family_history,a.chief_complaint,a.appointment_date,a.slot_time,
-                   a.appointment_type,a.token_number,h.name as hospital,s.revision,s.draft::text as content,
+                   a.appointment_type,a.booking_source,a.visit_type,a.token_number,a.queue_token,
+                   h.name as hospital,s.revision,s.draft::text as content,
                    s.expires_at,s.updated_at,
             """+ACCESS+"""
             from consultation_sessions s join appointments a on a.id=s.appointment_id
@@ -146,6 +166,8 @@ public class Consultations {
             """,today(),id);
         var content=(String)result.remove("content");
         if (content!=null) result.put("draft",json.readValue(content,ClinicalNote.class));
+        result.put("accountless",v.patientUser==0);
+        result.put("prescriber",prescriptions.context(id));
         audit(v.doctorUser,v.patient,id,"VIEW","Consultation and self-reported profile");
         return result;
     }
@@ -164,6 +186,7 @@ public class Consultations {
 
     public void request(String email,long id) {
         var v=active(email,id);
+        if(v.patientUser==0) throw invalid("No linked patient account is available for consent.");
         if (db.update("""
             update consultation_sessions set requested_at=now() where appointment_id=?
             and requested_at is null and granted_at is null and revoked_at is null
@@ -206,7 +229,7 @@ public class Consultations {
                    x.previous_surgeries,x.family_history,x.current_medications
             from patients p left join patient_profile_details x on x.patient_id=p.id where p.id=?
             """,patient);
-        return Map.of("access",access,"profile",profile,"records",timeline(actor,patient,null));
+        return Map.of("access",access,"profile",profile,"records",timeline(actor,patient,null,null));
     }
 
     // A queue event can arrive while a completed chart is being unmounted.
@@ -222,12 +245,12 @@ public class Consultations {
         var v=active(email,id);
         if (db.queryForList("select appointment_id from consultation_sessions s where appointment_id=? and "+GRANTED,
                 Long.class,id).isEmpty()) throw denied(v.doctorUser,id);
-        return timeline(v.doctorUser,v.patient,id);
+        return timeline(v.doctorUser,v.patient,id,v.patientUser==0 ? v.hospital : null);
     }
 
     // Explicit patient-facing projection for both readers. Private clinical_notes,
     // unfinished drafts, legacy confidential records and unrelated reports stay out.
-    private List<Map<String,Object>> timeline(long actor,long patient,Long visit) {
+    private List<Map<String,Object>> timeline(long actor,long patient,Long visit,Long hospital) {
         var rows=db.queryForList("""
             select r.id,r.appointment_id,r.visit_date,(r.visit_date at time zone 'Asia/Kolkata')::date as day,
                 coalesce(s.summary->>'hospital',h.name) as hospital,
@@ -241,17 +264,18 @@ public class Consultations {
             from health_records r join doctors d on d.id=r.doctor_id join hospitals h on h.id=r.hospital_id
             left join consultation_sessions s on s.record_id=r.id and s.appointment_id=r.appointment_id
             left join appointments a on a.id=r.appointment_id
-            where r.patient_id=? and r.is_confidential=false and (r.appointment_id is null or
-             (a.status='COMPLETED' and a.patient_id=r.patient_id and a.hospital_id=r.hospital_id and a.doctor_id=r.doctor_id))
+            where r.patient_id=? and (?::bigint is null or r.hospital_id=?) and r.is_confidential=false and (r.appointment_id is null or
+             (a.status in ('COMPLETED','CONSULTATION_COMPLETED','VISIT_COMPLETED') and a.patient_id=r.patient_id and a.hospital_id=r.hospital_id and a.doctor_id=r.doctor_id))
             order by r.visit_date desc,r.id desc
-            """,patient);
+            """,patient,hospital,hospital);
         for (var row:rows) {
             for (String field:List.of("details","measurements","amendments")) {
                 String value=(String)row.get(field);
                 if (value!=null) row.put(field,json.readTree(value));
             }
         }
-        audit(actor,patient,visit==null?patient:visit,"VIEW",visit==null?"Own history and profile":"Shared history");
+        prescriptions.attach(rows);
+        audit(actor,patient,visit==null?patient:visit,"VIEW",visit==null?"Own history, profile and prescriptions":"Shared summaries and prescriptions");
         return rows;
     }
 
@@ -271,6 +295,7 @@ public class Consultations {
         record.setClinicalNotes(note.privateNotes());
         record.setVitalsJson(note.vitals());
         record.setFollowUpDate(note.followUpDate());
+        if (note.prescription()!=null) record.setPrescriptionJson(Map.of("reference","RX-"+id,"version",1));
         var saved=records.createHealthRecord(record,v.patient,v.doctor,v.hospital,id);
         var summary=note.summary();
         summary.put("doctor",v.author);
@@ -281,17 +306,55 @@ public class Consultations {
                 revision=revision+1 where appointment_id=? and revision=? and record_id is null
             """,json.writeValueAsString(summary),saved.getId(),id,revision)!=1)
             throw invalid("This visit has changed.");
-        appointments.updateAppointmentStatus(id,AppointmentStatus.COMPLETED);
+        if (note.prescription()!=null) {
+            prescriptions.issue(v.doctorUser,id,note);
+            audit(v.doctorUser,v.patient,id,"CREATE","Prescription issued");
+            notice(v.patientUser,id,"RX_ISSUED","A new prescription is available in My Prescriptions.");
+        }
+        appointments.updateAppointmentStatus(id,AppointmentStatus.CONSULTATION_COMPLETED);
+        for(long staff:db.queryForList("""
+            select r.user_id from hospital_receptionists r join users u on u.id=r.user_id
+            where r.hospital_id=? and u.is_active and u.role='RECEPTIONIST'
+            """,Long.class,v.hospital))
+            notice(staff,id,"CONSULTATION_COMPLETED","Consultation #"+id+" finished. Confirm departure at reception.");
         audit(v.doctorUser,v.patient,id,"CREATE","Consultation finalized");
         notice(v.patientUser,id,"VISIT_COMPLETED","Consultation completed. Your summary is available in Medical History.");
         if (note.followUpDate()!=null || note.followUp()!=null && !note.followUp().isBlank())
             notice(v.patientUser,id,"VISIT_FOLLOW_UP","Review the next steps in your visit summary.");
     }
 
+    public Map<String,Object> prescriptionStatus(String email,long id) {
+        long actor=user(email,"DOCTOR");
+        var v=visit(id,actor,true);
+        if (!Set.of("COMPLETED","CONSULTATION_COMPLETED","VISIT_COMPLETED").contains(v.status)) throw invalid("This consultation is not finalized.");
+        return prescriptions.status(actor,id);
+    }
+
+    public void retire(String email,long id,int version,String reason,com.mediqueue.dto.PrescriptionPlan replacement) {
+        long actor=user(email,"DOCTOR");
+        var v=visit(id,actor,true);
+        if (!Set.of("COMPLETED","CONSULTATION_COMPLETED","VISIT_COMPLETED").contains(v.status)) throw invalid("This consultation is not finalized.");
+        prescriptions.retire(actor,id,version,reason,replacement);
+        audit(actor,v.patient,id,"UPDATE",(replacement==null?"Cancelled":"Superseded")+" prescription version "+version);
+        notice(v.patientUser,id,replacement==null?"RX_CANCELLED":"RX_REVISED",
+                replacement==null?"A prescription was cancelled. Check My Prescriptions.":"A revised prescription is available in My Prescriptions.");
+        live.appointment(appointments.getAppointmentById(id),null,false);
+    }
+
+    public byte[] prescriptionPdf(String email,long key) {
+        long actor=user(email,"PATIENT");
+        var version=prescriptions.own(actor,key);
+        long id=version.document().visit().appointment();
+        var patient=db.queryForObject("select patient_id from appointments where id=?",Long.class,id);
+        byte[] pdf=PrescriptionPdf.render(version);
+        audit(actor,patient,id,"EXPORT","Prescription PDF version "+version.version());
+        return pdf;
+    }
+
     public void amend(String email,long id,String reason,String correction) {
         long actor=user(email,"DOCTOR");
         var v=visit(id,actor,true);
-        if (!v.status.equals("COMPLETED")) throw invalid("Only finalized visits can be amended.");
+        if (!Set.of("COMPLETED","CONSULTATION_COMPLETED","VISIT_COMPLETED").contains(v.status)) throw invalid("Only finalized visits can be amended.");
         if (db.update("""
             insert into record_amendments(record_id,author_user_id,author_name,reason,correction)
             select r.id,?,?,?,? from consultation_sessions s join health_records r on r.id=s.record_id

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { familyDetails, matchingMembers } from '../account/reception'
+import { IdentityFields } from '../account/IdentityFields'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import { useAuth } from '../context/useAuth'
@@ -20,6 +22,23 @@ export default function DoctorVisit() {
   const [date, setDate] = useState(target?.date >= todayIST() ? target.date : todayIST())
   const [slot, setSlot] = useState('')
   const [visit, setVisit] = useState(target?.visit)
+  const [family,setFamily] = useState(false)
+  const [members,setMembers]=useState()
+  const [choice,setChoice]=useState('')
+  const [matches,setMatches]=useState([])
+  async function selectFamily(enabled) {
+    setFamily(enabled)
+    setChoice('')
+    setMatches([])
+    setMembers(undefined)
+    setError('')
+    if(!enabled) return
+    try {
+      const options=await apiRequest('/v1/appointments/family')
+      setMembers(options)
+      if(!options.length) setChoice('new')
+    } catch(err) { setError(err.message) }
+  }
   const [complaint, setComplaint] = useState('')
   const [profile, setProfile] = useState()
   const [error, setError] = useState('')
@@ -53,8 +72,12 @@ export default function DoctorVisit() {
     setBusy(true)
     setError('')
     try {
-      const patient = await apiRequest('/v1/patients/user/' + user.id)
-      const created = await bookAppointment({
+      const form = new FormData(e.currentTarget)
+      const patient = family ? null : await apiRequest('/v1/patients/user/' + user.id)
+      const created = family ? await apiRequest('/v1/appointments/family', {
+        method:'POST', body:{ ...familyDetails(form,members), hospitalId:Number(hospitalId), doctorId:doctor.id,
+          date, slot, type, complaint:complaint.trim() }
+      }) : await bookAppointment({
         patientId:patient.id, doctorId:doctor.id, hospitalId:Number(hospitalId),
         appointmentDate:date, slotTime:slot, appointmentType:type,
         isEmergencyPriority:type === 'EMERGENCY_PRIORITY',
@@ -63,7 +86,7 @@ export default function DoctorVisit() {
       navigate('/dashboard/patient', {replace:true, state:{ booked:created.id }})
     } catch (err) {
       setError(err.status === 409 ? 'This slot was just taken. Choose another time.' : err.message)
-      setSlot('')
+      if (err.status===409) setSlot('')
       refresh()
       setBusy(false)
     }
@@ -113,11 +136,44 @@ export default function DoctorVisit() {
                 {types.map(v=><option key={v} value={v}>{consultationLabel(v)}</option>)}
               </select>
             </label>
+            <label className="block font-semibold">Booking for
+              <select className={control} value={family?'family':'self'} onChange={e=>selectFamily(e.target.value==='family')}>
+                <option value="self">Myself</option><option value="family">Family member</option>
+              </select>
+            </label>
+            {family && <>
+              <p className="text-sm">Use your registered number at reception. Booking does not grant access to the patient’s chart.</p>
+              {!members && !error && <p role="status">Loading family profiles…</p>}
+              {members && <label className="block">Family profile
+                <select className={control} name="member" value={choice} required onChange={e=>{setChoice(e.target.value);setMatches([])}}>
+                  <option value="">Select existing family member</option>
+                  {members.map(m=><option key={m.id} value={m.id}>{m.name} · {m.dob} · {m.relationship || 'Family'} · {m.healthId} · {m.verified?'Checked in before':'Verification pending'}</option>)}
+                  <option value="new">Add new family member</option>
+                </select>
+              </label>}
+              {choice==='new' && <div className="space-y-3" onChange={e=>{
+                if(['patientName','dob'].includes(e.target.name)){
+                  const form=new FormData(e.target.form)
+                  setMatches(matchingMembers(members,{name:form.get('patientName'),dob:form.get('dob')}))
+                }
+              }}>
+                <IdentityFields/>
+                <label className="block">Relationship to you<input className={control} name="relationship" required maxLength={40}/></label>
+                <label className="block">Patient contact (optional)<input type="tel" name="contact" className={control} maxLength={20}/></label>
+                {matches.length>0 && <div className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm">
+                  <strong>Possible matches · Confirm the Health ID</strong>
+                  {matches.map(m=><button type="button" className={secondary+' block wrap-anywhere'} key={m.id}
+                    onClick={()=>setChoice(String(m.id))}>Use {m.name} · {m.healthId}</button>)}
+                  <label className="block"><input type="checkbox" name="distinct" required/> I verified this is a different person</label>
+                </div>}
+              </div>}
+              {choice && choice!=='new' && <label className="block"><input key={choice} type="checkbox" required/> I confirmed the patient’s details and Health ID</label>}
+            </>}
             <label className="block font-semibold">Chief Complaint
               <textarea rows="3" className={control} value={complaint} onChange={e=>setComplaint(e.target.value)}
                 placeholder="Briefly describe your reason for visiting"/>
             </label>
-            <button type="submit" disabled={!slots.includes(slot) || !type} className={primary + ' w-full'}>
+            <button type="submit" disabled={!slots.includes(slot) || !type || (family && (!members || !choice))} className={primary + ' w-full'}>
               {busy ? 'Booking…' : 'Confirm Appointment'}
             </button>
           </fieldset>}

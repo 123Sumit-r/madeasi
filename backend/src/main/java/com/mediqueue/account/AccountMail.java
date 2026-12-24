@@ -54,10 +54,18 @@ public class AccountMail {
                 "Return to MADEASI", "/login");
     }
 
-    boolean welcome(String email) {
+    public boolean welcome(String email) {
         return send(email, "Welcome to MADEASI",
                 "Your MADEASI account is ready. Sign in to explore your dashboard using fictional data only.",
                 "Open MADEASI", "/login");
+    }
+
+    public boolean receptionistAccessResetNotice(String email, String hospitalName) {
+        return send(email, "Receptionist access reset",
+                "Your hospital administrator at " + hospitalName
+                        + " reset your receptionist access credentials and invalidated earlier sessions. "
+                        + "Use the one-time temporary password provided by your administrator to sign in.",
+                "Sign in to MADEASI", "/login");
     }
 
     private boolean send(String to, String subject, String body, String action, String path) {

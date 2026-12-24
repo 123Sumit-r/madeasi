@@ -49,20 +49,25 @@ public class DoctorApplications {
         return users.findByEmail(email).filter(User::getIsActive).orElseThrow(DoctorApplications::denied);
     }
 
-    private static final String APPROVED = "h.is_active and h.is_verified and h.application_status='APPROVED'";
     private long owner(long hospital,Long expected) {
-        var owners=db.queryForList("select h.admin_user_id from hospitals h where h.id=? and "+APPROVED+
-                " for share",Long.class,hospital);
+        var owners=db.queryForList("select admin_user_id from association_hospitals where id=? for share",
+                Long.class,hospital);
         if (owners.isEmpty() || owners.getFirst()==null || expected!=null && !expected.equals(owners.getFirst()))
             throw denied();
         return owners.getFirst();
     }
 
-    public List<Map<String,Object>> hospitals(String query) {
+    public List<Map<String,Object>> hospitals(String query,String city) {
         return db.queryForList("""
-                select h.id,h.name,h.city,h.locality,h.is_demo from hospitals h where
-                """+APPROVED+" and strpos(lower(concat_ws(' ',h.name,h.city,h.locality,h.state,h.pincode,h.address_line)),lower(?))>0 order by h.name limit 50",
-                query.strip());
+                select h.id,h.name,h.city,h.locality,h.is_demo,h.address_line,h.state,h.pincode,
+                    h.hospital_type,h.opening_hours,
+                    (select string_agg(distinct s.department, ', ' order by s.department)
+                     from hospital_services s where s.hospital_id=h.id and s.is_available) departments
+                from association_hospitals e join hospitals h on h.id=e.id
+                where (?='' or lower(trim(h.city))=lower(?))
+                  and strpos(lower(concat_ws(' ',h.name,h.city,h.locality,h.state,h.pincode,h.address_line)),lower(?))>0
+                order by lower(h.city),lower(h.name),h.id
+                """,city.strip(),city.strip(),query.strip());
     }
 
     public String invite(String email,long hospital,Invite i) {
@@ -301,16 +306,16 @@ public class DoctorApplications {
         long admin=owner(hospital,actor(email).getId());
         calendar.lockVisit(visit);
         var candidates=db.queryForList("""
-                select p.user_id from appointments a join patients p on p.id=a.patient_id
+                select coalesce(a.booked_by_user_id,p.user_id) as user_id from appointments a join patients p on p.id=a.patient_id
                 join doctors d on d.id=a.doctor_id and d.hospital_id=a.hospital_id
                 where a.hospital_id=? and a.doctor_id=? and a.id=? and d.association_status='INACTIVE'
-                and d.association_revision=? and a.status in ('BOOKED','WAITING','EMERGENCY_LEAVE')
+                and d.association_revision=? and a.status in ('CONFIRMED','BOOKED','CHECKED_IN','WAITING','CALLED','EMERGENCY_LEAVE')
                 and a.appointment_date>=(now() at time zone 'Asia/Kolkata')::date
                 """,Long.class,hospital,doctor,visit,request.revision());
         if (candidates.isEmpty()) throw invalid("Refresh the listing before cancelling an eligible visit.");
         appointments.cancelAppointment(visit);
         audit(admin,null,"UPDATE","Inactive listing "+doctor+" cancelled visit "+visit);
-        notify(candidates.getFirst(),"Appointment #"+visit+" cancelled. "+request.reason().strip(),visit);
+        if(candidates.getFirst()!=null) notify(candidates.getFirst(),"Appointment #"+visit+" cancelled. "+request.reason().strip(),visit);
     }
 
     public void decide(String email,long id,Decision d) {
@@ -352,12 +357,14 @@ public class DoctorApplications {
         }
     }
 
-    private static final String OPEN=" status in ('BOOKED','WAITING','IN_CONSULTATION','EMERGENCY_LEAVE') ";
+    private static final String OPEN=" status in ('CONFIRMED','BOOKED','CHECKED_IN','WAITING','CALLED','IN_CONSULTATION','CONSULTATION_COMPLETED','EMERGENCY_LEAVE') ";
     private void affected(long doctor) {
-        for (var visit:db.queryForList("select a.id,p.user_id from appointments a join patients p on p.id=a.patient_id "+
+        for (var visit:db.queryForList("select a.id,coalesce(a.booked_by_user_id,p.user_id) as user_id from appointments a join patients p on p.id=a.patient_id "+
                 "where a.doctor_id=? and a.appointment_date>=(now() at time zone 'Asia/Kolkata')::date and "+OPEN,doctor))
-            notify((long)visit.get("user_id"),"Doctor availability changed. Contact the hospital to confirm appointment #"+
-                    visit.get("id")+". Your booking has been retained.",(long)visit.get("id"));
+            if (visit.get("user_id") instanceof Number uid) {
+                notify(uid.longValue(),"Doctor availability changed. Contact the hospital to confirm appointment #"+
+                        visit.get("id")+". Your booking has been retained.",(long)visit.get("id"));
+            }
     }
 
     private void history(long user,Long doctor,long actor,String status,String reason) {
@@ -412,8 +419,10 @@ public class DoctorApplications {
                     var draft=json.readValue(rs.getString(1),Details.class);
                     result.put("draft",draft);
                     if (draft.site()!=null) {
-                        result.put("draftHospital",db.queryForObject("select name from hospitals where id=?",
-                                String.class,draft.site().hospitalId()));
+                        var hospitals=db.queryForList("select h.name from hospitals h join association_hospitals e on e.id=h.id where h.id=?",
+                                String.class,draft.site().hospitalId());
+                        if (hospitals.isEmpty()) result.put("hospitalUnavailable",true);
+                        else result.put("draftHospital",hospitals.getFirst());
                     }
                 },id);
         return result;
@@ -466,7 +475,7 @@ public class DoctorApplications {
                 join doctors d on d.id=a.doctor_id and d.hospital_id=a.hospital_id
                 where a.hospital_id=? and d.association_status='INACTIVE'
                 and a.appointment_date>=(now() at time zone 'Asia/Kolkata')::date
-                and a.status in ('BOOKED','WAITING','EMERGENCY_LEAVE') order by a.appointment_date,a.slot_time
+                and a.status in ('CONFIRMED','BOOKED','CHECKED_IN','WAITING','CALLED','EMERGENCY_LEAVE') order by a.appointment_date,a.slot_time
                 """,hospital),"invitations",db.queryForList("""
                 select id,full_name,department,specialization,expires_at,'INVITED' as association_status
                 from doctor_invitations where hospital_id=? and used_at is null and not revoked and expires_at>now()

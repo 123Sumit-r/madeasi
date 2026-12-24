@@ -9,11 +9,12 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 public interface AppointmentRepository extends JpaRepository<Appointment, Long> {
     @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"doctor", "hospital"})
     @org.springframework.data.jpa.repository.Query("""
-            select a from Appointment a where a.patient.user.id=:userId and
+            select a from Appointment a where (a.patient.user.id=:userId or a.bookedByUserId=:userId) and
               (a.status=com.mediqueue.entity.enums.AppointmentStatus.EMERGENCY_LEAVE or
                 (a.appointmentDate>=:today and a.status in :active))
             order by a.appointmentDate,a.slotTime,a.id
@@ -22,7 +23,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"doctor", "hospital"})
     @org.springframework.data.jpa.repository.Query("""
-            select a from Appointment a where a.patient.user.id=:userId and
+            select a from Appointment a where (a.patient.user.id=:userId or a.bookedByUserId=:userId) and
               a.status<>com.mediqueue.entity.enums.AppointmentStatus.EMERGENCY_LEAVE and
               (a.appointmentDate<:today or a.status not in :active)
             order by a.appointmentDate desc,a.slotTime desc,a.id desc
@@ -42,12 +43,14 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             Pageable pageable
     );
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"patient"})
     List<Appointment> findByHospitalIdAndDoctorIdAndAppointmentDateOrderByPriorityLevelAscTokenNumberAsc(
             Long hospitalId,
             Long doctorId,
             LocalDate appointmentDate
     );
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"patient"})
     List<Appointment> findByHospitalIdAndDoctorIdAndAppointmentDateAndStatusInOrderByPriorityLevelAscTokenNumberAsc(
             Long hospitalId,
             Long doctorId,
@@ -61,6 +64,12 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             Pageable pageable
     );
 
+    @Query(value = """
+            SELECT * FROM appointments
+            WHERE hospital_id = ?1 AND doctor_id = ?2 AND appointment_date = ?3 AND token_number IS NOT NULL
+            ORDER BY token_number DESC
+            LIMIT 1
+            """, nativeQuery = true)
     Optional<Appointment> findTopByHospitalIdAndDoctorIdAndAppointmentDateOrderByTokenNumberDesc(
             Long hospitalId,
             Long doctorId,
@@ -74,6 +83,14 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             Integer tokenNumber
     );
 
+    @Query("""
+            SELECT (COUNT(a) > 0) FROM Appointment a
+            WHERE a.hospital.id = ?1 AND a.doctor.id = ?2
+              AND a.appointmentDate = ?3 AND a.slotTime = ?4
+              AND a.status <> ?5
+              AND (a.status <> com.mediqueue.entity.enums.AppointmentStatus.NO_SHOW OR a.holdNoShowSlot=true)
+              AND a.status <> com.mediqueue.entity.enums.AppointmentStatus.RESCHEDULED
+            """)
     boolean existsByHospitalIdAndDoctorIdAndAppointmentDateAndSlotTimeAndStatusNot(
             Long hospitalId,
             Long doctorId,
@@ -82,6 +99,15 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             AppointmentStatus status
     );
 
+    @Query("""
+            SELECT (COUNT(a) > 0) FROM Appointment a
+            WHERE a.hospital.id = ?1 AND a.doctor.id = ?2
+              AND a.appointmentDate = ?3 AND a.slotTime = ?4
+              AND a.status <> ?5
+              AND (a.status <> com.mediqueue.entity.enums.AppointmentStatus.NO_SHOW OR a.holdNoShowSlot=true)
+              AND a.status <> com.mediqueue.entity.enums.AppointmentStatus.RESCHEDULED
+              AND a.id <> ?6
+            """)
     boolean existsByHospitalIdAndDoctorIdAndAppointmentDateAndSlotTimeAndStatusNotAndIdNot(
             Long hospitalId,
             Long doctorId,
@@ -105,5 +131,18 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             Long doctorId,
             LocalDate appointmentDate,
             AppointmentStatus status
+    );
+
+    Optional<Appointment> findByIdAndHospitalId(Long id, Long hospitalId);
+
+    List<Appointment> findByHospitalIdAndAppointmentDateOrderBySlotTimeAscTokenNumberAscIdAsc(
+            Long hospitalId,
+            LocalDate appointmentDate
+    );
+
+    List<Appointment> findByHospitalIdAndDoctorIdAndAppointmentDateOrderByPriorityLevelAscTokenNumberAscSlotTimeAscIdAsc(
+            Long hospitalId,
+            Long doctorId,
+            LocalDate appointmentDate
     );
 }

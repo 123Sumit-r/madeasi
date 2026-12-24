@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { PrescriptionView } from './Prescriptions'
 import { CalendarDays, ClipboardList, FileHeart, LockKeyhole, Search, Stethoscope } from 'lucide-react'
 import { apiRequest } from '../services/apiClient'
 import { primary, secondary, panel, control } from './doctor'
@@ -86,6 +87,12 @@ export function Timeline({records}) {
           <details className="mt-3 border-t border-slate-100 pt-3">
             <summary className="cursor-pointer font-bold text-teal-800">Consultation summary</summary>
             <Summary note={{...r.details,...r.measurements,...r}}/>
+            {r.prescriptions?.map(rx=><details key={rx.id} className="mt-4">
+              <summary className="cursor-pointer font-bold text-[#123B70]">
+                Prescription · Version {rx.version} · {rx.status}
+              </summary>
+              <PrescriptionView rx={rx} visit={rx.document.visit} plan={rx.document.plan}/>
+            </details>)}
           </details>
         </article>
       </li>)}
@@ -114,7 +121,7 @@ function Consent({visit,reload}) {
   return <section className="space-y-2 rounded-xl border border-teal-200 bg-teal-50 p-4">
     <h3 className={heading}><LockKeyhole size={19} className="mr-2 inline"/>{status==='REQUESTED'?'History access requested':'History sharing'}</h3>
     <p className="font-bold">{visit.doctor} · {visit.hospital} · {date(visit.appointment_date)}</p>
-    <p>Share previous patient-facing summaries from all hospitals for this consultation only. Access ends after one hour, when the consultation closes or when you revoke it.</p>
+    <p>Share previous patient-facing summaries and prescriptions from all hospitals for this consultation only. Access ends after one hour, when the consultation closes or when you revoke it.</p>
     <p role="status" className="font-semibold">{granted?'Access granted until '+time(visit.expires_at):status==='REVOKED'?'Access withdrawn':status==='EXPIRED'?'Access expired':'History is private'}</p>
     <div className="flex flex-wrap gap-2">
       {!granted&&<button className={primary} disabled={busy} onClick={()=>decide(true)}>Grant access</button>}

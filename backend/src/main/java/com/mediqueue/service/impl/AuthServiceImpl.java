@@ -30,6 +30,9 @@ public class AuthServiceImpl implements AuthService {
     @org.springframework.beans.factory.annotation.Autowired(required=false)
     private com.mediqueue.account.EmailVerification verification;
 
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private com.mediqueue.service.HospitalOperationsService operations;
+
     public AuthServiceImpl(
             PasswordPolicy policy, UserRepository userRepository,
             PasswordEncoder passwordEncoder,
@@ -99,6 +102,10 @@ public class AuthServiceImpl implements AuthService {
             throw new UnauthorizedException("Invalid credentials");
         }
 
+        if (user.getRole()==UserRole.RECEPTIONIST) {
+            if (operations==null) throw new UnauthorizedException("Invalid credentials");
+            operations.checkLogin(user,request.newPassword());
+        }
         user.setLastLoginAt(OffsetDateTime.now());
         User saved = userRepository.save(user);
         String token = jwtService.generateToken(saved);

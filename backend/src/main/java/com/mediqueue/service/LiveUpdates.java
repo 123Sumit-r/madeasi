@@ -52,10 +52,14 @@ public class LiveUpdates {
                 select 'DOCTOR-' || d.user_id from doctors d where d.id=?
                 union select 'HOSPITAL_ADMIN-' || h.admin_user_id from hospitals h
                     join doctors d on d.hospital_id=h.id where d.id=? and h.admin_user_id is not null
-                union select 'PATIENT-' || p.user_id from appointments a join patients p on p.id=a.patient_id
-                    where a.doctor_id=? and a.appointment_date in (?,?)
-                    and (a.id=? or a.status in ('WAITING','BOOKED','IN_CONSULTATION','EMERGENCY_LEAVE'))
-                """, String.class, change.doctor, change.doctor, change.doctor, change.day,
+                union select 'RECEPTIONIST-' || r.user_id from hospital_receptionists r
+                    join doctors d on d.hospital_id=r.hospital_id
+                    join users u on u.id=r.user_id
+                    where d.id=? and u.is_active
+                union select 'PATIENT-' || coalesce(a.booked_by_user_id,p.user_id) from appointments a join patients p on p.id=a.patient_id
+                    where a.doctor_id=? and a.appointment_date in (?,?) and coalesce(a.booked_by_user_id,p.user_id) is not null
+                    and (a.id=? or a.status in ('CONFIRMED','BOOKED','CHECKED_IN','WAITING','CALLED','IN_CONSULTATION','CONSULTATION_COMPLETED','EMERGENCY_LEAVE'))
+                """, String.class, change.doctor, change.doctor, change.doctor, change.doctor, change.day,
                 change.previous, change.appointment);
         for (String user : recipients) broker.convertAndSendToUser(user, "/queue/dashboard", "sync");
         if (change.availability) {

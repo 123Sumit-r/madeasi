@@ -42,7 +42,7 @@ public class EmergencyLeaveService {
 
     public record Visit(long id, int token, LocalTime time, AppointmentStatus status) {
         static Visit from(Appointment a) {
-            return new Visit(a.getId(), a.getTokenNumber(), a.getSlotTime(), a.getStatus());
+            return new Visit(a.getId(), a.getTokenNumber() == null ? 0 : a.getTokenNumber(), a.getSlotTime(), a.getStatus());
         }
     }
 
@@ -93,7 +93,9 @@ public class EmergencyLeaveService {
         var hours = calendar.read(doctor.getId()).hours(request.date);
         var affected = visits.findByHospitalIdAndDoctorIdAndAppointmentDateOrderBySlotTimeAsc(
                 doctor.getHospital().getId(), doctor.getId(), request.date).stream()
-                .filter(a -> a.getStatus() == BOOKED || a.getStatus() == WAITING || a.getStatus() == EMERGENCY_LEAVE)
+                .filter(a -> a.getStatus() == CONFIRMED || a.getStatus() == BOOKED
+                        || a.getStatus() == CHECKED_IN || a.getStatus() == WAITING
+                        || a.getStatus() == CALLED || a.getStatus() == EMERGENCY_LEAVE)
                 .filter(a -> period.overlaps(a.getSlotTime(), hours == null ? 30 : hours.minutes()))
                 .sorted(Comparator.comparing(Appointment::getSlotTime, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(Appointment::getId)).toList();
@@ -142,7 +144,8 @@ public class EmergencyLeaveService {
             if (visit.getStatus() != EMERGENCY_LEAVE || !visit.getDoctor().getId().equals(doctor.getId()))
                 throw new DuplicateResourceException("Appointment status has changed. Refresh before withdrawing.");
             // The active-slot index kept this reservation occupied throughout leave.
-            visit.setStatus(previous.get(visit.getId()));
+            var prior=previous.get(visit.getId());
+            visit.setStatus(prior==CALLED ? WAITING : prior);
             calendar.resolveVisit(visit.getId());
             notifyPatient(doctor, visit, true);
         }
@@ -150,6 +153,9 @@ public class EmergencyLeaveService {
     }
 
     private void notifyPatient(Doctor doctor, Appointment visit, boolean restored) {
+        Long recipient=visit.getBookedByUserId();
+        if(recipient==null && visit.getPatient().getUser()!=null) recipient=visit.getPatient().getUser().getId();
+        if(recipient==null) return;
         var notice = new Notification();
         notice.setChannel(NotificationChannel.IN_APP);
         notice.setRecipientAddress("in-app");
@@ -161,6 +167,6 @@ public class EmergencyLeaveService {
                 : ". The doctor declared emergency leave. Check My Appointments to reschedule or cancel."));
         notice.setStatus(NotificationStatus.DELIVERED);
         notice.setSentAt(OffsetDateTime.now());
-        notifications.createNotification(notice, visit.getPatient().getUser().getId(), visit.getId());
+        notifications.createNotification(notice, recipient, visit.getId());
     }
 }

@@ -117,9 +117,9 @@ class CoreIdentityRepositoryIntegrationTest {
         assertThat(hospitalRepository.findByRegistrationNumber("REG-TEST-HOSP-01")).isPresent();
         assertThat(hospitalRepository.existsByRegistrationNumber("REG-TEST-HOSP-01")).isTrue();
         assertThat(hospitalRepository.findByAdminUserId(admin.getId())).hasSize(1);
-        assertThat(hospitalRepository.findByCityIgnoreCaseAndIsActiveTrue("new delhi", PageRequest.of(0, 10))
+        assertThat(hospitalRepository.findByCityIgnoreCaseAndIsActiveTrue("new delhi", PageRequest.of(0, 10, Sort.by("id").descending()))
                 .getContent()).extracting(Hospital::getRegistrationNumber).contains("REG-TEST-HOSP-01");
-        assertThat(hospitalRepository.findByEmergencyAvailableTrueAndIsActiveTrue(PageRequest.of(0, 10))
+        assertThat(hospitalRepository.findByEmergencyAvailableTrueAndIsActiveTrue(PageRequest.of(0, 10, Sort.by("id").descending()))
                 .getContent()).extracting(Hospital::getId).contains(hospital.getId());
 
         HospitalService serviceB = new HospitalService();

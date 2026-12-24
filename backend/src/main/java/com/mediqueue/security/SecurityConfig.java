@@ -60,6 +60,7 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers("/api/v1/audit-logs/**")
                         .hasRole("SYSTEM_ADMIN")
+                        .requestMatchers("/api/v1/reception/**").hasRole("RECEPTIONIST")
                         .requestMatchers(HttpMethod.GET,"/api/v1/auth/me","/api/v1/auth/verification-status")
                         .authenticated()
                         .requestMatchers(HttpMethod.POST,"/api/v1/auth/verify-email").authenticated()
@@ -70,6 +71,8 @@ public class SecurityConfig {
                                     && !(auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken);
                             if (allowed && consultations) {
                                 String path=context.getRequest().getServletPath();
+                                if (auth.getAuthorities().stream().anyMatch(a->a.getAuthority().equals("ROLE_RECEPTIONIST")))
+                                    allowed=false;
                                 // Legacy record DTOs contain unrestricted notes. Local records use
                                 // consent-checked projections. Profile data is only available to its owner.
                                 if (path.equals("/api/v1/health-records") || path.startsWith("/api/v1/health-records/"))

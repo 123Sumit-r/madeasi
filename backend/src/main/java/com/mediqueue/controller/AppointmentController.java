@@ -45,7 +45,8 @@ public class AppointmentController {
     @PostMapping
     @PreAuthorize("hasRole('SYSTEM_ADMIN') or @authz.isPatientOwner(authentication, #request.patientId()) or @authz.isHospitalAdmin(authentication, #request.hospitalId())")
     public ResponseEntity<AppointmentResponse> createAppointment(
-            @Valid @RequestBody AppointmentCreateRequest request) {
+            @Valid @RequestBody AppointmentCreateRequest request,
+            org.springframework.security.core.Authentication auth) {
         Appointment appointment = new Appointment();
         appointment.setAppointmentDate(request.appointmentDate());
         appointment.setSlotTime(request.slotTime());
@@ -61,7 +62,26 @@ public class AppointmentController {
         }
         appointment.setChiefComplaint(request.chiefComplaint());
         appointment.setEstimatedWaitMins(request.estimatedWaitMins());
+        boolean isPatientCaller = auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_PATIENT".equals(a.getAuthority()))
+                && auth.getAuthorities().stream().noneMatch(a ->
+                        "ROLE_SYSTEM_ADMIN".equals(a.getAuthority()) || "ROLE_HOSPITAL_ADMIN".equals(a.getAuthority()));
+        if (isPatientCaller) {
+            appointment.setBookingSource(com.mediqueue.entity.enums.BookingSource.ONLINE);
+        } else if (request.bookingSource() != null) {
+            appointment.setBookingSource(request.bookingSource());
+        }
+        if (request.visitType() != null) {
+            appointment.setVisitType(request.visitType());
+        }
 
+        if (consultations!=null) {
+            if (!isPatientCaller) throw new com.mediqueue.exception.InvalidOperationException("Register walk-ins at reception.");
+            appointment.setTokenNumber(null);
+            appointment.setPriorityLevel((short)3);
+            appointment.setIsEmergencyPriority(appointment.getAppointmentType()==com.mediqueue.entity.enums.AppointmentType.EMERGENCY_PRIORITY);
+            appointment.setVisitType(com.mediqueue.entity.enums.PatientVisitType.EXISTING_PATIENT);
+        }
         Appointment saved = appointmentService.createAppointment(
                 appointment,
                 request.patientId(),
@@ -139,9 +159,8 @@ public class AppointmentController {
     public ResponseEntity<AppointmentResponse> updateAppointmentStatus(
             @PathVariable Long id,
             @Valid @RequestBody AppointmentStatusUpdateRequest request) {
-        if (consultations!=null && (request.status()==AppointmentStatus.IN_CONSULTATION ||
-                request.status()==AppointmentStatus.COMPLETED))
-            throw new com.mediqueue.exception.InvalidOperationException("Use the consultation workspace.");
+        if (consultations!=null)
+            throw new com.mediqueue.exception.InvalidOperationException("Use reception or the consultation workspace.");
         Appointment updated = appointmentService.updateAppointmentStatus(id, request.status());
         return ResponseEntity.ok(AppointmentResponse.from(updated));
     }

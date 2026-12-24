@@ -25,12 +25,13 @@ export async function registerUser({ email, phone, password, role, patient }) {
   })
 }
 
-export async function loginUser({ identifier, password }) {
+export async function loginUser({ identifier, password, newPassword }) {
   return session('/v1/auth/login', {
     method: 'POST',
     body: {
       identifier,
       password,
+      newPassword,
     },
     skipAuth: true,
   })

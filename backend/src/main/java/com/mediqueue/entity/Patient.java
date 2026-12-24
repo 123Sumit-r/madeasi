@@ -28,9 +28,21 @@ public class Patient {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @OneToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "user_id", nullable = false, unique = true)
+    @OneToOne(fetch = FetchType.LAZY, optional = true)
+    @JoinColumn(name = "user_id", nullable = true, unique = true)
     private User user;
+
+    @Column(name = "contact_phone", length = 20)
+    private String contactPhone;
+
+    @Column(name = "registered_hospital_id")
+    private Long registeredHospitalId;
+
+    @Column(name = "hospital_patient_id", unique = true, length = 40)
+    private String hospitalPatientId;
+
+    @Column(name = "has_account", nullable = false)
+    private Boolean hasAccount = Boolean.TRUE;
 
     @Column(name = "madeasi_health_id", nullable = false, unique = true, length = 32)
     private String madeasiHealthId;
@@ -197,5 +209,37 @@ public class Patient {
 
     public void setUpdatedAt(OffsetDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public String getContactPhone() {
+        return contactPhone;
+    }
+
+    public void setContactPhone(String contactPhone) {
+        this.contactPhone = contactPhone;
+    }
+
+    public Long getRegisteredHospitalId() {
+        return registeredHospitalId;
+    }
+
+    public void setRegisteredHospitalId(Long registeredHospitalId) {
+        this.registeredHospitalId = registeredHospitalId;
+    }
+
+    public String getHospitalPatientId() {
+        return hospitalPatientId;
+    }
+
+    public void setHospitalPatientId(String hospitalPatientId) {
+        this.hospitalPatientId = hospitalPatientId;
+    }
+
+    public Boolean getHasAccount() {
+        return hasAccount;
+    }
+
+    public void setHasAccount(Boolean hasAccount) {
+        this.hasAccount = hasAccount;
     }
 }
