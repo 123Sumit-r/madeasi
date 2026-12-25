@@ -259,3 +259,12 @@ The patient-only `GET /api/v1/patients/me/emergency-updates` now includes the la
 | FastAPI AI Service | `GET` | `/health` | Internal service call | Returns service readiness JSON |
 | FastAPI AI Service | `POST` | `/api/v1/triage/assess` | Internal service call (no PII) | Anonymized symptom triage & wait-time prediction with non-diagnosis disclaimer |
 
+---
+
+## 9. Checkup-First Doctor & Reception Queue Endpoints (`local & accounts`)
+
+| Service | Method | Path | Authorization | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| Doctor Checkup Room | `GET` | `/api/v1/consultations/current` | `ROLE_DOCTOR` (active & verified listing) | Returns the currently assigned (`IN_CONSULTATION` or today's `CALLED`) appointment ID and status, or `{ active: false }` |
+| Reception Queue Control | `POST` | `/api/v1/reception/doctors/{doctor}/queue-paused?paused=true\|false` | `ROLE_RECEPTIONIST` (assigned hospital) | Pauses or resumes the doctor's daily queue at the receptionist's hospital and emits live dashboard sync |
+

@@ -97,7 +97,7 @@ function AuthorizedHistory({ url, initial }) {
         <div className="flex items-center gap-2 font-bold text-[#123B70]">
           <LockKeyhole size={17} className="text-teal-700" />
           <span>Authorized Medical History</span>
-          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+          <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${
             status === 'GRANTED' ? 'bg-teal-100 text-teal-900' : 'bg-slate-200 text-slate-700'
           }`}>
             {badgeText}

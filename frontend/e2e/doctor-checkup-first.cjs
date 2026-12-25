@@ -218,8 +218,8 @@ async function run() {
     await shot(deskPage, 'reception-notified')
 
     // Receptionist completes departure & pauses/resumes queue
-    await deskPage.getByRole('button', { name: 'Confirm departure' }).click()
-    await deskPage.getByText(/VISIT COMPLETED/).waitFor()
+    await deskPage.getByRole('button', { name: 'Confirm departure' }).first().click()
+    await deskPage.getByText(/VISIT COMPLETED/).first().waitFor()
 
     // Schedule & Settings tab kept completely separate
     await docPage.getByRole('tab', { name: 'Schedule & Settings' }).click()
