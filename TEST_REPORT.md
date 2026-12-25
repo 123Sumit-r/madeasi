@@ -1,3 +1,25 @@
+# MADEASI V1.1 · Day 27 regression · 25 December 2026
+
+All automated and browser end-to-end suites passed on the integrated Day 27 build with zero QR references:
+
+| Suite | Passed | Evidence |
+|---|---:|---|
+| Backend Maven + Postgres IT | 203 | `.\mvnw.cmd -o test -Dtest=!Day7BrowserFixtureIntegration` against PostgreSQL `madeasi_maven_qa_27` (includes [FollowUpControllerTest](backend/src/test/java/com/mediqueue/controller/FollowUpControllerTest.java) & [FollowUpServiceTest](backend/src/test/java/com/mediqueue/service/FollowUpServiceTest.java)) |
+| Frontend Node tests + lint + build | 51 | `oxlint` (0 warnings/errors on 89 files), `vite build` (2,264 modules), `node --test tests/*.mjs` (51/51) |
+| FastAPI AI service | 5 | `unittest discover -s tests -p "test_*.py" -v` (5/5) |
+| Browser & API E2E (`day27-health-records-followup.cjs`, `doctor-checkup-first.cjs`, `family-booking.cjs`) | Pass | Verified Day 27 Doctor follow-up recommendation, unified My Health Records + PDF download, family health-record consent isolation (`403` vs granted), pre-filled Book Follow-up flow, Reception `Follow-up Visit` badge + check-in, Doctor previous-consultation context + `COMPLETED` lifecycle, plus Day 25 Doctor Checkup-First and Day 26 Family Booking live Chrome & WebSocket suites (see [Day 27 report](docs/day-27/REPORT.md)) |
+
+# MADEASI V1.1 · Day 26 regression · 25 December 2026
+
+All automated and browser end-to-end suites passed on the integrated Day 26 build with zero QR references:
+
+| Suite | Passed | Evidence |
+|---|---:|---|
+| Backend Maven + Postgres IT | 199 | `.\mvnw.cmd -o test -Dtest=!Day7BrowserFixtureIntegration` against PostgreSQL `madeasi_maven_qa_26` (includes [FamilyMemberControllerTest](backend/src/test/java/com/mediqueue/controller/FamilyMemberControllerTest.java) & [CheckupWorkspaceControllerTest](backend/src/test/java/com/mediqueue/controller/CheckupWorkspaceControllerTest.java)) |
+| Frontend Node tests + lint + build | 50 | `oxlint` (0 errors on 86 files), `vite build` (2,263 modules), `node --test tests/*.mjs` (50/50) |
+| FastAPI AI service | 5 | `unittest discover -s tests -v` (5/5) |
+| Browser & API E2E (`family-booking.cjs`, `doctor-checkup-first.cjs`, `reception.cjs`) | Pass | Verified Day 26 family linking/approval/unlinked dependents, independent arrival, doctor checkup isolation, consent grant/revoke, cross-account concurrent booking `409`, plus Day 25 Doctor Checkup-First WebSocket and Day 24 Reception API/Chrome suites (see [Day 26 report](docs/day-26/REPORT.md)) |
+
 # MADEASI V1.0.0 · Day 10 regression
 
 The optimized build retained **112/112** on 17 December 2026. The original [Day 9 replay](DAY_9_COMPLETION_REPORT.md) is the comparison baseline.

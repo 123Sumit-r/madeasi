@@ -1,5 +1,25 @@
 # MADEASI / MediQueue — Database Migration Guide
 
+### Day 27 unified health records, follow-up appointments and reminders
+
+After migration 22, run [23_local_health_records_followups.sql](database/migrations/23_local_health_records_followups.sql) with PostgreSQL `psql`. It is idempotent and transactional:
+- Creates `follow_up_recommendations` (`original_appointment_id UNIQUE`, statuses `RECOMMENDED`, `BOOKED`, `COMPLETED`, `OVERDUE`, `CANCELLED`, foreign keys to `patients`, `appointments`, `health_records`, `doctors`, `hospitals`, plus indexes on patient, booked appointment, and doctor/hospital).
+- Creates `follow_up_reminders` with unique deduplication key `(follow_up_id, recipient_user_id, reminder_kind)` supporting persistent `RECOMMENDED`, `BEFORE_3_DAYS`, `BEFORE_1_DAY`, `DUE_TODAY`, and `OVERDUE` reminders across restarts.
+- Adds nullable `appointments.follow_up_id` referencing `follow_up_recommendations(id)` (plus index).
+- Idempotently backfills existing `health_records.follow_up_date` entries (`>= '2026-01-01'`) as `COMPLETED`/`RECOMMENDED` recommendations while preserving all existing clinical records and appointments untouched.
+
+```powershell
+psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d mediqueue_db -f database/migrations/23_local_health_records_followups.sql
+```
+
+### Day 26 family members and independent patient privacy
+
+After migration 21, run [22_local_family_members_and_privacy.sql](database/migrations/22_local_family_members_and_privacy.sql) with PostgreSQL psql. It adds `patients.identity_verified` (`BOOLEAN NOT NULL DEFAULT TRUE`, distinguishing accountless unverified dependents until hospital check-in), creates `family_members` (with relationship constraint, link method, consent status, explicit `share_medical_history` and `is_guardian` flags, plus unique active link constraint `uq_active_family_link`), adds `uq_active_patient_appointment_slot` to prevent double-booking the same actual patient across different authorized accounts, and idempotently backfills existing family appointments without modifying or deleting any patient records.
+
+```powershell
+psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d mediqueue_db -f database/migrations/22_local_family_members_and_privacy.sql
+```
+
 ### Day 24 family booking and handoff
 
 After migration 20, run [21_local_patient_handoff.sql](database/migrations/21_local_patient_handoff.sql) with PostgreSQL psql and an already configured local connection. For a fresh QA environment apply it to an isolated schema copy first. The script accepts only `mediqueue_db` and names matching `^madeasi_reception_qa_[0-9]+$`.

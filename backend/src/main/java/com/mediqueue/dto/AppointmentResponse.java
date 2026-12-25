@@ -35,6 +35,7 @@ public record AppointmentResponse(
         OffsetDateTime completedAt,
         Boolean isLateArrival,
         String lateAdjustmentNote,
+        Long followUpId,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt
 ) {
@@ -70,6 +71,7 @@ public record AppointmentResponse(
                 appointment.getCompletedAt(),
                 appointment.getIsLateArrival(),
                 null, // operational review notes stay at reception
+                appointment.getFollowUpId(),
                 appointment.getCreatedAt(),
                 appointment.getUpdatedAt()
         );

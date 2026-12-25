@@ -24,7 +24,20 @@ public record ClinicalNote(
         LocalDate followUpDate,
         @Size(max=2000) @Pattern(regexp=TEXT) String patientNotes,
         @Size(max=2000) @Pattern(regexp=TEXT) String privateNotes,
-        @jakarta.validation.Valid PrescriptionPlan prescription) {
+        @jakarta.validation.Valid PrescriptionPlan prescription,
+        Boolean followUpRequired,
+        @Min(1) @Max(3650) Integer followUpDays,
+        @Size(max=500) @Pattern(regexp=TEXT) String followUpReason) {
+
+    public ClinicalNote(
+            String complaint, String symptoms, String observations,
+            Integer systolic, Integer diastolic, BigDecimal temperature, Integer pulse, BigDecimal weight,
+            String assessment, String diagnosis, String treatment, String advice, String followUp,
+            LocalDate followUpDate, String patientNotes, String privateNotes, PrescriptionPlan prescription) {
+        this(complaint, symptoms, observations, systolic, diastolic, temperature, pulse, weight,
+                assessment, diagnosis, treatment, advice, followUp, followUpDate, patientNotes, privateNotes,
+                prescription, null, null, null);
+    }
 
     public static final String TEXT="[^<>\\p{Cc}&&[^\\n\\r\\t]]*";
     @JsonAnySetter public void reject(String field,Object value) { throw new IllegalArgumentException("Unknown field"); }
@@ -33,10 +46,27 @@ public record ClinicalNote(
     public void validate(boolean completing,LocalDate today) {
         if ((systolic==null)!=(diastolic==null) || systolic!=null && systolic<=diastolic)
             throw new InvalidOperationException("Provide both pressure readings with systolic above diastolic.");
-        if (followUpDate!=null && (followUpDate.isBefore(today) || followUpDate.isAfter(today.plusYears(100))))
+        LocalDate effectiveFollowUpDate = resolveFollowUpDate(today);
+        if (effectiveFollowUpDate!=null && (effectiveFollowUpDate.isBefore(today) || effectiveFollowUpDate.isAfter(today.plusYears(100))))
             throw new InvalidOperationException("Check the follow-up date.");
+        if (Boolean.TRUE.equals(followUpRequired) && effectiveFollowUpDate == null)
+            throw new InvalidOperationException("Provide a follow-up date or number of days when follow-up is required.");
         if (completing && Arrays.asList(complaint,diagnosis,treatment).stream().anyMatch(s->s==null || s.isBlank()))
             throw new InvalidOperationException("Enter the chief complaint, diagnosis and treatment summary.");
+    }
+
+    public LocalDate resolveFollowUpDate(LocalDate today) {
+        if (Boolean.FALSE.equals(followUpRequired)) return null;
+        if (followUpDate != null) return followUpDate;
+        if (followUpDays != null && today != null) return today.plusDays(followUpDays);
+        return null;
+    }
+
+    public String resolveFollowUpReason() {
+        if (Boolean.FALSE.equals(followUpRequired)) return null;
+        if (followUpReason != null && !followUpReason.isBlank()) return followUpReason.trim();
+        if (followUp != null && !followUp.isBlank()) return followUp.trim();
+        return null;
     }
 
     public Map<String,Object> vitals() {

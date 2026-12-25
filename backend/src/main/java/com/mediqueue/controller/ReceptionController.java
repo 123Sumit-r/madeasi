@@ -45,6 +45,12 @@ public class ReceptionController {
         return desk.verify(actor.getName(),request);
     }
 
+    public record QuerySearch(@jakarta.validation.constraints.NotBlank String query) {}
+    @PostMapping("/reception/online-search")
+    public java.util.List<Map<String,Object>> onlineSearch(Principal actor,@Valid @RequestBody QuerySearch request) {
+        return desk.searchOnlineArrivals(actor.getName(),request.query());
+    }
+
     @PostMapping("/reception/identify")
     public Match identify(Principal actor,@Valid @RequestBody Search request) {
         return desk.identify(actor.getName(),request);

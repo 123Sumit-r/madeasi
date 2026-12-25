@@ -30,6 +30,8 @@ public class Reception {
     private final HospitalOperationsService operations;
     private final LiveUpdates live;
     private final Prescriptions prescriptions;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private FollowUpService followUps;
 
     public Reception(JdbcTemplate db, DoctorCalendar calendar, AppointmentRepository visits,
                      PatientRepository patients, AppointmentService bookings, HospitalOperationsService operations,
@@ -49,7 +51,16 @@ public class Reception {
     public record Family(@Valid Identity patient, long hospitalId, long doctorId, @NotNull LocalDate date,
                          @NotNull LocalTime slot, @NotNull AppointmentType type, @Size(max=2000) String complaint,
                          Long patientId, @Size(max=40) String healthId, @Size(max=40) String relationship,
-                         @Size(max=20) String contact, @Size(max=100) List<@NotNull Long> distinctFrom) {}
+                         @Size(max=20) String contact, @Size(max=100) List<@NotNull Long> distinctFrom,
+                         Long followUpId) {
+        public Family(Identity patient, long hospitalId, long doctorId, LocalDate date,
+                      LocalTime slot, AppointmentType type, String complaint,
+                      Long patientId, String healthId, String relationship,
+                      String contact, List<Long> distinctFrom) {
+            this(patient, hospitalId, doctorId, date, slot, type, complaint, patientId, healthId,
+                    relationship, contact, distinctFrom, null);
+        }
+    }
     public record Member(long id,String name,LocalDate dob,String healthId,String relationship,boolean verified) {}
     public record ReviewIdentity(@NotBlank @Size(max=150) String name, @NotNull LocalDate dob,
                                  @NotBlank @Size(max=20) String phone) {}
@@ -94,6 +105,7 @@ public class Reception {
         if(details.name.strip().length()<2) throw invalid("Enter the patient's full name.");
         var p=new Patient();
         p.setHasAccount(false);
+        p.setIdentityVerified(false);
         p.setRegisteredHospitalId(hospital);
         p.setContactPhone(digits(phone));
         p.setFullName(details.name.strip());
@@ -106,14 +118,34 @@ public class Reception {
 
     private List<Member> members(long owner) {
         return db.query("""
-            select p.id,p.full_name,p.date_of_birth,p.madeasi_health_id,
-                (array_agg(a.family_relationship order by a.id desc))[1],
-                bool_or(a.checked_in_by_user_id is not null)
-            from appointments a join patients p on p.id=a.patient_id
-            where a.booked_by_user_id=? and p.user_id is null and not p.has_account
-            group by p.id order by p.full_name,p.id
+            with combined as (
+                select p.id, p.full_name, p.date_of_birth, p.madeasi_health_id,
+                       fm.relationship, fm.id as link_id
+                from family_members fm
+                join patients p on p.id = fm.patient_id
+                where fm.owner_user_id = ? and fm.consent_status = 'GRANTED'
+                union
+                select p.id, p.full_name, p.date_of_birth, p.madeasi_health_id,
+                       null::varchar as relationship, null::bigint as link_id
+                from appointments a
+                join patients p on p.id = a.patient_id
+                where a.booked_by_user_id = ? and p.user_id is null and not p.has_account
+            )
+            select c.id, c.full_name, c.date_of_birth, c.madeasi_health_id,
+                   coalesce(
+                       max(c.relationship),
+                       (select (array_agg(a2.family_relationship order by a2.id desc))[1]
+                        from appointments a2 where a2.booked_by_user_id=? and a2.patient_id=c.id)
+                   ) as relationship,
+                   exists(
+                       select 1 from appointments a3
+                       where a3.patient_id = c.id and a3.checked_in_by_user_id is not null
+                   ) as verified
+            from combined c
+            group by c.id, c.full_name, c.date_of_birth, c.madeasi_health_id
+            order by c.full_name, c.id
             """,(r,i)->new Member(r.getLong(1),r.getString(2),r.getObject(3,LocalDate.class),
-                r.getString(4),r.getString(5),r.getBoolean(6)),owner);
+                r.getString(4),r.getString(5),r.getBoolean(6)),owner,owner,owner);
     }
 
     public List<Member> familyMembers(String email) {
@@ -163,7 +195,8 @@ public class Reception {
         }
         var a=new Appointment();
         a.setBookedByUserId(user);
-        a.setVisitType(existing?PatientVisitType.EXISTING_PATIENT:PatientVisitType.NEW_PATIENT);
+        a.setVisitType(request.followUpId()!=null?PatientVisitType.FOLLOW_UP:(existing?PatientVisitType.EXISTING_PATIENT:PatientVisitType.NEW_PATIENT));
+        a.setFollowUpId(request.followUpId());
         a.setAppointmentDate(request.date);
         a.setSlotTime(request.slot);
         a.setAppointmentType(request.type);
@@ -172,6 +205,15 @@ public class Reception {
         var saved=bookings.createAppointment(a,patient,request.doctorId,request.hospitalId);
         if(relation!=null && !relation.isBlank())
             db.update("update appointments set family_relationship=? where id=?",relation,saved.getId());
+        String linkRel=(relation!=null && FamilyMemberService.SUPPORTED_RELATIONSHIPS.contains(relation))?relation:"Other";
+        if(!existing) {
+            db.update("""
+                insert into family_members(owner_user_id,patient_id,relationship,link_method,consent_status,share_medical_history,responded_at)
+                values(?,?,?,'NEW_DEPENDENT','GRANTED',false,clock_timestamp())
+                on conflict do nothing
+                """,user,patient,linkRel);
+        }
+        live.appointment(saved,null,true);
         audit(user,saved.getId(),"appointments","CREATE","Family appointment booked");
         return saved.getId();
     }
@@ -186,7 +228,7 @@ public class Reception {
             where d.hospital_id=? and d.is_available order by d.full_name
             """,day,s.hospital);
         var rows=db.queryForList("""
-            select a.id,d.full_name doctor,a.doctor_id,a.slot_time,a.booking_source,a.visit_type,
+            select a.id,d.full_name doctor,a.doctor_id,a.slot_time,a.booking_source,a.visit_type,a.follow_up_id,
                 a.checked_in_at,a.visit_completed_at,a.status,a.queue_token,a.is_late_arrival,
                 case when a.checked_in_at is not null then p.full_name end as patient,
                 p.user_id is null as accountless, v.version as rx_version, receipt.version_id is not null as handed,
@@ -229,18 +271,60 @@ public class Reception {
     }
 
     private Map<String,Object> verify(Staff s,Lookup lookup) {
+        String num=digits(lookup.phone);
         var found=db.queryForList("""
             select a.id,a.patient_id,p.full_name,to_char(p.date_of_birth,'YYYY-MM-DD') as date_of_birth,
                 to_char(a.appointment_date,'YYYY-MM-DD') as appointment_date,a.slot_time,d.full_name doctor,
-                a.booked_by_user_id is not null as family,a.status,a.checked_in_at
+                a.booked_by_user_id is not null as family,a.status,a.checked_in_at,
+                p.madeasi_health_id as health_id,a.family_relationship as relationship,
+                p.identity_verified,coalesce(bp.full_name,bu.email) as booker_name,
+                a.visit_type,a.follow_up_id
             from appointments a join patients p on p.id=a.patient_id join doctors d on d.id=a.doctor_id
-            join users u on u.id=coalesce(a.booked_by_user_id,p.user_id)
+            left join users bu on bu.id=a.booked_by_user_id
+            left join patients bp on bp.user_id=bu.id
+            left join users pu on pu.id=p.user_id
             where a.hospital_id=? and a.id=? and a.booking_source='ONLINE'
-            and regexp_replace(u.phone,'[^0-9]','','g')=?
-            """,s.hospital,lookup.id,digits(lookup.phone));
+            and (regexp_replace(coalesce(bu.phone,''),'[^0-9]','','g')=?
+                 or regexp_replace(coalesce(pu.phone,p.contact_phone,''),'[^0-9]','','g')=?)
+            """,s.hospital,lookup.id,num,num);
         if(found.size()!=1) throw invalid("No matching online appointment at this hospital.");
         audit(s.user,lookup.id,"appointments","VIEW","Online booking checked");
         return found.getFirst();
+    }
+
+    public List<Map<String,Object>> searchOnlineArrivals(String email,String query) {
+        var s=staff(email);
+        String q=query==null?"":query.trim();
+        if(q.isEmpty()) throw invalid("Enter an Appointment ID, Health ID, mobile number, or patient name.");
+        String digitTerm=q.replaceAll("[ +()-]","");
+        Long exactId=digitTerm.matches("[0-9]{1,12}")?Long.parseLong(digitTerm):null;
+        String likeName="%"+q.toLowerCase(Locale.ROOT)+"%";
+        var rows=db.queryForList("""
+            select a.id,a.patient_id,p.full_name,to_char(p.date_of_birth,'YYYY-MM-DD') as date_of_birth,
+                to_char(a.appointment_date,'YYYY-MM-DD') as appointment_date,a.slot_time,d.full_name doctor,
+                a.booked_by_user_id is not null as family,a.status,a.checked_in_at,
+                p.madeasi_health_id as health_id,a.family_relationship as relationship,
+                p.identity_verified,coalesce(bp.full_name,bu.email) as booker_name,
+                a.visit_type,a.follow_up_id,
+                coalesce(pu.phone,p.contact_phone,bu.phone) as lookup_phone
+            from appointments a join patients p on p.id=a.patient_id join doctors d on d.id=a.doctor_id
+            left join users bu on bu.id=a.booked_by_user_id
+            left join patients bp on bp.user_id=bu.id
+            left join users pu on pu.id=p.user_id
+            where a.hospital_id=? and a.appointment_date=? and a.booking_source='ONLINE'
+              and a.checked_in_at is null and a.status in ('CONFIRMED','BOOKED','WAITING')
+              and (
+                (?::bigint is not null and a.id=?)
+                or upper(btrim(p.madeasi_health_id))=upper(?)
+                or (?<>'' and (regexp_replace(coalesce(pu.phone,p.contact_phone,''),'[^0-9]','','g')=?
+                               or regexp_replace(coalesce(bu.phone,''),'[^0-9]','','g')=?))
+                or lower(p.full_name) like ?
+              )
+            order by a.slot_time asc nulls last, a.id asc
+            limit 10
+            """,s.hospital,today(),exactId,exactId,q,digitTerm.matches("[0-9]{7,15}")?digitTerm:"",digitTerm,digitTerm,likeName);
+        if(!rows.isEmpty()) audit(s.user,((Number)rows.getFirst().get("id")).longValue(),"appointments","VIEW","Online arrival search");
+        return rows;
     }
 
     public List<Match> candidates(String email,ReviewIdentity identity) {
@@ -332,6 +416,8 @@ public class Reception {
         a.setQueueToken(String.format(Locale.ROOT,"T-%03d",a.getTokenNumber()));
         a.setCheckedInByUserId(s.user);
         a.setCheckedInAt(OffsetDateTime.now());
+        db.update("update patients set identity_verified=true,updated_at=clock_timestamp() where id=? and not identity_verified",
+                a.getPatient().getId());
         return save(s,a,WAITING);
     }
 
@@ -362,6 +448,8 @@ public class Reception {
         a.setAppointmentType(request.type);
         a.setCheckedInAt(OffsetDateTime.now());
         a.setCheckedInByUserId(s.user);
+        db.update("update patients set identity_verified=true,updated_at=clock_timestamp() where id=? and not identity_verified",
+                patient);
         return save(s,bookings.createAppointment(a,patient,request.doctorId,s.hospital),WAITING);
     }
 
@@ -484,6 +572,8 @@ public class Reception {
         if(reason==null || reason.isBlank() || reason.length()>500) throw invalid("Record the manual no-show review.");
         a.setLateAdjustmentNote(reason.strip());
         a.setHoldNoShowSlot(!policy.releaseNoShowSlot());
-        return save(s,a,NO_SHOW);
+        Ticket saved = save(s,a,NO_SHOW);
+        if(followUps!=null) followUps.releaseOnAppointmentCancel(a.getId());
+        return saved;
     }
 }

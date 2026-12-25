@@ -96,20 +96,61 @@ function WalkIn({ doctors, run, submit, commit }) {
 
 function Online({ run, submit, date }) {
   const [match,setMatch]=useState()
-  return <>
-    <form className="grid gap-3" onChange={()=>setMatch(null)} onSubmit={e=>{
+  const [candidates,setCandidates]=useState([])
+  const [idVal,setIdVal]=useState('')
+  const [phoneVal,setPhoneVal]=useState('')
+  const [queryVal,setQueryVal]=useState('')
+
+  return <div className="space-y-4">
+    <form className="grid gap-2" onSubmit={e=>{
       e.preventDefault()
-      const booking=Object.fromEntries(new FormData(e.currentTarget))
-      booking.id=Number(booking.id)
+      setMatch(null)
+      run(async()=>{
+        const list=await post('/online-search',{query:queryVal})
+        setCandidates(list)
+      })
+    }}>
+      <label>Quick search online arrivals
+        <input className={control} value={queryVal} onChange={e=>setQueryVal(e.target.value)}
+          placeholder="Appointment ID, Health ID, phone, or patient name" required/>
+      </label>
+      <button className={secondary}>Lookup pending bookings</button>
+    </form>
+
+    {candidates.length > 0 && <div className="space-y-2 rounded-xl bg-slate-50 p-3 text-xs">
+      <strong className="text-[#123B70]">Matching online appointments ({candidates.length})</strong>
+      {candidates.map(c => <button key={c.id} type="button" className={secondary + ' block w-full text-left wrap-anywhere'}
+        onClick={()=>{
+          setIdVal(String(c.id))
+          if(c.lookup_phone) setPhoneVal(c.lookup_phone)
+          setMatch({...c, booking:{id:c.id, phone:c.lookup_phone || phoneVal}})
+        }}>
+        #{c.id} · <strong>{c.full_name}</strong>{c.relationship ? ` (${c.relationship})` : ''} · {c.doctor} · {c.slot_time?.slice(0,5)}
+        {c.visit_type === 'FOLLOW_UP' || c.follow_up_id ? <span className="ml-1.5 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">Follow-up Visit</span> : null}
+        {c.family && <span className="block text-[11px] text-slate-600">Booked by: {c.booker_name}</span>}
+      </button>)}
+    </div>}
+
+    <form className="grid gap-3 border-t border-slate-100 pt-3" onChange={()=>setMatch(null)} onSubmit={e=>{
+      e.preventDefault()
+      const booking={id:Number(idVal), phone:phoneVal}
       run(async()=>setMatch({...await post('/verify',booking),booking}))
     }}>
-      <label>Appointment ID<input className={control} name="id" type="number" min="1" required/></label>
-      <label>Booking account’s registered number<input className={control} type="tel" name="phone" required/></label>
+      <label>Appointment ID<input className={control} name="id" type="number" min="1" value={idVal} onChange={e=>setIdVal(e.target.value)} required/></label>
+      <label>Booking account’s or patient’s mobile number<input className={control} type="tel" name="phone" value={phoneVal} onChange={e=>setPhoneVal(e.target.value)} required/></label>
       <button className={secondary}>Find appointment</button>
     </form>
-    {match && <div className="mt-4 space-y-2 rounded-xl bg-slate-50 p-4">
-      {match.family && <p className="font-semibold text-teal-800">Family booking · Verify the person receiving care</p>}
+    {match && <div className="mt-4 space-y-2 rounded-xl bg-slate-50 p-4 text-sm">
+      {match.family && <p className="font-semibold text-teal-800">
+        Family booking{match.relationship ? ` (${match.relationship})` : ''} · Booked by {match.booker_name || 'family account'} · Verify the person receiving care
+      </p>}
+      {(match.visit_type === 'FOLLOW_UP' || match.follow_up_id) && <p className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900">
+        Follow-up Visit
+      </p>}
       <strong>{match.full_name} · Born {match.date_of_birth}</strong>
+      {match.health_id && <p className="text-xs text-slate-600">
+        Health ID: <strong>{match.health_id}</strong> · {match.identity_verified ? 'Verified Patient' : 'Unverified dependent (verify identity at desk)'}
+      </p>}
       <p>{match.doctor} · {match.appointment_date} · {match.slot_time?.slice(0,5)} IST · {match.status}</p>
       {date===match.appointment_date && pendingArrival(match) &&
         <form className="grid gap-3" onSubmit={e=>{
@@ -122,7 +163,7 @@ function Online({ run, submit, date }) {
           <button className={primary}>Confirm arrival and issue token</button>
         </form>}
     </div>}
-  </>
+  </div>
 }
 
 function PatientDecision({visit:v, submit,busy}) {
@@ -249,6 +290,7 @@ export default function Reception() {
                 const pending=pendingArrival(v)
                 return <div key={v.id} data-visit={v.id} className={'flex flex-wrap items-center justify-between gap-2 rounded-xl p-3 wrap-anywhere '+(rank(v)===0?'bg-teal-50 ring-1 ring-teal-200':'bg-slate-50')}>
                   <div><strong>{v.queue_token || 'Appointment #'+v.id} {v.patient}</strong> · {v.slot_time?.slice(0,5)}
+                    {(v.visit_type === 'FOLLOW_UP' || v.follow_up_id) && <span className="ml-2 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">Follow-up Visit</span>}
                     <p>{pending?'Awaiting arrival':v.status.replaceAll('_',' ')} · {v.booking_source.replace('_',' ')}{v.is_late_arrival?' · Late':''}</p>
                     {v.checked_in_at && <small>Arrived {time(v.checked_in_at)} {v.visit_completed_at && ' · Left '+time(v.visit_completed_at)}</small>}
                   </div>

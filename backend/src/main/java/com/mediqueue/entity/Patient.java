@@ -44,6 +44,9 @@ public class Patient {
     @Column(name = "has_account", nullable = false)
     private Boolean hasAccount = Boolean.TRUE;
 
+    @Column(name = "identity_verified", nullable = false)
+    private Boolean identityVerified = Boolean.TRUE;
+
     @Column(name = "madeasi_health_id", nullable = false, unique = true, length = 32)
     private String madeasiHealthId;
 
@@ -90,6 +93,12 @@ public class Patient {
         OffsetDateTime now = OffsetDateTime.now();
         if (this.createdAt == null) {
             this.createdAt = now;
+        }
+        if (this.hasAccount == null) {
+            this.hasAccount = Boolean.TRUE;
+        }
+        if (this.identityVerified == null) {
+            this.identityVerified = Boolean.TRUE;
         }
         this.updatedAt = now;
     }
@@ -241,5 +250,13 @@ public class Patient {
 
     public void setHasAccount(Boolean hasAccount) {
         this.hasAccount = hasAccount;
+    }
+
+    public Boolean getIdentityVerified() {
+        return identityVerified;
+    }
+
+    public void setIdentityVerified(Boolean identityVerified) {
+        this.identityVerified = identityVerified;
     }
 }

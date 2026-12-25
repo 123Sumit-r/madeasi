@@ -132,4 +132,14 @@ class Prescriptions {
             where v.id=? and p.user_id=? for share of v
             """,(r,i)->read(r),key,user).stream().findFirst().orElseThrow(()->new AccessDeniedException("Access denied"));
     }
+
+    Version forAuthorizedPatient(long patientId,long key) {
+        return db.query("""
+            select v.* from prescription_versions v
+            join consultation_sessions s on s.appointment_id=v.appointment_id
+            join appointments a on a.id=s.appointment_id and a.status in ('COMPLETED','CONSULTATION_COMPLETED','VISIT_COMPLETED')
+            join health_records r on r.id=s.record_id and r.patient_id=a.patient_id and r.appointment_id=a.id
+            where v.id=? and r.patient_id=? for share of v
+            """,(r,i)->read(r),key,patientId).stream().findFirst().orElseThrow(()->new AccessDeniedException("Access denied"));
+    }
 }

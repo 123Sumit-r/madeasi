@@ -42,7 +42,9 @@ public record AppointmentCreateRequest(
 
         BookingSource bookingSource,
 
-        PatientVisitType visitType
+        PatientVisitType visitType,
+
+        Long followUpId
 ) {
     public AppointmentCreateRequest(
             Long patientId,
@@ -57,6 +59,25 @@ public record AppointmentCreateRequest(
             String chiefComplaint,
             Integer estimatedWaitMins) {
         this(patientId, doctorId, hospitalId, appointmentDate, slotTime, tokenNumber,
-                appointmentType, isEmergencyPriority, priorityLevel, chiefComplaint, estimatedWaitMins, null, null);
+                appointmentType, isEmergencyPriority, priorityLevel, chiefComplaint, estimatedWaitMins, null, null, null);
+    }
+
+    public AppointmentCreateRequest(
+            Long patientId,
+            Long doctorId,
+            Long hospitalId,
+            LocalDate appointmentDate,
+            LocalTime slotTime,
+            Integer tokenNumber,
+            AppointmentType appointmentType,
+            Boolean isEmergencyPriority,
+            Short priorityLevel,
+            String chiefComplaint,
+            Integer estimatedWaitMins,
+            BookingSource bookingSource,
+            PatientVisitType visitType) {
+        this(patientId, doctorId, hospitalId, appointmentDate, slotTime, tokenNumber,
+                appointmentType, isEmergencyPriority, priorityLevel, chiefComplaint, estimatedWaitMins,
+                bookingSource, visitType, null);
     }
 }

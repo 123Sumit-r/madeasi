@@ -110,6 +110,12 @@ public class Appointment {
     @Column(name = "priority_reason", length = 500)
     private String priorityReason;
 
+    @Column(name = "family_relationship", length = 40)
+    private String familyRelationship;
+
+    @Column(name = "follow_up_id")
+    private Long followUpId;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "appointment_type", nullable = false, length = 30)
     private AppointmentType appointmentType = AppointmentType.REGULAR_OPD;
@@ -418,5 +424,21 @@ public class Appointment {
 
     public void setPriorityReason(String priorityReason) {
         this.priorityReason = priorityReason;
+    }
+
+    public String getFamilyRelationship() {
+        return familyRelationship;
+    }
+
+    public void setFamilyRelationship(String familyRelationship) {
+        this.familyRelationship = familyRelationship;
+    }
+
+    public Long getFollowUpId() {
+        return followUpId;
+    }
+
+    public void setFollowUpId(Long followUpId) {
+        this.followUpId = followUpId;
     }
 }

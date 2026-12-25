@@ -1,6 +1,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { canCallNext, identity, pendingArrival, familyDetails, matchingMembers } from '../src/account/reception.js'
+import {
+  canCallNext,
+  clearBookingFamilyTarget,
+  familyDetails,
+  identity,
+  matchingMembers,
+  peekBookingFamilyTarget,
+  pendingArrival,
+  RELATIONSHIPS,
+  setBookingFamilyTarget,
+} from '../src/account/reception.js'
 import { postLoginPath } from '../src/utils/authRoutes.js'
 
 test('reception sign-in returns to the correct portal',()=>{
@@ -47,4 +57,19 @@ test('new family registration requires manual review of potential duplicates',()
   form.set('dob','2001-01-01')
   assert.deepEqual(matchingMembers(profiles,identity(form)),[])
   assert.equal(familyDetails(form,profiles).relationship,'Parent')
+})
+
+test('supported family relationships and preselected booking target work cleanly', () => {
+  assert.deepEqual(RELATIONSHIPS, ['Mother', 'Father', 'Spouse', 'Son', 'Daughter', 'Brother', 'Sister', 'Other'])
+  const store = new Map()
+  globalThis.sessionStorage = {
+    setItem: (k, v) => store.set(k, String(v)),
+    getItem: (k) => store.get(k) ?? null,
+    removeItem: (k) => store.delete(k),
+  }
+  setBookingFamilyTarget(99)
+  assert.equal(peekBookingFamilyTarget(), '99')
+  clearBookingFamilyTarget()
+  assert.equal(peekBookingFamilyTarget(), '')
+  delete globalThis.sessionStorage
 })

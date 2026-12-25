@@ -1,3 +1,48 @@
+export const RELATIONSHIPS = ['Mother', 'Father', 'Spouse', 'Son', 'Daughter', 'Brother', 'Sister', 'Other']
+const TARGET_KEY = 'madeasi_family_member_id'
+const FOLLOWUP_KEY = 'madeasi_followup_target'
+
+export function setFollowUpTarget(target) {
+  try {
+    if (target) sessionStorage.setItem(FOLLOWUP_KEY, JSON.stringify(target))
+  } catch { /* ignore */ }
+}
+
+export function peekFollowUpTarget() {
+  try {
+    const raw = sessionStorage.getItem(FOLLOWUP_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+
+export function clearFollowUpTarget() {
+  try {
+    sessionStorage.removeItem(FOLLOWUP_KEY)
+  } catch { /* ignore */ }
+}
+
+export function setBookingFamilyTarget(patientId) {
+  try {
+    if (patientId) sessionStorage.setItem(TARGET_KEY, String(patientId))
+  } catch { /* ignore storage restrictions */ }
+}
+
+export function peekBookingFamilyTarget() {
+  try {
+    return sessionStorage.getItem(TARGET_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
+export function clearBookingFamilyTarget() {
+  try {
+    sessionStorage.removeItem(TARGET_KEY)
+  } catch { /* ignore */ }
+}
+
 export function identity(form) {
   return { name:form.get('patientName').trim(), dob:form.get('dob'), gender:form.get('gender') }
 }

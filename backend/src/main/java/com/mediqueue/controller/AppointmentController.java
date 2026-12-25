@@ -82,6 +82,7 @@ public class AppointmentController {
             appointment.setIsEmergencyPriority(appointment.getAppointmentType()==com.mediqueue.entity.enums.AppointmentType.EMERGENCY_PRIORITY);
             appointment.setVisitType(com.mediqueue.entity.enums.PatientVisitType.EXISTING_PATIENT);
         }
+        appointment.setFollowUpId(request.followUpId());
         Appointment saved = appointmentService.createAppointment(
                 appointment,
                 request.patientId(),

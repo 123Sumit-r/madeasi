@@ -33,6 +33,9 @@ public class Consultations {
     private final JsonMapper json;
     private final TransactionTemplate independent;
 
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private FollowUpService followUps;
+
     public Consultations(JdbcTemplate db,DoctorScope scope,DoctorCalendar calendar,AppointmentService appointments,
                          HealthRecordService records,NotificationService notifications,LiveUpdates live,
                          JsonMapper json,PlatformTransactionManager manager,Prescriptions prescriptions) {
@@ -156,7 +159,7 @@ public class Consultations {
                    extract(year from age(?,p.date_of_birth))::int as age,
                    p.blood_group,p.allergies_summary,p.chronic_conditions,x.current_medications,
                    x.previous_surgeries,x.family_history,a.chief_complaint,a.appointment_date,a.slot_time,
-                   a.appointment_type,a.booking_source,a.visit_type,a.token_number,a.queue_token,
+                   a.appointment_type,a.booking_source,a.visit_type,a.follow_up_id,a.token_number,a.queue_token,
                    h.name as hospital,s.revision,s.draft::text as content,
                    s.expires_at,s.updated_at,
             """+ACCESS+"""
@@ -168,6 +171,10 @@ public class Consultations {
         if (content!=null) result.put("draft",json.readValue(content,ClinicalNote.class));
         result.put("accountless",v.patientUser==0);
         result.put("prescriber",prescriptions.context(id));
+        if (followUps != null) {
+            var fuContext = followUps.followUpContextForConsultation(id);
+            if (fuContext != null) result.put("follow_up_context", fuContext);
+        }
         audit(v.doctorUser,v.patient,id,"VIEW","Consultation and self-reported profile");
         return result;
     }
@@ -225,11 +232,14 @@ public class Consultations {
             where a.patient_id=? and a.status='IN_CONSULTATION' order by a.id desc
             """,patient);
         var profile=db.queryForMap("""
-            select p.madeasi_health_id,p.blood_group,p.allergies_summary,p.chronic_conditions,
+            select p.id as patient_id,p.full_name,p.madeasi_health_id,p.gender,p.date_of_birth,
+                   extract(year from age(?,p.date_of_birth))::int as age,
+                   p.blood_group,p.allergies_summary,p.chronic_conditions,
                    x.previous_surgeries,x.family_history,x.current_medications
             from patients p left join patient_profile_details x on x.patient_id=p.id where p.id=?
-            """,patient);
-        return Map.of("access",access,"profile",profile,"records",timeline(actor,patient,null,null));
+            """,today(),patient);
+        List<Map<String,Object>> patientFollowUps = followUps != null ? followUps.listForPatient(patient) : List.of();
+        return Map.of("access",access,"profile",profile,"records",timeline(actor,patient,null,null),"followUps",patientFollowUps);
     }
 
     // A queue event can arrive while a completed chart is being unmounted.
@@ -250,7 +260,7 @@ public class Consultations {
 
     // Explicit patient-facing projection for both readers. Private clinical_notes,
     // unfinished drafts, legacy confidential records and unrelated reports stay out.
-    private List<Map<String,Object>> timeline(long actor,long patient,Long visit,Long hospital) {
+    List<Map<String,Object>> timeline(long actor,long patient,Long visit,Long hospital) {
         var rows=db.queryForList("""
             select r.id,r.appointment_id,r.visit_date,(r.visit_date at time zone 'Asia/Kolkata')::date as day,
                 coalesce(s.summary->>'hospital',h.name) as hospital,
@@ -294,10 +304,15 @@ public class Consultations {
         record.setSymptomsSummary(note.symptoms());
         record.setClinicalNotes(note.privateNotes());
         record.setVitalsJson(note.vitals());
-        record.setFollowUpDate(note.followUpDate());
+        var resolvedFollowUpDate = note.resolveFollowUpDate(today());
+        var resolvedFollowUpReason = note.resolveFollowUpReason();
+        record.setFollowUpDate(resolvedFollowUpDate);
         if (note.prescription()!=null) record.setPrescriptionJson(Map.of("reference","RX-"+id,"version",1));
         var saved=records.createHealthRecord(record,v.patient,v.doctor,v.hospital,id);
         var summary=note.summary();
+        if ((summary.get("followUp")==null || summary.get("followUp").isBlank()) && resolvedFollowUpReason!=null) {
+            summary.put("followUp",resolvedFollowUpReason);
+        }
         summary.put("doctor",v.author);
         summary.put("specialization",db.queryForObject("select specialization from doctors where id=?",String.class,v.doctor));
         summary.put("hospital",db.queryForObject("select name from hospitals where id=?",String.class,v.hospital));
@@ -309,18 +324,22 @@ public class Consultations {
         if (note.prescription()!=null) {
             prescriptions.issue(v.doctorUser,id,note);
             audit(v.doctorUser,v.patient,id,"CREATE","Prescription issued");
-            notice(v.patientUser,id,"RX_ISSUED","A new prescription is available in My Prescriptions.");
+            notice(v.patientUser,id,"RX_ISSUED","A new prescription is available in My Health Records.");
         }
         appointments.updateAppointmentStatus(id,AppointmentStatus.CONSULTATION_COMPLETED);
+        if (followUps != null) {
+            followUps.markCompletedForAppointment(id);
+            followUps.recordFromConsultation(id, v.patient, saved.getId(), v.doctor, v.hospital, note);
+        }
         for(long staff:db.queryForList("""
             select r.user_id from hospital_receptionists r join users u on u.id=r.user_id
             where r.hospital_id=? and u.is_active and u.role='RECEPTIONIST'
             """,Long.class,v.hospital))
             notice(staff,id,"CONSULTATION_COMPLETED","Consultation #"+id+" finished. Confirm departure at reception.");
         audit(v.doctorUser,v.patient,id,"CREATE","Consultation finalized");
-        notice(v.patientUser,id,"VISIT_COMPLETED","Consultation completed. Your summary is available in Medical History.");
-        if (note.followUpDate()!=null || note.followUp()!=null && !note.followUp().isBlank())
-            notice(v.patientUser,id,"VISIT_FOLLOW_UP","Review the next steps in your visit summary.");
+        notice(v.patientUser,id,"VISIT_COMPLETED","Consultation completed. Your summary is available in My Health Records.");
+        if (resolvedFollowUpDate!=null || resolvedFollowUpReason!=null)
+            notice(v.patientUser,id,"VISIT_FOLLOW_UP","Review the follow-up recommendation in My Health Records.");
     }
 
     public Map<String,Object> prescriptionStatus(String email,long id) {

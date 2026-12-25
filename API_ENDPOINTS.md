@@ -267,4 +267,35 @@ The patient-only `GET /api/v1/patients/me/emergency-updates` now includes the la
 | :--- | :--- | :--- | :--- | :--- |
 | Doctor Checkup Room | `GET` | `/api/v1/consultations/current` | `ROLE_DOCTOR` (active & verified listing) | Returns the currently assigned (`IN_CONSULTATION` or today's `CALLED`) appointment ID and status, or `{ active: false }` |
 | Reception Queue Control | `POST` | `/api/v1/reception/doctors/{doctor}/queue-paused?paused=true\|false` | `ROLE_RECEPTIONIST` (assigned hospital) | Pauses or resumes the doctor's daily queue at the receptionist's hospital and emits live dashboard sync |
+| Reception Online Arrival Search | `POST` | `/api/v1/reception/online-search` | `ROLE_RECEPTIONIST` (assigned hospital) | Searches today's pending online arrivals by Appointment ID, Health ID, patient or booker mobile number, or patient name |
+
+---
+
+## 10. Family Members & Privacy Endpoints (`local & !beta`)
+
+| Method | Path | Authorization | Notes |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/family-members` | `ROLE_PATIENT` | Lists linked family members and incoming link requests/consent controls for the signed-in patient |
+| `POST` | `/api/v1/family-members/new` | `ROLE_PATIENT` | Registers a dependent/family member without a login account (`identity_verified = false`, independent Health ID) |
+| `POST` | `/api/v1/family-members/link` | `ROLE_PATIENT` | Links an existing MADEASI patient via strict multi-factor lookup (Health ID + DOB + mobile); sends consent request to existing accounts |
+| `PUT` | `/api/v1/family-members/{linkId}` | `ROLE_PATIENT` (link owner) | Edits relationship label (and unverified dependent demographics before hospital check-in) |
+| `PATCH` | `/api/v1/family-members/{linkId}/respond?approve=true\|false` | `ROLE_PATIENT` (target patient) | Approves or declines an incoming Health ID link request |
+| `PATCH` | `/api/v1/family-members/{linkId}/medical-access?grant=true\|false` | `ROLE_PATIENT` (target patient) | Explicitly grants or withdraws family medical history and prescription viewing consent |
+| `DELETE` | `/api/v1/family-members/{linkId}` | `ROLE_PATIENT` (owner or target) | Removes the relationship link while preserving all patient identities, appointments, records, and prescriptions |
+| `GET` | `/api/v1/family-members/{linkId}/overview` | `ROLE_PATIENT` (link owner) | Returns permitted appointment summaries for the linked family member and consent status |
+| `GET` | `/api/v1/family-members/{linkId}/medical-history` | `ROLE_PATIENT` (owner + patient/guardian consent) | Returns authorized visit summaries; returns `403 Forbidden` without consent |
+| `GET` | `/api/v1/family-members/{linkId}/health-records` | `ROLE_PATIENT` (owner + patient/guardian consent) | Returns unified patient profile, consultation timeline with embedded prescriptions, and follow-up recommendations for an authorized family member; returns `403 Forbidden` without consent |
+| `GET` | `/api/v1/family-members/{linkId}/prescriptions/{versionId}/pdf` | `ROLE_PATIENT` (owner + patient/guardian consent) | Downloads authorized family prescription PDF; audited (`EXPORT`); returns `403 Forbidden` without consent |
+
+---
+
+## 11. Follow-up Recommendations & Reminders Endpoints (`local & !beta`)
+
+| Method | Path | Authorization | Notes |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/follow-ups/mine` | `ROLE_PATIENT` | Lists the signed-in patient's follow-up recommendations (`RECOMMENDED`, `BOOKED`, `COMPLETED`, `OVERDUE`, `CANCELLED`) dynamically syncing overdue state |
+| `GET` | `/api/v1/follow-ups/{id}/booking-context` | `ROLE_PATIENT` (owner or granted family link) | Returns pre-populated patient, hospital, doctor, target date, and follow-up reason metadata for booking |
+| `POST` | `/api/v1/follow-ups/{id}/cancel` | `ROLE_PATIENT` (owner or authorized guardian/consent) | Cancels an open follow-up recommendation (`CANCELLED`) and stops future reminders |
+
+- **Consultation & Booking Additions:** `GET /api/v1/consultations/mine` now includes `patient` summary metadata alongside `records`, `access`, and `followUps`. `PUT /api/v1/consultations/{id}/draft` accepts `followUpRequired`, `followUpDays`, and `followUpReason`. `GET /api/v1/consultations/{id}` returns `follow_up_context` (`Follow-up Visit` badge and previous consultation reference). `POST /api/v1/appointments` and `POST /api/v1/appointments/family` accept optional `followUpId` to link a follow-up recommendation as `BOOKED` and mark `visit_type = FOLLOW_UP`.
 

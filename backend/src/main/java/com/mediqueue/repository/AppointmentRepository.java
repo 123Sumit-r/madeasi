@@ -117,6 +117,32 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             Long id
     );
 
+    @Query("""
+            SELECT (COUNT(a) > 0) FROM Appointment a
+            WHERE a.patient.id = ?1
+              AND a.appointmentDate = ?2 AND a.slotTime = ?3
+              AND a.status NOT IN (
+                  com.mediqueue.entity.enums.AppointmentStatus.CANCELLED,
+                  com.mediqueue.entity.enums.AppointmentStatus.NO_SHOW,
+                  com.mediqueue.entity.enums.AppointmentStatus.RESCHEDULED
+              )
+            """)
+    boolean existsActivePatientSlot(Long patientId, LocalDate appointmentDate, java.time.LocalTime slotTime);
+
+    @Query("""
+            SELECT (COUNT(a) > 0) FROM Appointment a
+            WHERE a.patient.id = ?1
+              AND a.appointmentDate = ?2 AND a.slotTime = ?3
+              AND a.id <> ?4
+              AND a.status NOT IN (
+                  com.mediqueue.entity.enums.AppointmentStatus.CANCELLED,
+                  com.mediqueue.entity.enums.AppointmentStatus.NO_SHOW,
+                  com.mediqueue.entity.enums.AppointmentStatus.RESCHEDULED
+              )
+            """)
+    boolean existsActivePatientSlotOther(
+            Long patientId, LocalDate appointmentDate, java.time.LocalTime slotTime, Long appointmentId);
+
     boolean existsByPatientIdAndDoctorIdAndStatusIn(
             Long patientId, Long doctorId, Collection<AppointmentStatus> statuses);
 

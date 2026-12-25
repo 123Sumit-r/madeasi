@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { AlertCircle, CheckCircle2, ClipboardCheck, FileHeart, HeartPulse, LockKeyhole, Stethoscope } from 'lucide-react'
 import { apiRequest } from '../services/apiClient'
 import { dashboard, onRefresh } from '../services/live'
-import { primary, secondary, control, panel, todayIST } from './doctor'
+import { primary, secondary, control, panel, shift, todayIST } from './doctor'
 import { Timeline } from './MedicalHistory'
 import { PrescriptionForm } from './Prescriptions'
 import { previewPlan, readPlan } from './prescription'
@@ -160,6 +160,12 @@ function AuthorizedHistory({ url, initial }) {
 function ClinicalWorkspace({ url, chart, onComplete, children }) {
   const draft = chart.draft || {}
   const [revision, setRevision] = useState(chart.revision)
+  const [followUpRequired, setFollowUpRequired] = useState(
+    Boolean(draft.followUpRequired || draft.followUpDate || draft.followUpDays || draft.followUpReason)
+  )
+  const [followUpDays, setFollowUpDays] = useState(draft.followUpDays ?? '')
+  const [followUpDate, setFollowUpDate] = useState(draft.followUpDate || '')
+  const [followUpReason, setFollowUpReason] = useState(draft.followUpReason || draft.followUp || '')
   const [error, setError] = useState('')
   const [savedNotice, setSavedNotice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -172,9 +178,25 @@ function ClinicalWorkspace({ url, chart, onComplete, children }) {
       details.treatment = (details.advice || details.diagnosis || 'Clinical advice provided').trim()
     }
     details.prescription = readPlan(form)
+    details.followUpRequired = followUpRequired
+    if (followUpRequired) {
+      const daysNum = followUpDays !== '' ? Number(followUpDays) : null
+      details.followUpDays = daysNum
+      details.followUpDate = followUpDate || (daysNum ? shift(todayIST(), daysNum) : null)
+      details.followUpReason = followUpReason.trim() || null
+      details.followUp = details.followUpReason || details.followUp || null
+    } else {
+      details.followUpDays = null
+      details.followUpDate = null
+      details.followUpReason = null
+      details.followUp = null
+    }
     if (completing) {
       if (!details.diagnosis || !details.diagnosis.trim()) {
         throw Error('Enter a diagnosis before completing this consultation.')
+      }
+      if (details.followUpRequired && !details.followUpDate) {
+        throw Error('Enter recommended follow-up days or a target follow-up date.')
       }
       if (details.prescription) {
         previewPlan(details.prescription, details)
@@ -295,28 +317,83 @@ function ClinicalWorkspace({ url, chart, onComplete, children }) {
           </label>
         </div>
 
-        <div className="grid gap-4 rounded-xl bg-slate-50 p-4 sm:grid-cols-[14rem_1fr]">
-          <label className="block min-w-0 font-semibold text-slate-800">
-            Follow-up Date (Optional)
-            <input
-              type="date"
-              name="followUpDate"
-              defaultValue={draft.followUpDate || ''}
-              min={todayIST()}
-              className={control}
-            />
-          </label>
-          <label className="block min-w-0 font-semibold text-slate-800">
-            Follow-up Recommendation (Optional)
-            <input
-              type="text"
-              name="followUp"
-              defaultValue={draft.followUp || ''}
-              maxLength={2000}
-              placeholder="When to return or warning signs to watch..."
-              className={control}
-            />
-          </label>
+        <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-bold text-[#123B70]">Follow-up Recommendation (Optional)</span>
+            <div className="flex items-center gap-4 text-xs font-semibold text-slate-700">
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="radio"
+                  name="followUpRequiredToggle"
+                  checked={!followUpRequired}
+                  onChange={() => setFollowUpRequired(false)}
+                />
+                No follow-up
+              </label>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="radio"
+                  name="followUpRequiredToggle"
+                  checked={followUpRequired}
+                  onChange={() => {
+                    setFollowUpRequired(true)
+                    if (!followUpDays && !followUpDate) {
+                      setFollowUpDays('7')
+                      setFollowUpDate(shift(todayIST(), 7))
+                    }
+                  }}
+                />
+                Follow-up required (Yes)
+              </label>
+            </div>
+          </div>
+
+          {followUpRequired && (
+            <div className="grid gap-3 pt-1 sm:grid-cols-[10rem_13rem_1fr]">
+              <label className="block min-w-0 text-xs font-semibold text-slate-800">
+                Recommended after (days)
+                <input
+                  type="number"
+                  min="1"
+                  max="3650"
+                  value={followUpDays}
+                  onChange={(e) => {
+                    const val = e.target.value
+                    setFollowUpDays(val)
+                    const n = Number(val)
+                    if (n >= 1 && n <= 3650) {
+                      setFollowUpDate(shift(todayIST(), n))
+                    }
+                  }}
+                  placeholder="e.g. 7"
+                  className={control}
+                />
+              </label>
+              <label className="block min-w-0 text-xs font-semibold text-slate-800">
+                Recommended Follow-up Date
+                <input
+                  type="date"
+                  name="followUpDate"
+                  value={followUpDate}
+                  min={todayIST()}
+                  onChange={(e) => setFollowUpDate(e.target.value)}
+                  className={control}
+                />
+              </label>
+              <label className="block min-w-0 text-xs font-semibold text-slate-800">
+                Follow-up Reason / Instructions
+                <input
+                  type="text"
+                  name="followUp"
+                  value={followUpReason}
+                  maxLength={500}
+                  onChange={(e) => setFollowUpReason(e.target.value)}
+                  placeholder="e.g. Review blood pressure and treatment response"
+                  className={control}
+                />
+              </label>
+            </div>
+          )}
         </div>
 
         <details className="rounded-xl border border-slate-200 p-3.5">
@@ -407,6 +484,11 @@ export function Consultation({ id, onComplete, children }) {
                       {chart.booking_source === 'WALK_IN' ? 'Walk-in' : 'Online'}
                     </span>
                   )}
+                  {(chart.visit_type === 'FOLLOW_UP' || chart.follow_up_context) && (
+                    <span className="rounded-full bg-amber-300/25 px-2.5 py-0.5 text-amber-100 ring-1 ring-amber-200/50">
+                      Follow-up Visit
+                    </span>
+                  )}
                 </div>
                 <h2 className="mt-2 font-['Plus_Jakarta_Sans'] text-2xl font-extrabold">
                   {chart.full_name} · {chart.age ?? '—'} years
@@ -415,6 +497,11 @@ export function Consultation({ id, onComplete, children }) {
                   Health ID: <strong>{chart.madeasi_health_id || chart.hospital_patient_id || '—'}</strong> · {chart.gender || '—'}
                   {chart.blood_group && chart.blood_group !== 'UNKNOWN' ? ` · Blood Group ${chart.blood_group}` : ''}
                 </p>
+                {chart.follow_up_context && (
+                  <p className="mt-2 rounded-xl bg-white/15 px-3 py-2 text-xs text-teal-50">
+                    <strong>Previous Consultation #{chart.follow_up_context.original_appointment_id}</strong> ({chart.follow_up_context.previous_visit_date}) · Follow-up reason: {chart.follow_up_context.reason}
+                  </p>
+                )}
               </div>
               <div className="rounded-xl bg-white/10 px-4 py-2.5 text-xs sm:text-right">
                 <span className="block font-semibold text-teal-100">Reason for Visit</span>

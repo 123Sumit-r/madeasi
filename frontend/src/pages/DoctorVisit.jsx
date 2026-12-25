@@ -1,6 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { familyDetails, matchingMembers } from '../account/reception'
+import {
+  clearBookingFamilyTarget,
+  clearFollowUpTarget,
+  familyDetails,
+  matchingMembers,
+  peekBookingFamilyTarget,
+  peekFollowUpTarget,
+  RELATIONSHIPS,
+} from '../account/reception'
 import { IdentityFields } from '../account/IdentityFields'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
@@ -16,30 +24,46 @@ import { apiRequest } from '../services/apiClient'
 export default function DoctorVisit() {
   const { hospitalId, doctorId } = useParams()
   const { user } = useAuth()
-  const target = useLocation().state?.discovery
+  const targetState = useLocation().state
+  const target = targetState?.discovery
+  const routeFollowUp = targetState?.followUp
+  const [followUpCtx] = useState(() => routeFollowUp || peekFollowUpTarget())
   const navigate = useNavigate()
-  const [booking, setBooking] = useState(Boolean(target?.book))
-  const [date, setDate] = useState(target?.date >= todayIST() ? target.date : todayIST())
+  const [booking, setBooking] = useState(Boolean(target?.book || followUpCtx))
+  const [date, setDate] = useState(() => {
+    const preferred = followUpCtx?.recommendedDate || target?.date
+    return preferred && preferred >= todayIST() ? preferred : todayIST()
+  })
   const [slot, setSlot] = useState('')
-  const [visit, setVisit] = useState(target?.visit)
-  const [family,setFamily] = useState(false)
+  const [visit, setVisit] = useState(followUpCtx ? 'FOLLOW_UP' : target?.visit)
+  const [family,setFamily] = useState(Boolean(followUpCtx?.isFamily))
   const [members,setMembers]=useState()
   const [choice,setChoice]=useState('')
   const [matches,setMatches]=useState([])
-  async function selectFamily(enabled) {
+  const [relDraft,setRelDraft]=useState('Mother')
+  const [selfPatient,setSelfPatient]=useState(null)
+
+  async function selectFamily(enabled, preselectId = '') {
     setFamily(enabled)
     setChoice('')
     setMatches([])
     setMembers(undefined)
     setError('')
-    if(!enabled) return
+    if(!enabled) {
+      clearBookingFamilyTarget()
+      return
+    }
     try {
       const options=await apiRequest('/v1/appointments/family')
       setMembers(options)
-      if(!options.length) setChoice('new')
+      if(preselectId && options.some(o=>String(o.id)===String(preselectId))) {
+        setChoice(String(preselectId))
+      } else if(!options.length) {
+        setChoice('new')
+      }
     } catch(err) { setError(err.message) }
   }
-  const [complaint, setComplaint] = useState('')
+  const [complaint, setComplaint] = useState(() => followUpCtx?.reason ? `Follow-up: ${followUpCtx.reason}` : '')
   const [profile, setProfile] = useState()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -56,9 +80,19 @@ export default function DoctorVisit() {
       apiRequest('/v1/doctors/' + doctorId + '/profile')
         .then(value => { if (active) setProfile(value) })
         .catch(err => { if (active) setError(err.message) })
+      if (user?.id) {
+        apiRequest('/v1/patients/user/' + user.id)
+          .then(p => { if (active) setSelfPatient(p) })
+          .catch(() => {})
+      }
+      const targetId = followUpCtx?.isFamily ? followUpCtx.patientId : peekBookingFamilyTarget()
+      if (targetId) {
+        setBooking(true)
+        selectFamily(true, targetId)
+      }
     }, 0)
     return () => { active = false; clearTimeout(timer) }
-  }, [doctorId])
+  }, [doctorId, user?.id, followUpCtx?.isFamily, followUpCtx?.patientId])
 
   function choose(next) {
     setDate(next)
@@ -73,19 +107,40 @@ export default function DoctorVisit() {
     setError('')
     try {
       const form = new FormData(e.currentTarget)
-      const patient = family ? null : await apiRequest('/v1/patients/user/' + user.id)
+      const patient = family ? null : (selfPatient || await apiRequest('/v1/patients/user/' + user.id))
       const created = family ? await apiRequest('/v1/appointments/family', {
         method:'POST', body:{ ...familyDetails(form,members), hospitalId:Number(hospitalId), doctorId:doctor.id,
-          date, slot, type, complaint:complaint.trim() }
+          date, slot, type, complaint:complaint.trim(), followUpId: followUpCtx?.followUpId || null }
       }) : await bookAppointment({
         patientId:patient.id, doctorId:doctor.id, hospitalId:Number(hospitalId),
         appointmentDate:date, slotTime:slot, appointmentType:type,
         isEmergencyPriority:type === 'EMERGENCY_PRIORITY',
         chiefComplaint:complaint.trim() || 'General consultation',
+        followUpId: followUpCtx?.followUpId || null,
       })
-      navigate('/dashboard/patient', {replace:true, state:{ booked:created.id }})
+      clearBookingFamilyTarget()
+      clearFollowUpTarget()
+      const selectedMember = family && choice && choice !== 'new'
+        ? members?.find(m => String(m.id) === String(choice))
+        : null
+      const confirmation = {
+        id: created.id,
+        patientName: family
+          ? (choice === 'new' ? String(form.get('patientName') || '').trim() : selectedMember?.name)
+          : (patient?.fullName || user?.email),
+        bookerName: selfPatient?.fullName || user?.email,
+        healthId: family ? selectedMember?.healthId : patient?.madeasiHealthId,
+        relationship: family ? (choice === 'new' ? String(form.get('relationship') || '').trim() : selectedMember?.relationship) : null,
+        hospital: profile?.hospital || doctor?.hospital || `Hospital #${hospitalId}`,
+        doctor: profile?.fullName || doctor?.fullName || `Doctor #${doctorId}`,
+        date,
+        slot: slot.slice(0, 5),
+        status: created.status || 'CONFIRMED',
+        isFamily: family,
+      }
+      navigate('/dashboard/patient', {replace:true, state:{ booked:created.id, confirmation }})
     } catch (err) {
-      setError(err.status === 409 ? 'This slot was just taken. Choose another time.' : err.message)
+      setError(err.status === 409 ? (err.message || 'This slot was just taken. Choose another time.') : err.message)
       if (err.status===409) setSlot('')
       refresh()
       setBusy(false)
@@ -97,7 +152,16 @@ export default function DoctorVisit() {
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-6">
       {target ? <button className={secondary} onClick={()=>navigate(-1)}>← Back to search results</button> :
         <Link to="/search" className={secondary}>Find Doctors &amp; Hospitals</Link>}
-      <h1 className="my-5 text-2xl font-extrabold">{booking ? 'Book Appointment' : 'Doctor Profile'}</h1>
+      <h1 className="my-5 text-2xl font-extrabold">{followUpCtx ? 'Book Follow-up Appointment' : booking ? 'Book Appointment' : 'Doctor Profile'}</h1>
+      {followUpCtx && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
+        <div>
+          <strong className="text-sm text-[#123B70]">Follow-up Visit · Recommendation #{followUpCtx.followUpId}</strong>
+          <p className="mt-0.5">Patient: <strong>{followUpCtx.patientName}</strong> · Target Date: <strong>{followUpCtx.recommendedDate}</strong> · Reason: {followUpCtx.reason}</p>
+        </div>
+        <Link to={`/search/hospitals/${hospitalId}#doctors`} className={secondary + ' text-xs'}>
+          Choose another doctor at this hospital →
+        </Link>
+      </div>}
       {calendarError && <p role="alert" className="mb-4 text-red-800">{calendarError} <button className={secondary} onClick={refresh}>Retry</button></p>}
       {calendar && !doctor && <p role="alert">This doctor is no longer listed at this hospital.</p>}
       {!profile && error && <p role="alert">{error}</p>}
@@ -136,18 +200,21 @@ export default function DoctorVisit() {
                 {types.map(v=><option key={v} value={v}>{consultationLabel(v)}</option>)}
               </select>
             </label>
-            <label className="block font-semibold">Booking for
-              <select className={control} value={family?'family':'self'} onChange={e=>selectFamily(e.target.value==='family')}>
-                <option value="self">Myself</option><option value="family">Family member</option>
-              </select>
-            </label>
+            <div className="space-y-2 rounded-xl bg-slate-50 p-3">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-600">Who is this appointment for?</p>
+              <label className="block font-semibold">Booking for
+                <select className={control} value={family?'family':'self'} onChange={e=>selectFamily(e.target.value==='family')}>
+                  <option value="self">Myself</option><option value="family">Family member</option>
+                </select>
+              </label>
+            </div>
             {family && <>
-              <p className="text-sm">Use your registered number at reception. Booking does not grant access to the patient’s chart.</p>
+              <p className="text-sm text-slate-600">The family member can visit reception independently with the Appointment ID and registered contact number. Booking does not automatically share confidential medical charts.</p>
               {!members && !error && <p role="status">Loading family profiles…</p>}
               {members && <label className="block">Family profile
                 <select className={control} name="member" value={choice} required onChange={e=>{setChoice(e.target.value);setMatches([])}}>
                   <option value="">Select existing family member</option>
-                  {members.map(m=><option key={m.id} value={m.id}>{m.name} · {m.dob} · {m.relationship || 'Family'} · {m.healthId} · {m.verified?'Checked in before':'Verification pending'}</option>)}
+                  {members.map(m=><option key={m.id} value={m.id}>{m.name} · {m.dob} · {m.relationship || 'Family'} · {m.healthId} · {m.verified?'Verified':'Verification pending'}</option>)}
                   <option value="new">Add new family member</option>
                 </select>
               </label>}
@@ -158,7 +225,19 @@ export default function DoctorVisit() {
                 }
               }}>
                 <IdentityFields/>
-                <label className="block">Relationship to you<input className={control} name="relationship" required maxLength={40}/></label>
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap gap-1.5">
+                    {RELATIONSHIPS.map(rel=><button key={rel} type="button" onClick={()=>setRelDraft(rel)}
+                      className={'rounded-lg px-2.5 py-1 text-xs font-semibold '+(relDraft===rel?'bg-[#123B70] text-white':'bg-slate-100 text-slate-700 hover:bg-slate-200')}>{rel}</button>)}
+                  </div>
+                  <label className="block">Relationship to you
+                    <input className={control} name="relationship" value={relDraft} onChange={e=>setRelDraft(e.target.value)}
+                      list="family-rel-options" required maxLength={40}/>
+                  </label>
+                  <datalist id="family-rel-options">
+                    {RELATIONSHIPS.map(rel=><option key={rel} value={rel}/>)}
+                  </datalist>
+                </div>
                 <label className="block">Patient contact (optional)<input type="tel" name="contact" className={control} maxLength={20}/></label>
                 {matches.length>0 && <div className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm">
                   <strong>Possible matches · Confirm the Health ID</strong>
@@ -169,6 +248,12 @@ export default function DoctorVisit() {
               </div>}
               {choice && choice!=='new' && <label className="block"><input key={choice} type="checkbox" required/> I confirmed the patient’s details and Health ID</label>}
             </>}
+            {slot && <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-3 text-xs space-y-1">
+              <strong className="text-[#123B70]">Booking Summary</strong>
+              <p>Patient: <strong>{family ? (choice==='new' ? 'New family member' : (members?.find(m=>String(m.id)===choice)?.name || 'Select family member')) : (selfPatient?.fullName || 'Myself')}</strong></p>
+              <p>Doctor &amp; Hospital: {profile?.fullName} · {profile?.hospital}</p>
+              <p>Appointment: {date} at {slot.slice(0,5)} IST</p>
+            </div>}
             <label className="block font-semibold">Chief Complaint
               <textarea rows="3" className={control} value={complaint} onChange={e=>setComplaint(e.target.value)}
                 placeholder="Briefly describe your reason for visiting"/>

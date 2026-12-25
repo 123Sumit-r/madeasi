@@ -56,6 +56,8 @@ public class AppointmentServiceImpl implements AppointmentService {
 
     @Autowired(required=false)
     private com.mediqueue.service.NotificationService notifications;
+    @Autowired(required=false)
+    private com.mediqueue.service.FollowUpService followUps;
 
     private Appointment save(Appointment visit, LocalDate previous, boolean availability) {
         boolean created=visit.getId()==null;
@@ -155,16 +157,31 @@ public class AppointmentServiceImpl implements AppointmentService {
                 appointment.getSlotTime(), AppointmentStatus.CANCELLED)) {
             throw new DuplicateResourceException("Appointment", "slotTime", appointment.getSlotTime());
         }
+        if (appointment.getSlotTime() != null
+                && appointmentRepository.existsActivePatientSlot(
+                patientId, appointment.getAppointmentDate(), appointment.getSlotTime())) {
+            throw new DuplicateResourceException("Patient already has an appointment at this date and time");
+        }
 
         if (Boolean.TRUE.equals(appointment.getIsEmergencyPriority())
                 && (appointment.getPriorityLevel() == null || appointment.getPriorityLevel() >= 3)) {
             appointment.setPriorityLevel((short) 1);
         }
 
+        if (appointment.getFollowUpId() != null) {
+            appointment.setVisitType(PatientVisitType.FOLLOW_UP);
+        }
         appointment.setPatient(patient);
         appointment.setDoctor(doctor);
         appointment.setHospital(hospital);
-        return save(appointment, null, true);
+        Appointment saved = save(appointment, null, true);
+        if (saved.getFollowUpId() != null && followUps != null) {
+            Long actorId = saved.getBookedByUserId() != null
+                    ? saved.getBookedByUserId()
+                    : (patient.getUser() != null ? patient.getUser().getId() : null);
+            followUps.linkBooking(saved.getFollowUpId(), saved, actorId);
+        }
+        return saved;
     }
 
     @Override
@@ -318,7 +335,11 @@ public class AppointmentServiceImpl implements AppointmentService {
         if (appointment.getStatus() == AppointmentStatus.CANCELLED) return appointment;
         requireMovable(appointment);
         appointment.setStatus(AppointmentStatus.CANCELLED);
-        return save(appointment, null, true);
+        Appointment saved = save(appointment, null, true);
+        if (followUps != null) {
+            followUps.releaseOnAppointmentCancel(saved.getId());
+        }
+        return saved;
     }
 
     @Override
@@ -338,6 +359,10 @@ public class AppointmentServiceImpl implements AppointmentService {
                 appointment.getHospital().getId(), appointment.getDoctor().getId(),
                 appointmentDate, slotTime, AppointmentStatus.CANCELLED, appointment.getId())) {
             throw new DuplicateResourceException("Appointment", "slotTime", slotTime);
+        }
+        if (appointment.getPatient() != null && appointmentRepository.existsActivePatientSlotOther(
+                appointment.getPatient().getId(), appointmentDate, slotTime, appointment.getId())) {
+            throw new DuplicateResourceException("Patient already has an appointment at this date and time");
         }
         if (calendar!=null) {
             appointment.setTokenNumber(null);

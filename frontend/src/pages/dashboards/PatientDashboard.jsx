@@ -7,7 +7,7 @@ import { CalendarDays, Stethoscope } from 'lucide-react'
 import { consultationLabel } from '../../account/discovery'
 import { useAutoRefresh, useEmergencyUpdates } from '../../account/usePatientCalendar'
 import { todayIST, primary, secondary } from '../../account/doctor'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import Footer from '../../components/Footer'
 import Navbar from '../../components/Navbar'
 import { useAuth } from '../../context/useAuth'
@@ -27,8 +27,9 @@ import { beta, demoSymptoms } from '../../beta/config'
 import { FeedbackLink } from '../../beta/Welcome'
 import { accounts } from '../../account/policy'
 import { EmailBadge } from '../../account/Verification'
-import MedicalHistory, { Summary } from '../../account/MedicalHistory'
-import { MyPrescriptions } from '../../account/Prescriptions'
+import MyHealthRecords, { FollowUpList } from '../../account/MyHealthRecords'
+import FamilyMembers from '../../account/FamilyMembers'
+import { setFollowUpTarget } from '../../account/reception'
 
 const localCalendar = accounts && !beta
 const todayIso = localCalendar ? todayIST : () => new Date().toISOString().split('T')[0]
@@ -43,6 +44,7 @@ const mergeById = (first, rest) => {
 
 function PatientDashboard() {
   const { user } = useAuth()
+  const navigate = useNavigate()
   const { state } = useLocation()
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -314,6 +316,7 @@ function PatientDashboard() {
 
   function appointmentCard(appt, history=false) {
     const info = updates?.providers?.[appt.doctorId]
+    const meta = updates?.meta?.[appt.id]
     const affectedVisit = appt.status === 'EMERGENCY_LEAVE'
     const position = updates?.positions?.find(p=>p.appointment===appt.id)
     return <article key={appt.id} id={'visit-' + appt.id}
@@ -323,6 +326,16 @@ function PatientDashboard() {
         <div className="min-w-0">
           <h3 className="font-bold text-[#123B70]">{info?.doctor || 'Appointment #' + appt.id}</h3>
           {info && <p className="mt-1 text-slate-600">{info.specialization} · {info.hospital}</p>}
+          {meta && <p className="mt-1 text-xs font-semibold text-slate-700">
+            Patient: <span className="text-[#123B70]">{meta.patientName}</span>
+            {meta.isFamilyBooking && <span className="ml-1.5 rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-bold text-[#123B70]">
+              {meta.relationship || 'Family'}
+            </span>}
+            {meta.patientHealthId && ` · Health ID ${meta.patientHealthId}`}
+          </p>}
+          {meta?.isFamilyBooking && meta.bookerName && <p className="text-[11px] text-slate-500">
+            Booked by: {meta.bookerName} · {meta.identityVerified ? 'Verified Patient' : 'Identity verification at reception'}
+          </p>}
         </div>
         <span className={'rounded-full px-3 py-1 text-xs font-bold ' + (affectedVisit ? 'bg-red-100 text-red-800' : 'bg-teal-50 text-teal-800')}>
           {affectedVisit ? 'Emergency leave · action needed' : appt.status.replaceAll('_',' ')}
@@ -421,12 +434,49 @@ function PatientDashboard() {
             {beta && <div className="mt-4"><FeedbackLink light /></div>}
             {localCalendar && <div className="mt-4 flex flex-wrap gap-2 text-sm font-bold">
               <Link to="/profile" className="rounded-xl bg-white px-3 py-2 text-[#123B70] hover:bg-teal-50">Manage profile</Link>
+              <a href="#my-family" className="rounded-xl border border-white/70 px-3 py-2">My Family Members</a>
               <a href="#my-appointments" className="rounded-xl border border-white/70 px-3 py-2">My Appointments</a>
-              <a href="#medical-history" className="rounded-xl border border-white/70 px-3 py-2">Medical History</a>
-              <a href="#prescriptions" className="rounded-xl border border-white/70 px-3 py-2">My Prescriptions</a>
+              <a href="#my-health-records" className="rounded-xl border border-white/70 px-3 py-2">My Health Records</a>
               <Link to="/search" className="rounded-xl bg-teal-50 px-3 py-2 text-[#123B70] hover:bg-white">Find Doctors &amp; Hospitals</Link>
             </div>}
           </div>
+
+          {localCalendar && state?.confirmation && (
+            <section role="status" className="mt-5 rounded-3xl border border-teal-300 bg-teal-50 p-5 text-slate-800 shadow-xs space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-lg font-extrabold text-[#123B70]">
+                  Appointment Confirmed · #{state.confirmation.id}
+                </h2>
+                <span className="rounded-full bg-teal-700 px-3 py-1 text-xs font-bold text-white">
+                  {state.confirmation.status}
+                </span>
+              </div>
+              <div className="grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-3">
+                <p><strong>Patient:</strong> {state.confirmation.patientName}{state.confirmation.relationship ? ` (${state.confirmation.relationship})` : ''}</p>
+                <p><strong>Booked by:</strong> {state.confirmation.bookerName}</p>
+                {state.confirmation.healthId && <p><strong>Patient Health ID:</strong> {state.confirmation.healthId}</p>}
+                <p><strong>Hospital:</strong> {state.confirmation.hospital}</p>
+                <p><strong>Doctor:</strong> {state.confirmation.doctor}</p>
+                <p><strong>Date &amp; Time:</strong> {state.confirmation.date} · {state.confirmation.slot} IST</p>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white p-3 text-xs text-slate-700">
+                <p>
+                  <strong>Arrival Instructions:</strong> Visit the reception desk independently using Appointment <strong>#{state.confirmation.id}</strong> and the registered mobile number. Check-in generates the doctor queue token.
+                </p>
+                <button
+                  type="button"
+                  className={secondary + ' text-xs shrink-0'}
+                  onClick={() => {
+                    const summary = `MADEASI Appointment #${state.confirmation.id} | Patient: ${state.confirmation.patientName} | ${state.confirmation.hospital} - ${state.confirmation.doctor} | ${state.confirmation.date} at ${state.confirmation.slot} IST. Present this Appointment ID at reception for check-in.`
+                    navigator.clipboard?.writeText(summary).catch(() => {})
+                    setActionMessage('Arrival instructions copied.')
+                  }}
+                >
+                  Copy Arrival Instructions
+                </button>
+              </div>
+            </section>
+          )}
 
           {localCalendar && <HospitalFinder hospitals={hospitals} failed={suggestionsError}/>}
           {affected.length > 0 && <div role="alert" className="mt-5 rounded-2xl border border-red-300 bg-red-50 p-5 text-red-900">
@@ -618,6 +668,38 @@ function PatientDashboard() {
                   )}
                 </section>
               </div>
+              {localCalendar && (medical.value?.followUps || []).some((f) => ['OVERDUE', 'RECOMMENDED', 'BOOKED'].includes(f.status)) && (
+                <section className="mt-5 rounded-3xl border border-amber-200 bg-white p-5 shadow-sm sm:p-6 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-lg font-bold text-[#123B70]">Upcoming Follow-ups</h2>
+                    <a href="#my-health-records" className="text-xs font-bold text-teal-800 hover:underline">
+                      Open in My Health Records →
+                    </a>
+                  </div>
+                  <FollowUpList
+                    compact
+                    followUps={medical.value?.followUps || []}
+                    onBook={(fu) => {
+                      const targetDate = fu.recommended_date && fu.recommended_date >= todayIso() ? fu.recommended_date : todayIso()
+                      const payload = {
+                        followUpId: fu.id,
+                        patientId: fu.patient_id,
+                        hospitalId: fu.hospital_id,
+                        doctorId: fu.doctor_id,
+                        recommendedDate: targetDate,
+                        reason: fu.reason,
+                        patientName: fu.patient_name,
+                        isFamily: false,
+                      }
+                      setFollowUpTarget(payload)
+                      navigate(`/search/hospitals/${fu.hospital_id}/doctors/${fu.doctor_id}`, {
+                        state: { discovery: { book: true, date: targetDate, visit: 'FOLLOW_UP' }, followUp: payload },
+                      })
+                    }}
+                  />
+                </section>
+              )}
+              {localCalendar && <FamilyMembers onUpdate={refreshDashboard} />}
               <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
                 <h2 className="text-lg font-bold text-[#123B70]">{localCalendar ? 'Appointment History' : 'My Appointments'}</h2>
                 <div className="mt-4 space-y-3">
@@ -631,11 +713,7 @@ function PatientDashboard() {
                   </div>}
                 </div>
               </section>
-              {localCalendar && <MedicalHistory history={medical}/>}
-              {localCalendar && <MyPrescriptions history={medical}>{r=><>
-                {r.amendments?.map((m,i)=><p key={i} className="mt-2 font-bold text-amber-900">Correction · {m.correction}</p>)}
-                <Summary note={{...r.details,...r.measurements,...r}}/>
-              </>}</MyPrescriptions>}
+              {localCalendar && <MyHealthRecords history={medical} />}
               <div className="mt-8 grid gap-6 lg:grid-cols-2">
                 {/* Health Records & Diagnostic Reports */}
                 <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -697,7 +775,7 @@ function PatientDashboard() {
                   <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">
                     Data Sharing Consents
                   </h2>
-                  {localCalendar && <a className="mt-3 block font-semibold text-teal-800" href="#medical-history">Manage visit-specific access in Medical History</a>}
+                  {localCalendar && <a className="mt-3 block font-semibold text-teal-800" href="#my-health-records">Manage visit-specific access in My Health Records</a>}
                   {!beta && !localCalendar && <form onSubmit={handleGrantConsent} className="mt-3 flex flex-col flex-wrap gap-2 sm:flex-row">
                     <select
                       aria-label="Consent hospital" value={consentForm.hospitalId}
@@ -781,7 +859,9 @@ function PatientDashboard() {
                             </p>
                             <p className="mt-0.5 text-slate-600">{n.messageBody}</p>
                             {localCalendar&&n.notificationType?.startsWith('RX_')&&
-                              <a className="block py-2 font-bold text-teal-800" href="#prescriptions">Open My Prescriptions</a>}
+                              <a className="block py-2 font-bold text-teal-800" href="#my-health-records">Open My Health Records</a>}
+                            {localCalendar&&n.notificationType?.startsWith('FOLLOW_UP_')&&
+                              <a className="block py-2 font-bold text-teal-800" href="#my-health-records">View Follow-up Recommendation</a>}
                           </div>
                           {!n.readAt && (
                             <button
