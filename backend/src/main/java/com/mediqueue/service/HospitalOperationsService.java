@@ -158,13 +158,14 @@ public class HospitalOperationsService {
 
     // Serialize login against resets and suspensions. Never issue a temporary-session JWT.
     public void checkLogin(User user,String replacement) {
+        String table=user.getRole()==UserRole.LAB_TECHNICIAN ? "lab_staff" : "hospital_receptionists";
         var rows=db.queryForList("""
             select r.id, r.must_change_password, r.temporary_expires_at<=clock_timestamp() expired
-            from users u join hospital_receptionists r on r.user_id=u.id
+            from users u join %s r on r.user_id=u.id
             join hospitals h on h.id=r.hospital_id
             where u.id=? and u.password_hash=? and u.is_active and h.is_active
             for update of u
-            """,user.getId(),user.getPasswordHash());
+            """.formatted(table),user.getId(),user.getPasswordHash());
         if(rows.size()!=1) throw new InvalidOperationException("Access changed. Sign in again.");
         var row=rows.getFirst();
         if (!Boolean.TRUE.equals(row.get("must_change_password"))) return;
@@ -175,12 +176,12 @@ public class HospitalOperationsService {
         if (passwordEncoder.matches(replacement,user.getPasswordHash()))
             throw new InvalidOperationException("Choose a different password.");
         user.setPasswordHash(passwordEncoder.encode(replacement));
-        db.update("update hospital_receptionists set must_change_password=false,temporary_expires_at=null,updated_at=now() where user_id=?",user.getId());
+        db.update("update "+table+" set must_change_password=false,temporary_expires_at=null,updated_at=now() where user_id=?",user.getId());
         revoke(user.getId());
-        audit(user.getId(),"hospital_receptionists",(Long)row.get("id"),"UPDATE","Temporary password changed");
+        audit(user.getId(),table,(Long)row.get("id"),"UPDATE","Temporary password changed");
     }
 
-    private void revoke(long userId) {
+    void revoke(long userId) {
         db.update("update password_reset_tokens set revoked=true where user_id=? and used_at is null and not revoked",userId);
         events.publishEvent(new CredentialsChanged(userId));
     }
@@ -552,7 +553,7 @@ public class HospitalOperationsService {
                 """, actorUserId, targetTable, targetId, action, event);
     }
 
-    private String generateCompliantPassword() {
+    String generateCompliantPassword() {
         StringBuilder sb = new StringBuilder("-");
         sb.append(TEMP_UPPER.charAt(RANDOM.nextInt(TEMP_UPPER.length())));
         sb.append(TEMP_LOWER.charAt(RANDOM.nextInt(TEMP_LOWER.length())));

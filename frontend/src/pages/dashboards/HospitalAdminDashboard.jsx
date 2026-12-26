@@ -1,5 +1,6 @@
 import { beta } from '../../beta/config'
 import { accounts } from '../../account/policy'
+import LabSettings from '../../account/LabSettings'
 import ReceptionSettings from '../../account/ReceptionSettings'
 import { DoctorManagement } from '../../account/DoctorApplications'
 import { HospitalAccess } from '../../account/HospitalApplications'
@@ -243,6 +244,7 @@ function Operations({ application }) {
           </div>
 
           {application}
+          {hospital && accounts && !beta && <LabSettings key={'lab-'+hospital.id} hospital={hospital.id}/>}
           {hospital && accounts && !beta && <ReceptionSettings key={hospital.id} hospital={hospital.id}/>}
           {hospital && application && accounts && !beta && <DoctorManagement hospital={hospital.id}/>}
           {syncFailed && <p role="status" className="mt-4 text-sm text-amber-800">

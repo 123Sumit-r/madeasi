@@ -669,7 +669,7 @@ function PatientDashboard() {
                   )}
                 </section>
               </div>
-              {localCalendar && (medical.value?.followUps || []).some((f) => ['OVERDUE', 'RECOMMENDED', 'BOOKED'].includes(f.status)) && (
+              {localCalendar && (medical.value?.followUps || []).some((f) => ['WAITING_FOR_REPORT','OVERDUE', 'RECOMMENDED', 'BOOKED'].includes(f.status)) && (
                 <section className="mt-5 rounded-3xl border border-amber-200 bg-white p-5 shadow-sm sm:p-6 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="text-lg font-bold text-[#123B70]">Upcoming Follow-ups</h2>
@@ -687,7 +687,7 @@ function PatientDashboard() {
                     onBook={(fu) => {
                       const targetDate = fu.recommended_date && fu.recommended_date >= todayIso() ? fu.recommended_date : todayIso()
                       const payload = {
-                        followUpId: fu.id,
+                        followUpId: fu.id, previous: fu.original_appointment_id, reports: fu.report_refs,
                         patientId: fu.patient_id,
                         hospitalId: fu.hospital_id,
                         doctorId: fu.doctor_id,
@@ -865,8 +865,15 @@ function PatientDashboard() {
                             <p className="mt-0.5 text-slate-600">{n.messageBody}</p>
                             {localCalendar&&n.notificationType?.startsWith('RX_')&&
                               <a className="block py-2 font-bold text-teal-800" href="#my-health-records">Open My Health Records</a>}
+                            {localCalendar&&n.notificationType?.startsWith('LAB_')&&
+                              <a href="#my-health-records" className="block py-2 font-bold text-teal-800" onClick={()=>setRecordsTabReq({key:'labs',seq:Date.now()})}>Open Lab Reports</a>}
+                            {localCalendar&&n.notificationType==='FOLLOW_UP_READY' && (medical.value?.followUps || [])
+                              .filter(f=>f.original_appointment_id===n.appointmentId && ['RECOMMENDED','OVERDUE'].includes(f.status)).map(f=>
+                              <button key={f.id} className={secondary} onClick={()=>navigate('/search/hospitals/'+f.hospital_id+'/doctors/'+f.doctor_id,{state:{followUp:{
+                                followUpId:f.id,patientId:f.patient_id,patientName:f.patient_name,reason:f.reason,previous:f.original_appointment_id,
+                                reports:f.report_refs,doctorId:f.doctor_id,hospitalId:f.hospital_id,recommendedDate:f.recommended_date || todayIso()}}})}>Book Follow-up</button>)}
                             {localCalendar&&n.notificationType?.startsWith('FOLLOW_UP_')&&
-                              <a className="block py-2 font-bold text-teal-800" href="#my-health-records">View Follow-up Recommendation</a>}
+                              <a className="block py-2 font-bold text-teal-800" href="#my-health-records" onClick={()=>setRecordsTabReq({key:"followups",seq:Date.now()})}>View Follow-up Recommendation</a>}
                           </div>
                           {!n.readAt && (
                             <button

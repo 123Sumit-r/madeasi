@@ -1,6 +1,7 @@
 import { beta } from '../../beta/config'
 import { accounts } from '../../account/policy'
 import { todayIST } from '../../account/doctor'
+import { LabReviews } from '../../account/LabOrders'
 import { Consultation, Amendment } from '../../account/Consultation'
 import { PrescriptionChanges } from '../../account/Prescriptions'
 import { visitPath } from '../../account/medical'
@@ -91,13 +92,14 @@ function DoctorDashboard() {
     if (!localClinic || !liveEnabled || !doctor?.id) return
     const seq = ++seqRef.current
     try {
-      const [current, queue] = await Promise.all([
+      const [current, queue, alerts] = await Promise.all([
         apiRequest('/v1/consultations/current'),
         apiRequest(`/v1/appointments/queue?hospitalId=${doctor.hospitalId}&doctorId=${doctor.id}&date=${todayIso()}&activeOnly=false`),
+        apiRequest('/v1/notifications/user/'+user.id+'?size=10').catch(()=>null),
       ])
       if (seq !== seqRef.current) return
       setSyncFailed(false)
-      setData((prev) => (prev ? { ...prev, queue } : prev))
+      setData((prev) => (prev ? { ...prev, queue, notifications:alerts?.content ?? prev.notifications } : prev))
 
       if (current?.active && current.appointmentId) {
         if (current.status === 'CALLED') {
@@ -117,7 +119,7 @@ function DoctorDashboard() {
         setError(e.message)
       }
     }
-  }, [localClinic, liveEnabled, doctor])
+  }, [localClinic, liveEnabled, doctor, user.id])
 
   useEffect(() => {
     if (!localClinic || !liveEnabled || !doctor?.id) return
@@ -405,6 +407,7 @@ function DoctorDashboard() {
             </div>
           )}
 
+          {localClinic && doctor?.id && <LabReviews key={doctor.id}/>}
           {loading ? (
             <div className="mt-8 rounded-3xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-600">
               Preparing your checkup room...
@@ -423,7 +426,6 @@ function DoctorDashboard() {
                       window.scrollTo({ top: 0 })
                     }}
                   >
-                    {diagnosticForm}
                   </Consultation>
                 ) : (
                   <section
@@ -506,10 +508,10 @@ function DoctorDashboard() {
                 <div className="grid gap-6 lg:grid-cols-2">
                   <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
                     <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">
-                      Ordered Diagnostic Reports ({reports.length})
+                      Earlier Diagnostic Orders ({reports.length})
                     </h2>
                     {reports.length === 0 ? (
-                      <p className="mt-3 text-sm text-slate-500">No diagnostic orders yet.</p>
+                      <p className="mt-3 text-sm text-slate-500">No earlier diagnostic orders. Open authorized history during a consultation to review current reports.</p>
                     ) : (
                       <div className="mt-4 space-y-2">
                         {reports.map((rep) => (

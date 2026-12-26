@@ -1,3 +1,15 @@
+# MADEASI V1.1 · Day 28 verification · 26 December 2026
+
+| Suite | Result |
+|---|---|
+| Spring Boot on isolated PostgreSQL, including explicit account integration tests | 208 passed, 0 failures, 0 errors, 0 skipped |
+| Frontend Node tests | 57 passed, 0 failed, 0 skipped |
+| FastAPI | 5 passed |
+| oxlint and Vite production build | Clean lint and successful build |
+| Chrome | Day 25 checkup, Day 26 family, Day 27/27.1 records and Day 28 diagnostic journeys passed |
+
+The [Day 28 verification report](docs/day-28/REPORT.md) includes acceptance results, local-only setup, the Day 7 fixture distinction, simulated multi-day turnaround, concurrent release, family and walk-in coverage, permissions and screenshots. [Suite evidence](docs/day-28/test-results.txt) lists the class counts and browser checks.
+
 # MADEASI V1.1 · Day 27.1 verification · 25 December 2026
 
 All automated and browser end-to-end suites passed on the integrated Day 27.1 build with zero QR references:

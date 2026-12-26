@@ -37,7 +37,20 @@ public class JwtService {
         }
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private org.springframework.jdbc.core.JdbcTemplate db;
+
+    private Long labSession(Long userId) {
+        return db.queryForList("select session_version from lab_staff where user_id=? and not must_change_password",
+                Long.class,userId).stream().findFirst().orElse(null);
+    }
+
     boolean currentPassword(Claims claims,String encoded) {
+        if ("LAB_TECHNICIAN".equals(claims.get("role"))) {
+            Long version=labSession(claims.get("userId",Long.class));
+            return version!=null && version.equals(claims.get("labSession",Long.class))
+                    && encoded!=null && stamp(encoded).equals(claims.get("credential",String.class));
+        }
         return (!bindPassword && !"RECEPTIONIST".equals(claims.get("role"))) || (encoded!=null && stamp(encoded).equals(claims.get("credential",String.class)));
     }
 
@@ -76,7 +89,8 @@ public class JwtService {
         Date expiry = new Date(now.getTime() + expirationMs);
         return Jwts.builder()
                 .subject(user.getEmail())
-                .claim("credential",bindPassword || user.getRole()==com.mediqueue.entity.enums.UserRole.RECEPTIONIST ? stamp(user.getPasswordHash()) : null)
+                .claim("labSession",user.getRole()==com.mediqueue.entity.enums.UserRole.LAB_TECHNICIAN ? labSession(user.getId()) : null)
+                .claim("credential",bindPassword || user.getRole()==com.mediqueue.entity.enums.UserRole.LAB_TECHNICIAN || user.getRole()==com.mediqueue.entity.enums.UserRole.RECEPTIONIST ? stamp(user.getPasswordHash()) : null)
                 .claim("userId", user.getId())
                 .claim("role", user.getRole() != null ? user.getRole().name() : null)
                 .issuedAt(now)

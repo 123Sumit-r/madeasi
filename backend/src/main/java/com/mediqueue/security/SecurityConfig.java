@@ -69,6 +69,8 @@ public class SecurityConfig {
                             var auth=supplier.get();
                             boolean allowed=auth!=null && auth.isAuthenticated()
                                     && !(auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken);
+                            if (allowed && auth.getAuthorities().stream().anyMatch(a->a.getAuthority().equals("ROLE_LAB_TECHNICIAN")))
+                                allowed=consultations && context.getRequest().getServletPath().startsWith("/api/v1/lab/");
                             if (allowed && consultations) {
                                 String path=context.getRequest().getServletPath();
                                 if (auth.getAuthorities().stream().anyMatch(a->a.getAuthority().equals("ROLE_RECEPTIONIST")))

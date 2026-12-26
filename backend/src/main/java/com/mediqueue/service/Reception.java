@@ -229,6 +229,11 @@ public class Reception {
             """,day,s.hospital);
         var rows=db.queryForList("""
             select a.id,d.full_name doctor,a.doctor_id,a.slot_time,a.booking_source,a.visit_type,a.follow_up_id,
+                (select r.code||' · '||l.location||' · '||case when bool_or(t.registered_at is not null)
+                    then 'Lab visit registered' else 'Tests recommended' end
+                    from lab_requests r join hospital_labs l on l.hospital_id=r.hospital_id
+                    join lab_tests t on t.request_id=r.id where r.appointment_id=a.id group by r.code,l.location) lab_visit,
+                (select f.status from follow_up_recommendations f where f.original_appointment_id=a.id) follow_status,
                 a.checked_in_at,a.visit_completed_at,a.status,a.queue_token,a.is_late_arrival,
                 case when a.checked_in_at is not null then p.full_name end as patient,
                 p.user_id is null as accountless, v.version as rx_version, receipt.version_id is not null as handed,

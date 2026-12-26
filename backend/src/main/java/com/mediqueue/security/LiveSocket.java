@@ -110,7 +110,7 @@ public class LiveSocket implements WebSocketMessageBrokerConfigurer, ChannelInte
                         && jwt.currentPassword(claims, user.getPasswordHash())
                         && user.getId().equals(claims.get("userId", Long.class))
                         && role.equals(claims.get("role"))
-                        && Set.of("PATIENT","DOCTOR","HOSPITAL_ADMIN","RECEPTIONIST").contains(role)
+                        && Set.of("PATIENT","DOCTOR","HOSPITAL_ADMIN","RECEPTIONIST","LAB_TECHNICIAN").contains(role)
                         && !verification.status(user.getEmail()).emailVerificationRequired())
                     return new Member(role, user.getId(), claims.getExpiration().toInstant());
             } catch (io.jsonwebtoken.JwtException | IllegalArgumentException | NoSuchElementException ignored) {
@@ -142,7 +142,7 @@ public class LiveSocket implements WebSocketMessageBrokerConfigurer, ChannelInte
             if (attributes.containsKey("expiry")) throw denied();
             var member = authenticate(header);
             var socket = (WebSocketSession) attributes.get("socket");
-            if(member.role().equals("RECEPTIONIST")) {
+            if(member.role().equals("RECEPTIONIST") || member.role().equals("LAB_TECHNICIAN")) {
                 staffSockets.put(socket,member.id());
                 authenticate(header);
             }

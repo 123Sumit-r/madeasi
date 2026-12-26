@@ -1,5 +1,37 @@
 # MADEASI / MediQueue — REST API Endpoints Reference
 
+## Day 28 · Internal diagnostics
+
+All routes below are relative to `/api/v1` in the local accounts profile. Send the existing bearer token. Doctors with multiple listings use the selected `X-Doctor-Site`. Keep identifiers, mobile numbers, report data, passwords and tokens out of logs.
+
+| Method and route | Access and contract |
+|---|---|
+| GET, PUT `/lab/admin/{hospital}` | Owning hospital administrator. Read settings, counts, staff and catalog. PUT accepts name, location, contact, hours and active. |
+| POST `/lab/admin/{hospital}/catalog` | Owning administrator. Supply name, category, description, preparation, minutes (1–525600), sample and active. Include id to edit. Returns the catalog ID. |
+| POST `/lab/admin/{hospital}/staff` | Owning administrator. Supply fullName, email and phone. Returns id and temporaryPassword once. Use the existing login with newPassword. |
+| PUT `/lab/admin/{hospital}/staff/{id}` | Supply active, canVerify, qualification and checked. Granting verification requires the administrator to confirm an independent credentials check. |
+| GET `/consultations/{id}` | Current doctor. Includes active hospital catalog. |
+| PUT `/consultations/{id}/draft?revision=N` | Existing clinical note with optional interpretation and diagnostics. A diagnostic order includes tests (catalog IDs), reason, priority (ROUTINE or URGENT), instructions, required (subset of tests), reviewReason, reviewInstructions, intervalDays and deadline (YYYY-MM-DD). For report review, set followUpRequired false and supply a nonempty required list and reviewReason. Leave the legacy date fields empty. |
+| POST `/consultations/{id}/complete?revision=N` | Atomically finalizes the current draft, prescription, order, selected follow-up and queue transition. A stale replay is rejected. |
+| GET `/lab/queue`, POST `/lab/queue/search` | Active technician at an enabled laboratory. POST accepts phone in JSON for exact lookup. Other filters are local to the returned hospital worklist. |
+| POST `/lab/tests/{id}` | Technician action on an individual ordered test. See commands below. |
+| GET `/lab/tests/{id}/events` | Hospital staff. Transition, revision, escalation and estimate history. |
+| POST `/lab/tests/{test}/reports/{report}/files` | Draft author. Multipart field file. Up to five static PDFs, PNGs or JPEGs per version, 5 MiB each. |
+| GET `/lab/records` | Patient self, authorized family via link, or authorized doctor via visit. Lists tests and released versions. |
+| GET `/lab/reports/{id}` | Same patient, family or doctor context. Hospital laboratory staff can also review submitted and draft content. |
+| GET `/lab/reports/{id}/download` | Same checks. Returns generated PDF of a release, or a specific protected attachment when file is its UUID. Repeat link or visit on each read. |
+| GET `/lab/reviews` | Ordering doctor at the selected listing. Pending requirements and unacknowledged urgent communications. |
+| POST `/lab/reviews/{id}` | Ordering doctor, ordered test ID. Send action ADD, REMOVE, EARLIER or ACK and reason. ACK also requires reportId and prior direct contact. |
+| GET `/follow-ups/mine`, `/follow-ups/{id}/booking-context` | Includes follow_up_type, optional date, interval, deadline and references. The list includes available_count and required_count. Use the existing self or family appointment endpoint with followUpId. |
+
+### Laboratory commands
+
+Use a JSON body with action and the latest reportId when a report exists. REGISTERED requires verified true and the actual healthId. SAMPLE_COLLECTED applies to sample tests only. IN_PROGRESS starts processing or the procedure. ESTIMATE accepts expected as an IST local date-time or minutes from now. Specify reason after a delay. CANCEL requires reason.
+
+DRAFT accepts observations with parameter, value, unit and reference, plus remarks. Starting a new version requires the prior release ID and reason. SUBMIT needs observations or a supporting file. A distinct authorized verifier can RETURN with reason, VERIFY and RELEASE. FLAG and COMMUNICATE require reason and a verified report. In-app alerts never count as direct communication.
+
+Missing or revoked credentials return 401. Scope or consent denials return 403. Invalid transitions and invalid file content return 400. Live messages contain only a refresh signal.
+
 ## Day 24 · Patient identity and prescription handoff
 
 These paths use the original local profile under `/api/v1`. Use an authenticated session and JSON request bodies. Keep contact numbers and Health IDs out of paths and query strings.

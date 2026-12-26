@@ -1,0 +1,155 @@
+﻿MADEASI Day 28 | 26 December 2026 | isolated QA
+
+Maven / Spring Boot + PostgreSQL
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 38.57 s -- in com.mediqueue.account.AccountEmailIT
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.562 s -- in com.mediqueue.account.AccountMailTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.021 s -- in com.mediqueue.account.DoctorInvitationTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 15.34 s -- in com.mediqueue.account.LocalAccountsIT
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.030 s -- in com.mediqueue.account.PasswordPolicyTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.297 s -- in com.mediqueue.account.PasswordRecoveryWorkflowTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.037 s -- in com.mediqueue.account.RecoveryTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.398 s -- in com.mediqueue.account.VerificationTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.279 s -- in com.mediqueue.beta.BetaFeedbackTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.406 s -- in com.mediqueue.controller.AiTriageControllerTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.241 s -- in com.mediqueue.controller.AppointmentControllerTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.626 s -- in com.mediqueue.controller.AuditLogControllerTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.567 s -- in com.mediqueue.controller.AuthControllerTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.860 s -- in com.mediqueue.controller.CheckupWorkspaceControllerTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.590 s -- in com.mediqueue.controller.DiagnosticReportControllerTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.398 s -- in com.mediqueue.controller.DiscoveryControllerTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.884 s -- in com.mediqueue.controller.DoctorControllerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.869 s -- in com.mediqueue.controller.FamilyMemberControllerTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.064 s -- in com.mediqueue.controller.FeedbackControllerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.251 s -- in com.mediqueue.controller.FollowUpControllerTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.467 s -- in com.mediqueue.controller.HealthRecordControllerTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.611 s -- in com.mediqueue.controller.HospitalControllerTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.667 s -- in com.mediqueue.controller.HospitalServiceControllerTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.797 s -- in com.mediqueue.controller.NotificationControllerTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.048 s -- in com.mediqueue.controller.PatientConsentControllerTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.382 s -- in com.mediqueue.controller.PatientControllerTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.333 s -- in com.mediqueue.controller.PaymentControllerTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.022 s -- in com.mediqueue.controller.UserControllerTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.142 s -- in com.mediqueue.dto.ClinicalNoteTest
+[INFO] Tests run: 25, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.335 s -- in com.mediqueue.email.ResendEmailServiceTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.928 s -- in com.mediqueue.integration.AuthAndRbacIntegrationTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.966 s -- in com.mediqueue.integration.AuthenticatedRoleE2EIntegrationTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.731 s -- in com.mediqueue.integration.ConcurrentAppointmentBookingIntegrationTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.032 s -- in com.mediqueue.MediQueueBackendApplicationTests
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.508 s -- in com.mediqueue.repository.ClinicalQueueRepositoryIntegrationTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.372 s -- in com.mediqueue.repository.CoreIdentityRepositoryIntegrationTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.194 s -- in com.mediqueue.repository.GovernanceNotificationRepositoryIntegrationTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.157 s -- in com.mediqueue.security.AccessControlServiceTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.034 s -- in com.mediqueue.security.CustomUserDetailsServiceAndFilterTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.021 s -- in com.mediqueue.security.LiveSocketTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.210 s -- in com.mediqueue.security.RoleAuthorizationWebMvcTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.418 s -- in com.mediqueue.service.AiTriageServiceAndClientTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.032 s -- in com.mediqueue.service.AppointmentWorkflowTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.965 s -- in com.mediqueue.service.AuthAndJwtServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.012 s -- in com.mediqueue.service.DoctorApplicationsTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.024 s -- in com.mediqueue.service.DoctorScheduleTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.120 s -- in com.mediqueue.service.DomainServicesBehaviorTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.092 s -- in com.mediqueue.service.FollowUpServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.259 s -- in com.mediqueue.service.HospitalApplicationsTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.021 s -- in com.mediqueue.service.LaboratoryTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.863 s -- in com.mediqueue.service.PrescriptionTest
+[INFO] Tests run: 208, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-26T12:35:49+05:30
+
+Frontend / Node
+✔ role dashboard routing maps all MADEASI roles accurately (2.086ms)
+✔ JWT expiration helper accepts future exp and rejects past or malformed tokens (1.0176ms)
+✔ beta registration produces distinct fictional patient identities (17.99ms)
+✔ paired registration accepts only a synthetic ID and generates a fresh password (0.6932ms)
+✔ feedback form covers the rating, category and status contract (1.559ms)
+✔ dashboardService appointment booking, cancel, and reschedule hit expected REST endpoints (69.4853ms)
+✔ dashboardService AI triage assessment and patient data loader aggregate API responses cleanly (6.4698ms)
+✔ only supported search filters and values are available (5.7321ms)
+✔ both hospital search criteria survive encoding and pagination (44.8484ms)
+✔ search keeps zero fees, encodes terms and excludes inactive dates (0.9516ms)
+✔ availability dates use the same day for filtering and booking (1.5566ms)
+✔ unfiltered profile starts today and booking starts on next available day (0.6161ms)
+✔ calendar navigation respects month boundaries and leap years (66.0336ms)
+✔ zero fee and experience count, blank details do not (0.7783ms)
+✔ locations are exact and name, address and PIN search use the eligible directory (3.8184ms)
+✔ a missing saved or invited hospital is never appended to current choices (0.8299ms)
+✔ verification and the authenticated role take priority over previous URLs (0.8757ms)
+✔ inactive doctors cannot enter the dashboard or operational profile (0.4726ms)
+✔ onboarding resumes at the next unfinished step and corrections keep their hospital (0.4109ms)
+✔ hospital settings preserve dated overrides and calendar revision (59.031ms)
+✔ reject empty day and visit selections and reversed hours (1.4153ms)
+✔ review precedes approval and rejection is terminal (0.5179ms)
+✔ follow-up booking target stores and clears prefilled appointment metadata cleanly (3.8227ms)
+✔ formatPatientAge computes accurate age from valid DOB and avoids misleading 0 yrs when missing (2.8622ms)
+✔ registration sends multipart data without bearer or forced JSON content type (97.3531ms)
+✔ document downloads keep bearer in header and preserve the binary response (17.1002ms)
+✔ new representatives must confirm their mailbox before opening operations (0.8589ms)
+✔ technicians enter the laboratory regardless of a stored doctor route (2.4374ms)
+✔ IST order date and composite filters (2.9129ms)
+✔ distinct request counters and independent delays (2.2056ms)
+✔ only released tests belong to completed reports (1.1924ms)
+✔ report-based reviews need a subset and do not invent a deadline (118.9355ms)
+✔ one subscription per destination, reconnect sync and logout cleanup (19.2472ms)
+✔ fallback runs only on visible pages and cleans up (2.1022ms)
+✔ measurements remain optional and paired blood pressure is checked (72.3284ms)
+✔ history applies combined filters and inclusive dates to the correct hospital (0.8059ms)
+✔ withdrawal takes precedence over expiry and past grants no longer show as active (0.4291ms)
+✔ binary downloads use bearer authorization without requesting only JSON (69.0014ms)
+✔ no prescription is the default and review excludes private notes (1.4291ms)
+✔ incomplete rows can be drafted but cannot pass review (1.7383ms)
+✔ versions sort by issue time with inclusive India date and provider filters (4.6407ms)
+✔ age uses the local calendar and changes on the birthday (4.494ms)
+✔ completion identifies missing information without requiring optional health disclosures (1.999ms)
+✔ edit omits immutable identifiers and leaves the photo alone until explicitly changed (0.8224ms)
+✔ reception sign-in returns to the correct portal (1.7036ms)
+✔ only checked-in tokens can be called, including after a prior departure (0.6958ms)
+✔ family member and walk-in identity excludes account details (53.5121ms)
+✔ existing family choice only submits a known profile and its Health ID (1.2273ms)
+✔ new family registration requires manual review of potential duplicates (1.1517ms)
+✔ supported family relationships and preselected booking target work cleanly (0.5599ms)
+✔ password controls count Unicode characters and UTF-8 bytes without truncation (4.1736ms)
+✔ password controls reject malformed Unicode and null bytes and allow exactly 72 bytes (0.9292ms)
+✔ one-time links strip fragment and query and reject malformed values (0.9908ms)
+✔ reset workflow extracts fragment token cleanly and handles 204 success and 400 invalid/expired responses (50.5106ms)
+✔ development registration and reset allow eight characters and reject weak choices (0.5442ms)
+✔ email ownership is independent of administrative verification (2.1047ms)
+✔ pending session must stay on verification screen (0.4541ms)
+ℹ tests 57
+ℹ suites 0
+ℹ pass 57
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 716.9494
+
+FastAPI / unittest
+test_critical_chest_pain_classification_and_disclaimer (test_triage.AiTriageServiceHttpTests.test_critical_chest_pain_classification_and_disclaimer) ... ok
+test_health_and_root_endpoints (test_triage.AiTriageServiceHttpTests.test_health_and_root_endpoints) ... ok
+test_invalid_symptoms_and_pii_fields_are_rejected (test_triage.AiTriageServiceHttpTests.test_invalid_symptoms_and_pii_fields_are_rejected) ... ok
+test_moderate_urgency_wait_prediction (test_triage.AiTriageServiceHttpTests.test_moderate_urgency_wait_prediction) ... ok
+test_timeout_client_behavior_on_slow_port (test_triage.AiTriageServiceHttpTests.test_timeout_client_behavior_on_slow_port) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 1.131s
+
+OK
+
+Browser / Chrome + Vite + local Spring Boot
+day28-lab
+PASS staff creation, first login, suspension, token revocation, reactivation, lab activation, catalog and tenant checks
+PASS consultation, patient identity, transitions, attachments, review, verification, release, partial readiness and access checks
+Error: read ECONNRESET
+Error: read ECONNRESET
+PASS delay, revised estimate, readiness, optional test, revision, Lab Reports download and responsive screens
+PASS family permissions, required cancellation, changed requirements, simultaneous release, family booking and revocation
+PASS urgent flag, communication, acknowledgement, clinician-directed earlier review with pending tests
+PASS walk-in testing, verification and release without creating a login or follow-up
+PASS Day 28 booking, queue, authorized report review, follow-up completion and prior records
+day27-health-records-followup
+PASS Complete Day 27 Unified My Health Records, Follow-ups, Reminders, Reception & Doctor E2E!
+doctor-checkup-first
+PASS Doctor Checkup-First live WebSocket E2E + responsive captures
+family-booking
+PASS Existing Health ID multi-factor link + approval, cross-account same-patient double-booking protection, and default medical privacy
+PASS Full Day 26 Family Booking, Independent Arrival, Checkup Privacy, Prescription/No-Rx, Consent & Unlink E2E!

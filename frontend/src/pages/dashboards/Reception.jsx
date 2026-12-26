@@ -184,7 +184,7 @@ function PatientDecision({visit:v, submit,busy}) {
       <label>Patient’s Health ID<input className={control} autoComplete="off" value={healthId}
         onChange={e=>{setHealthId(e.target.value);setVerified(false);setOpened(false)}}/></label>
       <label><input type="checkbox" checked={verified} onChange={e=>setVerified(e.target.checked)}/> I verified the patient in person{consent &&
-        (v.shared?' and they withdrew permission.':' and they agreed to share this hospital’s previous summaries with the assigned doctor for this visit.')}</label>
+        (v.shared?' and they withdrew permission.':' and they agreed to share this hospital’s previous summaries, prescriptions and lab records with the assigned doctor for this visit.')}</label>
       {consent ? <button className={secondary} disabled={disabled}
         onClick={()=>submit('/'+v.id+'/consent?grant='+!v.shared,check)}>{v.shared?'Withdraw permission':'Record permission'}</button> : <>
         <PdfActions rx={{version:v.rx_version}} disabled={disabled} onReady={()=>setOpened(true)}
@@ -290,6 +290,8 @@ export default function Reception() {
                 const pending=pendingArrival(v)
                 return <div key={v.id} data-visit={v.id} className={'flex flex-wrap items-center justify-between gap-2 rounded-xl p-3 wrap-anywhere '+(rank(v)===0?'bg-teal-50 ring-1 ring-teal-200':'bg-slate-50')}>
                   <div><strong>{v.queue_token || 'Appointment #'+v.id} {v.patient}</strong> · {v.slot_time?.slice(0,5)}
+                    {v.lab_visit && <p className="text-xs text-teal-800">{v.lab_visit}</p>}
+                    {v.follow_status && <p className="text-xs">Follow-up · {v.follow_status.replaceAll('_',' ')}</p>}
                     {(v.visit_type === 'FOLLOW_UP' || v.follow_up_id) && <span className="ml-2 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">Follow-up Visit</span>}
                     <p>{pending?'Awaiting arrival':v.status.replaceAll('_',' ')} · {v.booking_source.replace('_',' ')}{v.is_late_arrival?' · Late':''}</p>
                     {v.checked_in_at && <small>Arrived {time(v.checked_in_at)} {v.visit_completed_at && ' · Left '+time(v.visit_completed_at)}</small>}

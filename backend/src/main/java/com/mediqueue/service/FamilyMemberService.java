@@ -729,7 +729,7 @@ public class FamilyMemberService {
                 && Boolean.TRUE.equals(row.get("identity_verified")) && isMinor(dob);
     }
 
-    private Map<String, Object> requireActiveLinkForMedicalAccess(long userId, long linkId) {
+    Map<String, Object> requireActiveLinkForMedicalAccess(long userId, long linkId) {
         var rows = db.queryForList("""
                 SELECT fm.id, fm.patient_id
                 FROM family_members fm

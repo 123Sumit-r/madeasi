@@ -29,6 +29,8 @@ export function storeToken(token) {
     } else {
       sessionStorage.removeItem(TOKEN_STORAGE_KEY)
       sessionStorage.removeItem('doctorSite')
+      sessionStorage.removeItem('madeasi_followup_target')
+      sessionStorage.removeItem('madeasi_family_member_id')
     }
   } catch {
     // Ignore storage errors in restricted environments

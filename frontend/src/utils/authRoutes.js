@@ -1,4 +1,5 @@
 export const ROLE_DASHBOARD_PATHS = {
+  LAB_TECHNICIAN: '/dashboard/lab',
   RECEPTIONIST: '/dashboard/reception',
   PATIENT: '/dashboard/patient',
   DOCTOR: '/dashboard/doctor',
@@ -8,6 +9,7 @@ export const ROLE_DASHBOARD_PATHS = {
 }
 
 export const ROLE_LABELS = {
+  LAB_TECHNICIAN: 'Laboratory Technician',
   RECEPTIONIST: 'Receptionist',
   PATIENT: 'Patient',
   DOCTOR: 'Doctor',
@@ -21,7 +23,7 @@ export function getDashboardPathForRole(role) {
 }
 
 export function postLoginPath(user, from, localAccounts) {
-  if (user.role === 'RECEPTIONIST') return getDashboardPathForRole(user.role)
+  if (['RECEPTIONIST','LAB_TECHNICIAN'].includes(user.role)) return getDashboardPathForRole(user.role)
   if (user.emailVerificationRequired) return '/verification-pending'
   // The doctor layout checks the authenticated listing before it renders a destination.
   if (localAccounts && user.role === 'DOCTOR') return '/dashboard'

@@ -27,7 +27,10 @@ export default function DoctorVisit() {
   const targetState = useLocation().state
   const target = targetState?.discovery
   const routeFollowUp = targetState?.followUp
-  const [followUpCtx] = useState(() => routeFollowUp || peekFollowUpTarget())
+  const [followUpCtx] = useState(() => {
+    const context=routeFollowUp || peekFollowUpTarget()
+    return String(context?.hospitalId)===hospitalId ? context : null
+  })
   const navigate = useNavigate()
   const [booking, setBooking] = useState(Boolean(target?.book || followUpCtx))
   const [date, setDate] = useState(() => {
@@ -85,14 +88,14 @@ export default function DoctorVisit() {
           .then(p => { if (active) setSelfPatient(p) })
           .catch(() => {})
       }
-      const targetId = followUpCtx?.isFamily ? followUpCtx.patientId : peekBookingFamilyTarget()
+      const targetId = followUpCtx ? (followUpCtx.isFamily ? followUpCtx.patientId : null) : peekBookingFamilyTarget()
       if (targetId) {
         setBooking(true)
         selectFamily(true, targetId)
       }
     }, 0)
     return () => { active = false; clearTimeout(timer) }
-  }, [doctorId, user?.id, followUpCtx?.isFamily, followUpCtx?.patientId])
+  }, [doctorId, user?.id, followUpCtx])
 
   function choose(next) {
     setDate(next)
@@ -157,7 +160,13 @@ export default function DoctorVisit() {
         <div>
           <strong className="text-sm text-[#123B70]">Follow-up Visit · Recommendation #{followUpCtx.followUpId}</strong>
           <p className="mt-0.5">Patient: <strong>{followUpCtx.patientName}</strong> · Target Date: <strong>{followUpCtx.recommendedDate}</strong> · Reason: {followUpCtx.reason}</p>
+          {followUpCtx.previous && <p>Previous consultation #{followUpCtx.previous} {followUpCtx.reports && ' · '+followUpCtx.reports}</p>}
         </div>
+        <button type="button" className={secondary} onClick={()=>{
+          clearFollowUpTarget()
+          clearBookingFamilyTarget()
+          navigate('/dashboard/patient#my-health-records')
+        }}>Exit follow-up booking</button>
         <Link to={`/search/hospitals/${hospitalId}#doctors`} className={secondary + ' text-xs'}>
           Choose another doctor at this hospital →
         </Link>
@@ -203,7 +212,7 @@ export default function DoctorVisit() {
             <div className="space-y-2 rounded-xl bg-slate-50 p-3">
               <p className="text-xs font-bold uppercase tracking-wider text-slate-600">Who is this appointment for?</p>
               <label className="block font-semibold">Booking for
-                <select className={control} value={family?'family':'self'} onChange={e=>selectFamily(e.target.value==='family')}>
+                <select className={control} disabled={!!followUpCtx} value={family?'family':'self'} onChange={e=>selectFamily(e.target.value==='family')}>
                   <option value="self">Myself</option><option value="family">Family member</option>
                 </select>
               </label>
@@ -214,8 +223,8 @@ export default function DoctorVisit() {
               {members && <label className="block">Family profile
                 <select className={control} name="member" value={choice} required onChange={e=>{setChoice(e.target.value);setMatches([])}}>
                   <option value="">Select existing family member</option>
-                  {members.map(m=><option key={m.id} value={m.id}>{m.name} · {m.dob} · {m.relationship || 'Family'} · {m.healthId} · {m.verified?'Verified':'Verification pending'}</option>)}
-                  <option value="new">Add new family member</option>
+                  {members.filter(m=>!followUpCtx || m.id===followUpCtx.patientId).map(m=><option key={m.id} value={m.id}>{m.name} · {m.dob} · {m.relationship || 'Family'} · {m.healthId} · {m.verified?'Verified':'Verification pending'}</option>)}
+                  {!followUpCtx && <option value="new">Add new family member</option>}
                 </select>
               </label>}
               {choice==='new' && <div className="space-y-3" onChange={e=>{

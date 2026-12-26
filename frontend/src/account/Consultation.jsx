@@ -8,6 +8,10 @@ import { PrescriptionForm } from './Prescriptions'
 import { previewPlan, readPlan } from './prescription'
 import { buildNote, measurements, sharingLabel, visitPath } from './medical'
 
+import { LabOrders, ReportFollowUp } from './LabOrders'
+import { labOrder } from './lab'
+import { LabRecords } from './LabRecords'
+
 const title = 'text-base font-bold text-[#123B70]'
 const grid = 'grid gap-4 sm:grid-cols-2'
 const errorStyle = 'rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-800'
@@ -109,12 +113,12 @@ function AuthorizedHistory({ url, initial }) {
       <div className="mt-3 space-y-3 border-t border-slate-200 pt-3 text-sm">
         {initial.accountless && status !== 'GRANTED' ? (
           <p className="text-slate-600">
-            For walk-in patients without a MADEASI account, reception records in-person consent if they choose to share previous visits at this hospital.
+            For walk-in patients without a MADEASI account, reception records in-person consent if they choose to share previous visits and lab records at this hospital.
           </p>
         ) : (
           <p className="text-slate-600">
             {{
-              NOT_REQUESTED: 'Request patient authorization if previous visit summaries from MADEASI are needed for this checkup.',
+              NOT_REQUESTED: 'Request patient authorization if previous visits or lab reports from MADEASI are needed for this checkup.',
               REQUESTED: 'Consent request sent to the patient. Access opens automatically once approved.',
               REVOKED: 'The patient withdrew medical history access for this consultation.',
               EXPIRED: 'Temporary history access expired.',
@@ -143,6 +147,7 @@ function AuthorizedHistory({ url, initial }) {
 
         {loading && <p role="status" className="text-slate-500">Loading authorized records…</p>}
         {error && <p role="alert" className={errorStyle}>{error}</p>}
+        {status==='GRANTED' && <LabRecords visit={url.split('/').at(-1)}/>}
         {records && status === 'GRANTED' && (
           records.length === 0 ? (
             <p className="rounded-xl border border-dashed border-slate-300 bg-white p-4 text-center text-slate-600">
@@ -159,6 +164,9 @@ function AuthorizedHistory({ url, initial }) {
 
 function ClinicalWorkspace({ url, chart, onComplete, children }) {
   const draft = chart.draft || {}
+  const plan=draft.diagnostics
+  const [tests,setTests]=useState(plan?.tests || [])
+  const [review,setReview]=useState(Boolean(plan?.required?.length))
   const [revision, setRevision] = useState(chart.revision)
   const [followUpRequired, setFollowUpRequired] = useState(
     Boolean(draft.followUpRequired || draft.followUpDate || draft.followUpDays || draft.followUpReason)
@@ -178,6 +186,8 @@ function ClinicalWorkspace({ url, chart, onComplete, children }) {
       details.treatment = (details.advice || details.diagnosis || 'Clinical advice provided').trim()
     }
     details.prescription = readPlan(form)
+    details.diagnostics=labOrder(form,tests,review)
+    details.interpretation=form.get('interpretation') || null
     details.followUpRequired = followUpRequired
     if (followUpRequired) {
       const daysNum = followUpDays !== '' ? Number(followUpDays) : null
@@ -301,7 +311,11 @@ function ClinicalWorkspace({ url, chart, onComplete, children }) {
           </label>
         </div>
 
+        {chart.follow_up_context && <label className="block font-semibold">Clinical Interpretation
+          <textarea className={control} maxLength={2000} name="interpretation" defaultValue={draft.interpretation || ''}/>
+        </label>}
         <PrescriptionForm initial={draft.prescription} visit={chart.prescriber} />
+        <LabOrders tests={tests} setTests={list=>{setTests(list); if(!list.length)setReview(false)}} catalog={chart.catalog || []} plan={plan}/>
 
         <div>
           <label className="block min-w-0 font-semibold text-slate-800">
@@ -320,13 +334,13 @@ function ClinicalWorkspace({ url, chart, onComplete, children }) {
         <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-bold text-[#123B70]">Follow-up Recommendation (Optional)</span>
-            <div className="flex items-center gap-4 text-xs font-semibold text-slate-700">
+            <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-slate-700">
               <label className="inline-flex items-center gap-1.5 cursor-pointer">
                 <input
                   type="radio"
                   name="followUpRequiredToggle"
-                  checked={!followUpRequired}
-                  onChange={() => setFollowUpRequired(false)}
+                  checked={!followUpRequired && !review}
+                  onChange={() => {setReview(false);setFollowUpRequired(false)}}
                 />
                 No follow-up
               </label>
@@ -336,6 +350,7 @@ function ClinicalWorkspace({ url, chart, onComplete, children }) {
                   name="followUpRequiredToggle"
                   checked={followUpRequired}
                   onChange={() => {
+                    setReview(false)
                     setFollowUpRequired(true)
                     if (!followUpDays && !followUpDate) {
                       setFollowUpDays('7')
@@ -343,11 +358,13 @@ function ClinicalWorkspace({ url, chart, onComplete, children }) {
                     }
                   }}
                 />
-                Follow-up required (Yes)
+                Follow-up required (Yes) · Specific date
               </label>
+              {!!tests.length && <label className="inline-flex items-center gap-1.5"><input type="radio" name="followUpRequiredToggle" checked={review} onChange={()=>{setReview(true);setFollowUpRequired(false)}}/>After lab reports available</label>}
             </div>
           </div>
 
+          {review && <ReportFollowUp catalog={chart.catalog || []} tests={tests} plan={plan}/>}
           {followUpRequired && (
             <div className="grid gap-3 pt-1 sm:grid-cols-[10rem_13rem_1fr]">
               <label className="block min-w-0 text-xs font-semibold text-slate-800">
@@ -398,7 +415,7 @@ function ClinicalWorkspace({ url, chart, onComplete, children }) {
 
         <details className="rounded-xl border border-slate-200 p-3.5">
           <summary className="cursor-pointer text-sm font-semibold text-slate-700">
-            Private Doctor Notes &amp; Diagnostic Test Orders (Optional)
+            Private Doctor Notes (Optional)
           </summary>
           <div className="mt-3 space-y-4">
             <label className="block font-semibold text-slate-800">

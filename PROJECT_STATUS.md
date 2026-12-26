@@ -1,4 +1,10 @@
-# MADEASI / MediQueue V1.0 status
+# MADEASI / MediQueue V1.1 status
+
+## Day 28 · Internal diagnostics and report-based follow-up · 26 December 2026
+
+Hospital administrators can configure their laboratory, test availability and staff. Doctors can order multiple tests while completing a consultation. The independent laboratory workflow handles identity checks, sample collection or procedures, estimates, delay alerts, structured observations, protected attachments, verification, versioned release and urgent communication. My Health Records now has five tabs, including My Prescriptions and Lab Reports. Consent-checked family records and follow-up appointments retain the actual patient's Health ID.
+
+Use [migration 24](database/migrations/24_local_laboratory.sql) and configure each laboratory through the hospital dashboard. See the [Day 28 report](docs/day-28/REPORT.md) for the verification results, setup, limitations and screenshots.
 
 ## Day 27.1 · Tabbed My Health Records, Independent My Prescriptions & Age Fix · 25 December 2026
 

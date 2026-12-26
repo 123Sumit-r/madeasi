@@ -87,6 +87,7 @@ export function Timeline({records}) {
           <details className="mt-3 border-t border-slate-100 pt-3">
             <summary className="cursor-pointer font-bold text-teal-800">Consultation summary</summary>
             <Summary note={{...r.details,...r.measurements,...r}}/>
+            {r.details?.interpretation && <p>Clinical interpretation · {r.details.interpretation}</p>}
             {r.prescriptions?.map(rx=><details key={rx.id} className="mt-4">
               <summary className="cursor-pointer font-bold text-[#123B70]">
                 Prescription · Version {rx.version} · {rx.status}

@@ -76,6 +76,11 @@ public class PasswordRecovery {
                     updated_at=now() where user_id=?
                     """,row.userId())>0)
                 events.publishEvent(new com.mediqueue.service.HospitalOperationsService.CredentialsChanged(row.userId()));
+            if (env!=null && env.matchesProfiles("local & !beta") && db.update("""
+                    update lab_staff set must_change_password=false,temporary_expires_at=null,updated_at=now()
+                    where user_id=?
+                    """,row.userId())>0)
+                events.publishEvent(new com.mediqueue.service.HospitalOperationsService.CredentialsChanged(row.userId()));
             revoke(row.userId());
             ops.audit(row.userId(),"PASSWORD_CHANGED");
             return row;

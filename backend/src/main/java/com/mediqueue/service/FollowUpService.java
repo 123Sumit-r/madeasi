@@ -38,6 +38,8 @@ public class FollowUpService {
     @Autowired(required = false)
     private EmailService emailService;
 
+    @Autowired private LabAlerts labAlerts;
+
     @org.springframework.beans.factory.annotation.Value("${app.base-url:http://localhost:5173}")
     private String appBaseUrl;
 
@@ -72,6 +74,16 @@ public class FollowUpService {
             long doctorId,
             long hospitalId,
             ClinicalNote note) {
+        var lab=note.diagnostics();
+        if (lab!=null && lab.reportBased()) {
+            return db.queryForObject("""
+                insert into follow_up_recommendations(patient_id,original_appointment_id,health_record_id,doctor_id,
+                    hospital_id,follow_up_type,reason,instructions,recommended_days,review_deadline,status)
+                values(?,?,?,?,?,'REPORT_BASED',?,?,?,?,'WAITING_FOR_REPORT')
+                on conflict(original_appointment_id) do update set original_appointment_id=excluded.original_appointment_id returning id
+                """,Long.class,patientId,appointmentId,healthRecordId,doctorId,hospitalId,
+                    lab.reviewReason(),lab.reviewInstructions(),lab.intervalDays(),lab.deadline());
+        }
         LocalDate targetDate = note.resolveFollowUpDate(today());
         String reason = note.resolveFollowUpReason();
         if (targetDate == null && (reason == null || reason.isBlank()) && !Boolean.TRUE.equals(note.followUpRequired())) {
@@ -123,6 +135,8 @@ public class FollowUpService {
         long targetPatientId = ((Number) row.get("patient_id")).longValue();
         String status = String.valueOf(row.get("status"));
 
+        if (!Objects.equals(row.get("hospital_id"),bookedAppointment.getHospital().getId()))
+            throw new InvalidOperationException("Choose a doctor at the original hospital.");
         if (!Objects.equals(targetPatientId, bookedAppointment.getPatient().getId())) {
             throw new InvalidOperationException("Follow-up recommendation belongs to a different patient.");
         }
@@ -136,8 +150,9 @@ public class FollowUpService {
                     SELECT (
                         EXISTS (SELECT 1 FROM patients p WHERE p.id = ? AND p.user_id = ?)
                         OR EXISTS (
-                            SELECT 1 FROM family_members fm
+                            SELECT 1 FROM family_members fm JOIN patients p ON p.id=fm.patient_id
                             WHERE fm.owner_user_id = ? AND fm.patient_id = ? AND fm.consent_status = 'GRANTED'
+                            AND (fm.share_medical_history OR (p.user_id IS NULL AND NOT p.has_account AND fm.is_guardian = TRUE AND p.identity_verified AND p.date_of_birth > (now() at time zone 'Asia/Kolkata')::date-interval '18 years'))
                         )
                     )
                     """, Boolean.class, targetPatientId, actorUserId, actorUserId, targetPatientId);
@@ -158,7 +173,23 @@ public class FollowUpService {
                         jsonb_build_object('event', 'FOLLOW_UP_BOOKED', 'appointmentId', ?))
                 """, actorUserId, targetPatientId, followUpId, bookedAppointment.getId());
 
+        labAlerts.patient(bookedAppointment.getId(),"FOLLOW_UP_BOOKED","Follow-up appointment booked");
         notifyPatientAndBooker(targetPatientId);
+    }
+
+    // Caller holds the request lock. Concurrent releases of siblings see each other's commits.
+    void evaluate(long appointment,boolean earlier) {
+        var ready=db.queryForList("""
+            update follow_up_recommendations f set status='RECOMMENDED',updated_at=clock_timestamp(),
+                recommended_date=case when ? then ?::date else least(review_deadline,?::date+recommended_days) end
+            where original_appointment_id=? and status='WAITING_FOR_REPORT'
+              and (? or (exists(select from lab_required where follow_up_id=f.id)
+                   and not exists(select from lab_required x join lab_tests t on t.id=x.test_id
+                          where x.follow_up_id=f.id and t.status<>'REPORT_AVAILABLE')))
+            returning id
+            """,Long.class,earlier,today(),today(),appointment,earlier);
+        if (!ready.isEmpty()) labAlerts.patient(appointment,"FOLLOW_UP_READY",
+                earlier?"Earlier clinical review requested":"Reports ready for follow-up booking");
     }
 
     public void markCompletedForAppointment(long appointmentId) {
@@ -191,7 +222,7 @@ public class FollowUpService {
 
     public Map<String, Object> followUpContextForConsultation(long appointmentId) {
         var rows = db.queryForList("""
-                SELECT fu.id, to_char(fu.recommended_date, 'YYYY-MM-DD') AS recommended_date,
+                SELECT fu.id, fu.follow_up_type, to_char(fu.recommended_date, 'YYYY-MM-DD') AS recommended_date,
                        fu.reason, fu.instructions,
                        fu.original_appointment_id,
                        to_char(orig.appointment_date, 'YYYY-MM-DD') AS previous_visit_date,
@@ -216,7 +247,12 @@ public class FollowUpService {
                 """, patientId, now);
 
         return db.queryForList("""
-                SELECT fu.id,
+                SELECT fu.id,fu.follow_up_type,fu.review_deadline::text,
+                       (select count(*) from lab_required where follow_up_id=fu.id) required_count,
+                       (select count(*) from lab_required x join lab_tests t on t.id=x.test_id
+                         where x.follow_up_id=fu.id and t.status='REPORT_AVAILABLE') available_count,
+                       (select string_agg(t.name||' #'||t.id,', ' order by t.id) from lab_required x
+                         join lab_tests t on t.id=x.test_id where x.follow_up_id=fu.id) report_refs,
                        fu.patient_id,
                        p.full_name AS patient_name,
                        p.madeasi_health_id AS health_id,
@@ -269,12 +305,14 @@ public class FollowUpService {
     public Map<String, Object> prepareBooking(String email, long followUpId) {
         long userId = actorUserId(email);
         var rows = db.queryForList("""
-                SELECT fu.id, fu.patient_id, p.full_name AS patient_name, p.madeasi_health_id AS health_id,
+                SELECT fu.id, fu.follow_up_type, fu.patient_id, p.full_name AS patient_name, p.madeasi_health_id AS health_id,
                        p.user_id AS patient_user_id,
                        fu.doctor_id, d.full_name AS doctor_name, d.specialization, d.is_available AS doctor_available,
                        fu.hospital_id, h.name AS hospital_name,
                        to_char(fu.recommended_date, 'YYYY-MM-DD') AS recommended_date,
-                       fu.reason, fu.status, fu.original_appointment_id,
+                       fu.reason, fu.status, fu.original_appointment_id,fu.recommended_days,fu.review_deadline::text,
+                       (select string_agg(t.name||' #'||t.id,', ' order by t.id) from lab_required x
+                         join lab_tests t on t.id=x.test_id where x.follow_up_id=fu.id) report_refs,
                        to_char(orig.appointment_date, 'YYYY-MM-DD') AS previous_visit_date
                 FROM follow_up_recommendations fu
                 JOIN patients p ON p.id = fu.patient_id
@@ -293,8 +331,9 @@ public class FollowUpService {
         boolean isSelf = Objects.equals(patientUserId, userId);
         boolean isFamily = !isSelf && Boolean.TRUE.equals(db.queryForObject("""
                 SELECT EXISTS (
-                    SELECT 1 FROM family_members fm
+                    SELECT 1 FROM family_members fm JOIN patients p ON p.id=fm.patient_id
                     WHERE fm.owner_user_id = ? AND fm.patient_id = ? AND fm.consent_status = 'GRANTED'
+                    AND (fm.share_medical_history OR (p.user_id IS NULL AND NOT p.has_account AND fm.is_guardian = TRUE AND p.identity_verified AND p.date_of_birth > (now() at time zone 'Asia/Kolkata')::date-interval '18 years'))
                 )
                 """, Boolean.class, userId, patientId));
         if (!isSelf && !isFamily) {
@@ -329,7 +368,7 @@ public class FollowUpService {
                     JOIN patients p ON p.id = fm.patient_id
                     WHERE fm.owner_user_id = ? AND fm.patient_id = ? AND fm.consent_status = 'GRANTED'
                       AND (fm.share_medical_history = TRUE
-                           OR (p.user_id IS NULL AND NOT p.has_account AND fm.is_guardian = TRUE))
+                           OR (p.user_id IS NULL AND NOT p.has_account AND fm.is_guardian = TRUE AND p.identity_verified AND p.date_of_birth > (now() at time zone 'Asia/Kolkata')::date-interval '18 years'))
                 )
                 """, Boolean.class, userId, patientId));
         if (!isSelf && !isAuthorizedGuardianOrConsent) {
@@ -490,7 +529,7 @@ public class FollowUpService {
                 JOIN users u ON u.id = fm.owner_user_id
                 WHERE fm.patient_id = ? AND fm.consent_status = 'GRANTED' AND u.is_active
                   AND (fm.share_medical_history = TRUE
-                       OR (p.user_id IS NULL AND NOT p.has_account AND fm.is_guardian = TRUE))
+                       OR (p.user_id IS NULL AND NOT p.has_account AND fm.is_guardian = TRUE AND p.identity_verified AND p.date_of_birth > (now() at time zone 'Asia/Kolkata')::date-interval '18 years'))
                 """, Long.class, patientId, patientId);
         return new ArrayList<>(raw);
     }

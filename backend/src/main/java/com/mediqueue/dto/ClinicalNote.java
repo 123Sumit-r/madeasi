@@ -27,7 +27,30 @@ public record ClinicalNote(
         @jakarta.validation.Valid PrescriptionPlan prescription,
         Boolean followUpRequired,
         @Min(1) @Max(3650) Integer followUpDays,
-        @Size(max=500) @Pattern(regexp=TEXT) String followUpReason) {
+        @Size(max=500) @Pattern(regexp=TEXT) String followUpReason,
+        @jakarta.validation.Valid Diagnostics diagnostics,
+        @Size(max=2000) @Pattern(regexp=TEXT) String interpretation) {
+
+    public record Diagnostics(
+            @NotEmpty @Size(max=40) List<@NotNull @Positive Long> tests,
+            @NotBlank @Size(max=1000) String reason,
+            @NotNull @Pattern(regexp="ROUTINE|URGENT") String priority,
+            @Size(max=1000) String instructions,
+            @Size(max=40) List<@NotNull @Positive Long> required,
+            @Size(max=500) String reviewReason, @Size(max=1000) String reviewInstructions,
+            @Min(1) @Max(3650) Integer intervalDays, LocalDate deadline) {
+        public boolean reportBased() { return required!=null && !required.isEmpty(); }
+        @Override public String toString() { return "Diagnostics [redacted]"; }
+    }
+
+    public ClinicalNote(String complaint,String symptoms,String observations,Integer systolic,Integer diastolic,
+            BigDecimal temperature,Integer pulse,BigDecimal weight,String assessment,String diagnosis,
+            String treatment,String advice,String followUp,LocalDate followUpDate,String patientNotes,
+            String privateNotes,PrescriptionPlan prescription,Boolean followUpRequired,Integer followUpDays,String followUpReason) {
+        this(complaint,symptoms,observations,systolic,diastolic,temperature,pulse,weight,assessment,diagnosis,
+                treatment,advice,followUp,followUpDate,patientNotes,privateNotes,prescription,followUpRequired,
+                followUpDays,followUpReason,null,null);
+    }
 
     public ClinicalNote(
             String complaint, String symptoms, String observations,
@@ -51,6 +74,15 @@ public record ClinicalNote(
             throw new InvalidOperationException("Check the follow-up date.");
         if (Boolean.TRUE.equals(followUpRequired) && effectiveFollowUpDate == null)
             throw new InvalidOperationException("Provide a follow-up date or number of days when follow-up is required.");
+        if (diagnostics!=null) {
+            var tests=new HashSet<>(diagnostics.tests());
+            if (tests.size()!=diagnostics.tests().size()) throw new InvalidOperationException("Remove duplicate tests.");
+            if (diagnostics.reportBased() && (effectiveFollowUpDate!=null || Boolean.TRUE.equals(followUpRequired)
+                    || !tests.containsAll(diagnostics.required()) || new HashSet<>(diagnostics.required()).size()!=diagnostics.required().size()
+                    || diagnostics.reviewReason()==null || diagnostics.reviewReason().isBlank()
+                    || diagnostics.deadline()!=null && diagnostics.deadline().isBefore(today)))
+                throw new InvalidOperationException("Check required reports, follow-up reason and deadline.");
+        }
         if (completing && Arrays.asList(complaint,diagnosis,treatment).stream().anyMatch(s->s==null || s.isBlank()))
             throw new InvalidOperationException("Enter the chief complaint, diagnosis and treatment summary.");
     }
@@ -85,6 +117,7 @@ public record ClinicalNote(
         result.put("observations",observations);
         result.put("assessment",assessment);
         result.put("treatment",treatment);
+        if (interpretation!=null) result.put("interpretation",interpretation);
         result.put("advice",advice);
         result.put("followUp",followUp);
         result.put("patientNotes",patientNotes);

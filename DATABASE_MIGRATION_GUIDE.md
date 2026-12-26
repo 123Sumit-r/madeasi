@@ -1,5 +1,19 @@
 # MADEASI / MediQueue — Database Migration Guide
 
+### Day 28 · Internal hospital laboratories
+
+Run [migration 24](database/migrations/24_local_laboratory.sql) after migration 23, before running the updated local backend. Use the existing PostgreSQL credentials and a current backup. The script runs in one transaction with a five-second lock timeout and checks the database name and prerequisite schema. Re-running preserves existing rows.
+
+```powershell
+& 'C:\Program Files\PostgreSQL\17\bin\psql.exe' -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d mediqueue_db -f database/migrations/24_local_laboratory.sql
+```
+
+Migration 24 extends the role check with LAB_TECHNICIAN while retaining legacy roles. It creates hospital_labs, lab_staff, lab_catalog, lab_requests, lab_tests, lab_events, lab_reports, lab_files, lab_escalations and lab_required. Report rows are individual versions. Structured observations live on their version as JSONB. The event ledger records status, estimates, actor, report, timestamp and reason. Protected files use PostgreSQL bytea and UUIDs.
+
+Existing recommendations default to DATE_BASED. REPORT_BASED allows a nullable recommended_date and WAITING_FOR_REPORT. A date remains mandatory for DATE_BASED rows. No staff, sample catalog, lab orders or patient records are seeded. Enable and configure each hospital separately through Laboratory Management.
+
+Verify with `SELECT current_database(), to_regclass('public.lab_reports'), to_regclass('public.lab_required');`. If the script fails, correct the reported prerequisite or lock conflict and rerun it. After clinical use, retain the new tables and versions when rolling the application back. A destructive schema rollback would lose medical evidence.
+
 ### Day 27 unified health records, follow-up appointments and reminders
 
 After migration 22, run [23_local_health_records_followups.sql](database/migrations/23_local_health_records_followups.sql) with PostgreSQL `psql`. It is idempotent and transactional:

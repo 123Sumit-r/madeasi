@@ -36,6 +36,9 @@ public class Consultations {
     @org.springframework.beans.factory.annotation.Autowired(required=false)
     private FollowUpService followUps;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private Laboratory labs;
+
     public Consultations(JdbcTemplate db,DoctorScope scope,DoctorCalendar calendar,AppointmentService appointments,
                          HealthRecordService records,NotificationService notifications,LiveUpdates live,
                          JsonMapper json,PlatformTransactionManager manager,Prescriptions prescriptions) {
@@ -170,6 +173,7 @@ public class Consultations {
         var content=(String)result.remove("content");
         if (content!=null) result.put("draft",json.readValue(content,ClinicalNote.class));
         result.put("accountless",v.patientUser==0);
+        result.put("catalog",labs.catalog(v.hospital));
         result.put("prescriber",prescriptions.context(id));
         if (followUps != null) {
             var fuContext = followUps.followUpContextForConsultation(id);
@@ -253,6 +257,14 @@ public class Consultations {
                 " from consultation_sessions s where s.appointment_id=?",id);
     }
 
+    record LabAccess(long patient,Long hospital) {}
+    LabAccess authorizedLabPatient(String email,long id) {
+        var v=active(email,id);
+        if (db.queryForList("select appointment_id from consultation_sessions s where appointment_id=? and "+GRANTED,
+                Long.class,id).isEmpty()) throw denied(v.doctorUser,id);
+        return new LabAccess(v.patient,v.patientUser==0?v.hospital:null);
+    }
+
     public List<Map<String,Object>> history(String email,long id) {
         var v=active(email,id);
         if (db.queryForList("select appointment_id from consultation_sessions s where appointment_id=? and "+GRANTED,
@@ -331,7 +343,8 @@ public class Consultations {
         appointments.updateAppointmentStatus(id,AppointmentStatus.CONSULTATION_COMPLETED);
         if (followUps != null) {
             followUps.markCompletedForAppointment(id);
-            followUps.recordFromConsultation(id, v.patient, saved.getId(), v.doctor, v.hospital, note);
+            Long followUpId=followUps.recordFromConsultation(id, v.patient, saved.getId(), v.doctor, v.hospital, note);
+            if (note.diagnostics()!=null) labs.order(id,saved.getId(),v.doctorUser,note.diagnostics(),followUpId);
         }
         for(long staff:db.queryForList("""
             select r.user_id from hospital_receptionists r join users u on u.id=r.user_id

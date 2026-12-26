@@ -102,7 +102,7 @@ public class AuthServiceImpl implements AuthService {
             throw new UnauthorizedException("Invalid credentials");
         }
 
-        if (user.getRole()==UserRole.RECEPTIONIST) {
+        if (user.getRole()==UserRole.RECEPTIONIST || user.getRole()==UserRole.LAB_TECHNICIAN) {
             if (operations==null) throw new UnauthorizedException("Invalid credentials");
             operations.checkLogin(user,request.newPassword());
         }

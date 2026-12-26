@@ -40,7 +40,7 @@ export function AuthProvider({ children }) {
     return () => setUnauthorizedHandler(null)
   }, [logout])
 
-  const liveEnabled = accounts && !beta && ['PATIENT', 'DOCTOR', 'HOSPITAL_ADMIN', 'RECEPTIONIST'].includes(user?.role)
+  const liveEnabled = accounts && !beta && ['PATIENT', 'DOCTOR', 'HOSPITAL_ADMIN', 'RECEPTIONIST', 'LAB_TECHNICIAN'].includes(user?.role)
     && !user?.emailVerificationRequired
   useEffect(() => {
     if (token && liveEnabled) return startLive(token, logout)

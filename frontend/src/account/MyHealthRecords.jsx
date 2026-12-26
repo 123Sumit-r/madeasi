@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
+  FlaskConical,
   CalendarCheck2,
   CalendarDays,
   CalendarPlus,
@@ -19,6 +20,8 @@ import { prescriptionList } from './prescription'
 import { PdfActions, PrescriptionView } from './Prescriptions'
 import { extractDob, formatPatientAge } from './profile'
 import { setBookingFamilyTarget, setFollowUpTarget } from './reception'
+
+import { LabRecords } from './LabRecords'
 
 const heading = 'text-lg font-extrabold text-[#123B70]'
 const formatDate = (value) =>
@@ -41,6 +44,7 @@ const TABS = [
   { id: 'consultations', label: 'Consultation History', icon: Stethoscope },
   { id: 'prescriptions', label: 'My Prescriptions', icon: Pill },
   { id: 'followups', label: 'Follow-up Appointments', icon: CalendarCheck2 },
+  { id: 'labs', label: 'Lab Reports', icon: FlaskConical },
 ]
 
 function HealthSummaryCard({ profile, showProfileLink = true }) {
@@ -109,7 +113,7 @@ function VisitAccessBanner({ visit, reload }) {
   const granted = status === 'GRANTED'
 
   async function decide(grant) {
-    if (!window.confirm(grant ? 'Share previous consultation summaries for this live checkup?' : 'Withdraw history access for this consultation?')) return
+    if (!window.confirm(grant ? 'Share previous consultation summaries, prescriptions, pending tests and released lab reports with this doctor for this live checkup?' : 'Withdraw history access for this consultation?')) return
     setBusy(true)
     setError('')
     try {
@@ -128,6 +132,7 @@ function VisitAccessBanner({ visit, reload }) {
         <LockKeyhole size={18} className="mr-2 inline" />
         {status === 'REQUESTED' ? 'History access requested' : 'History sharing for active visit'}
       </h3>
+      <p>Sharing includes previous consultation summaries, prescriptions, pending tests and released lab reports.</p>
       <p className="font-bold">{visit.doctor} · {visit.hospital} · {formatDate(visit.appointment_date)}</p>
       <p role="status" className="text-xs font-semibold text-teal-900">
         {granted ? `Access granted until ${formatTime(visit.expires_at)}` : status === 'REVOKED' ? 'Access withdrawn' : status === 'EXPIRED' ? 'Access expired' : 'History is private'}
@@ -148,7 +153,7 @@ function VisitAccessBanner({ visit, reload }) {
 export function FollowUpList({ followUps = [], onBook, onCancel, compact = false }) {
   const [busyId, setBusyId] = useState(null)
   const items = compact
-    ? followUps.filter((f) => ['OVERDUE', 'RECOMMENDED', 'BOOKED'].includes(f.status))
+    ? followUps.filter((f) => ['WAITING_FOR_REPORT','OVERDUE', 'RECOMMENDED', 'BOOKED'].includes(f.status))
     : followUps
 
   if (!items.length) {
@@ -166,14 +171,17 @@ export function FollowUpList({ followUps = [], onBook, onCancel, compact = false
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className={`rounded-full px-2.5 py-0.5 font-bold ${FOLLOW_UP_BADGE[fu.status] || 'bg-slate-200 text-slate-700'}`}>
-                {fu.status}
+                {fu.status.replaceAll('_',' ')}
               </span>
               <strong className="text-sm text-[#123B70]">{fu.doctor_name}</strong>
               <span className="text-slate-600">· {fu.hospital_name}</span>
             </div>
             <p className="text-slate-700">
-              Patient: <strong>{fu.patient_name}</strong> · Prior visit: {fu.previous_visit_date} · Target: <strong>{fu.recommended_date}</strong>
+              Patient: <strong>{fu.patient_name}</strong> · Prior visit: {fu.previous_visit_date} · Target: <strong>{fu.recommended_date || 'No fixed date'}</strong>
             </p>
+            {fu.follow_up_type==='REPORT_BASED' && <p className="text-teal-800">{fu.available_count} of {fu.required_count} required reports available · {fu.report_refs}
+              {fu.review_deadline && ' · Review by '+fu.review_deadline}</p>}
+            {fu.instructions && <p>{fu.instructions}</p>}
             <p className="text-slate-600">Reason: {fu.reason}</p>
             {fu.booked_appointment_id && (
               <p className="font-semibold text-teal-800">
@@ -250,7 +258,7 @@ export function HealthRecordsPanel({
     const today = todayIST()
     const targetDate = fu.recommended_date && fu.recommended_date >= today ? fu.recommended_date : today
     const payload = {
-      followUpId: fu.id,
+      followUpId: fu.id, previous: fu.original_appointment_id, reports: fu.report_refs,
       patientId: fu.patient_id,
       hospitalId: fu.hospital_id,
       doctorId: fu.doctor_id,
@@ -485,6 +493,7 @@ export function HealthRecordsPanel({
                             {r.symptoms && <p><strong>Symptoms:</strong> {r.symptoms}</p>}
                             {r.details?.observations && <p><strong>Findings:</strong> {r.details.observations}</p>}
                             {r.details?.advice && <p className="sm:col-span-2"><strong>Medical advice:</strong> {r.details.advice}</p>}
+                            {r.details?.interpretation && <p>Clinical interpretation · {r.details.interpretation}</p>}
                             {(r.followUpDate || r.details?.followUp) && (
                               <p className="sm:col-span-2 flex items-center gap-1.5 font-semibold text-teal-900">
                                 <CalendarDays size={14} />
@@ -687,6 +696,9 @@ export function HealthRecordsPanel({
         </div>
       )}
 
+      {activeTab === 'labs' && <div role="tabpanel" id={`panel-${familyLinkId || 'self'}-labs`} aria-labelledby={`tab-${familyLinkId || 'self'}-labs`}>
+        <LabRecords link={familyLinkId} followUps={followUps} book={launchFollowUpBooking}/>
+      </div>}
       {activeTab === 'followups' && (
         <div
           role="tabpanel"
@@ -719,7 +731,7 @@ export default function MyHealthRecords({ history, requestedTab = null }) {
           <div>
             <h2 className="text-xl font-extrabold text-[#123B70]">My Health Records</h2>
             <p className="text-xs text-slate-500">
-              Health Summary, Consultation History, Prescriptions &amp; Follow-up Appointments
+              Health Summary, Consultation History, Prescriptions, Follow-up Appointments &amp; Lab Reports
             </p>
           </div>
         </div>

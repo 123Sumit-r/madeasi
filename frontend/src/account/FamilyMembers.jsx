@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CalendarPlus, Check, Edit3, Eye, LockKeyhole, ShieldAlert, ShieldCheck, Trash2, UserPlus, Users } from 'lucide-react'
 import { apiRequest } from '../services/apiClient'
@@ -115,17 +115,27 @@ export default function FamilyMembers({ onUpdate }) {
     }
   }
 
+  const recordRequest=useRef(0)
+  const overviewRequest=useRef(0)
+  const activeLink=viewing?.medicalAccessAuthorized ? viewing.member.linkId : null
+  useEffect(()=>{
+    if (!activeLink) return
+    const initial=setTimeout(()=>refreshSharedRecords(activeLink),0)
+    const stop=onRefresh(dashboard,()=>refreshSharedRecords(activeLink))
+    return ()=>{clearTimeout(initial);stop()}
+  },[activeLink])
+
   async function openOverview(member) {
+    recordRequest.current++
+    const seq=++overviewRequest.current
+    setViewing(null)
     setError('')
     setSharedRecords(null)
     setRecordsDeniedMsg('')
     try {
       const overview = await apiRequest(`/v1/family-members/${member.linkId}/overview`)
+      if (seq!==overviewRequest.current) return
       setViewing(overview)
-      if (overview.medicalAccessAuthorized) {
-        const res = await apiRequest(`/v1/family-members/${member.linkId}/health-records`)
-        setSharedRecords(res)
-      }
     } catch (err) {
       if (err.status === 403) {
         setRecordsDeniedMsg(err.message || 'Confidential health records are private and require patient or guardian consent.')
@@ -136,12 +146,15 @@ export default function FamilyMembers({ onUpdate }) {
   }
 
   async function refreshSharedRecords(linkId) {
+    const seq=++recordRequest.current
     setError('')
     setRecordsDeniedMsg('')
     try {
       const res = await apiRequest(`/v1/family-members/${linkId}/health-records`)
-      setSharedRecords(res)
+      if (seq===recordRequest.current) setSharedRecords(res)
     } catch (err) {
+      if (seq!==recordRequest.current) return
+      setSharedRecords(null)
       if (err.status === 403) {
         setRecordsDeniedMsg(err.message || 'Restricted access: explicit consent is required to view health records.')
       } else {
@@ -218,7 +231,7 @@ export default function FamilyMembers({ onUpdate }) {
     setNotice('')
     try {
       await apiRequest(`/v1/family-members/${linkId}/medical-access?grant=${grant}`, { method: 'PATCH' })
-      setNotice(grant ? 'Shared medical history & prescriptions with this family member.' : 'Withdrew medical history sharing consent.')
+      setNotice(grant ? 'Shared medical history, prescriptions and lab reports with this family member.' : 'Withdrew medical history sharing consent.')
       await load()
     } catch (err) {
       setError(err.message)
@@ -427,8 +440,8 @@ export default function FamilyMembers({ onUpdate }) {
                   {req.consentStatus === 'PENDING'
                     ? 'Requested to link for appointment booking'
                     : req.shareMedicalHistory
-                      ? 'Can book appointments & view your finalized visit summaries'
-                      : 'Can book appointments only (Medical records private)'}
+                      ? 'Can book appointments and view your summaries, prescriptions, follow-ups, pending tests and released lab reports'
+                      : 'Can book appointments only (Medical records private). Sharing includes visit summaries, prescriptions, follow-ups, pending tests and released lab reports.'}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -660,7 +673,7 @@ export default function FamilyMembers({ onUpdate }) {
                     {recordsDeniedMsg}
                   </p>
                 )}
-                {sharedRecords && (
+                {sharedRecords?.member?.linkId===viewing.member.linkId && (
                   <HealthRecordsPanel
                     data={sharedRecords}
                     error=""
@@ -675,7 +688,7 @@ export default function FamilyMembers({ onUpdate }) {
             ) : (
               <div className="rounded-xl bg-slate-50 p-4 text-xs font-medium text-slate-600">
                 <LockKeyhole size={14} className="mr-1.5 inline text-slate-500" />
-                Confidential medical history, consultation summaries, and prescriptions are private and restricted until explicit patient or guardian consent is granted.
+                Confidential medical history, consultation summaries, prescriptions and laboratory reports are private and restricted until explicit patient or guardian consent is granted.
               </div>
             )}
           </div>
