@@ -213,27 +213,47 @@ async function run() {
     assert.equal(sql(`select count(*) from follow_up_reminders where recipient_user_id=${pu} and reminder_kind='RECOMMENDED'`), '1')
     const fuId = Number(sql(`select id from follow_up_recommendations where original_appointment_id=${initAppt.id}`))
 
-    // 2. Patient opens My Health Records (separate Medical History nav removed, integrated prescriptions & follow-ups!)
+    // 2. Patient opens My Health Records (4 dedicated tabs, separate Medical History & My Prescriptions nav removed!)
     await patPage.reload()
     await patPage.locator('#my-health-records').waitFor()
     assert.equal(await patPage.getByRole('link', { name: 'My Health Records', exact: true }).count(), 1)
     assert.equal(await patPage.getByRole('link', { name: 'Medical History', exact: true }).count(), 0)
-    await patPage.getByText('Synthetic dust allergy').waitFor()
-    await patPage.getByText('Stage 1 Essential Hypertension').first().waitFor()
-    await patPage.getByText('Review blood pressure and treatment response').first().waitFor()
+    const hrSection = patPage.locator('#my-health-records')
+    await hrSection.getByRole('tab', { name: /Health Summary/ }).waitFor()
+    await hrSection.getByRole('tab', { name: /Consultation History/ }).waitFor()
+    await hrSection.getByRole('tab', { name: /My Prescriptions/ }).waitFor()
+    await hrSection.getByRole('tab', { name: /Follow-up Appointments/ }).waitFor()
 
-    // View Prescription & Download PDF cleanly inside My Health Records
-    await patPage.getByText(/View Prescription · Version 1/).click()
+    // Tab 1: Health Summary shows computed adult age (36 yrs), allergies & conditions cleanly
+    await hrSection.getByText('36 yrs').waitFor()
+    await hrSection.getByText('Synthetic dust allergy').waitFor()
+    await hrSection.getByText('Mild Migraine').waitFor()
+    await shot(patPage, 'day27-1-health-summary-desktop')
+
+    // Tab 3: Switch directly to My Prescriptions WITHOUT opening Consultation History!
+    await hrSection.getByRole('tab', { name: /My Prescriptions/ }).click()
+    await hrSection.getByText('Synthetic Antihypertensive').first().waitFor()
+    await hrSection.getByText(/View Prescription · Version 1/).click()
     const downloadPromise = patPage.waitForEvent('download')
-    await patPage.getByRole('button', { name: 'Download PDF' }).click()
+    await hrSection.getByRole('button', { name: 'Download PDF' }).click()
     assert.equal(await (await downloadPromise).failure(), null)
 
-    await shot(patPage, 'patient-my-health-records-desktop')
+    await shot(patPage, 'day27-1-prescriptions-tab-desktop')
     await patPage.setViewportSize({ width: 820, height: 1024 })
-    await shot(patPage, 'patient-my-health-records-tablet')
+    await shot(patPage, 'day27-1-prescriptions-tab-tablet')
     await patPage.setViewportSize({ width: 390, height: 844 })
-    await shot(patPage, 'patient-my-health-records-mobile')
+    await shot(patPage, 'day27-1-prescriptions-tab-mobile')
     await patPage.setViewportSize({ width: 1280, height: 920 })
+
+    // Tab 2: Consultation History displays completed visit, findings & medical advice
+    await hrSection.getByRole('tab', { name: /Consultation History/ }).click()
+    await hrSection.getByText('Stage 1 Essential Hypertension').first().waitFor()
+    await shot(patPage, 'day27-1-consultations-tab-desktop')
+
+    // Tab 4: Follow-up Appointments tab
+    await hrSection.getByRole('tab', { name: /Follow-up Appointments/ }).click()
+    await hrSection.getByText('Review blood pressure and treatment response').first().waitFor()
+    await shot(patPage, 'patient-my-health-records-desktop')
 
     // 3. Test Family Member Health Records Isolation (Relative gets consultation WITHOUT prescription; Patient blocked 403 until consent)
     const relAppt = await api(relToken, '/appointments', {
@@ -258,15 +278,22 @@ async function run() {
     await api(doc2Token, `/consultations/${relAppt.id}/complete?revision=${relRev}`, {})
     await api(deskToken, `/reception/${relAppt.id}/depart`, {})
 
-    // Without consent -> Patient gets 403 on family health records; WITH consent -> sees ONLY Relative's consultation (no prescription badge)
+    // Without consent -> Patient gets 403 on family health records; WITH consent -> reuses same 4 tabs strictly for Relative!
     await api(patToken, `/family-members/${famLink.linkId}/health-records`, undefined, 403)
     await api(relToken, `/family-members/${famLink.linkId}/medical-access?grant=true`, undefined, 204, 'PATCH')
     await patPage.reload()
-    await patPage.locator('#my-family').getByRole('button', { name: 'View' }).first().click()
-    await patPage.getByText('Normal Wellness Assessment').first().waitFor()
-    await patPage.getByText('No prescription issued').first().waitFor()
+    const famSection = patPage.locator('#my-family')
+    await famSection.getByRole('button', { name: 'View' }).first().click()
+    await famSection.getByRole('tab', { name: /Consultation History/ }).click()
+    await famSection.getByText('Normal Wellness Assessment').first().waitFor()
+    await famSection.getByText('No prescription issued').first().waitFor()
+    // Relative has zero prescriptions -> My Prescriptions tab STILL remains visible with explicit empty state!
+    await famSection.getByRole('tab', { name: /My Prescriptions/ }).click()
+    await famSection.getByText('No prescriptions available yet.').waitFor()
+    await shot(patPage, 'day27-1-family-prescriptions-empty-desktop')
 
-    // 4. Patient clicks Book Follow-up from My Health Records -> books follow-up appointment -> Status BOOKED
+    // 4. Patient clicks Book Follow-up from Follow-up Appointments tab -> books follow-up appointment -> Status BOOKED
+    await patPage.locator('#my-health-records').getByRole('tab', { name: /Follow-up Appointments/ }).click()
     await patPage.locator('#my-health-records').getByRole('button', { name: 'Book Follow-up' }).first().click()
     await patPage.waitForURL(`**/doctors/${d1}`)
     await patPage.getByText(`Follow-up Visit · Recommendation #${fuId}`).waitFor()

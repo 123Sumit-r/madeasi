@@ -14,7 +14,7 @@ const stamp=value=>new Date(value).toLocaleString('en-IN',{dateStyle:'medium',ti
 function Visit({visit}){
   if(!visit)return null
   return <div className={grid+' rounded-xl bg-slate-50 p-4'}>
-    <div><h5 className="font-bold text-[#123B70]">{visit.patient} · {visit.age} years</h5>
+    <div><h5 className="font-bold text-[#123B70]">{visit.patient}{visit.age > 0 ? ` · ${visit.age} years` : ''}</h5>
       <p>Health ID · {visit.healthId}</p>
       <p>Appointment #{visit.appointment} · Consultation #{visit.appointment}</p>
       <p>{visit.date}</p></div>

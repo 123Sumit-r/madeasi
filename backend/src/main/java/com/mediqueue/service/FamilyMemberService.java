@@ -629,7 +629,8 @@ public class FamilyMemberService {
         }
 
         List<Map<String, Object>> appointments = db.queryForList("""
-                SELECT a.id, a.appointment_date, a.slot_time, a.status, a.queue_token,
+                SELECT a.id, to_char(a.appointment_date, 'YYYY-MM-DD') AS appointment_date,
+                       to_char(a.slot_time, 'HH24:MI:SS') AS slot_time, a.status, a.queue_token,
                        a.booking_source, a.appointment_type, a.family_relationship,
                        d.full_name AS doctor_name, d.specialization, h.name AS hospital_name,
                        a.booked_by_user_id = ? AS booked_by_me
@@ -667,15 +668,18 @@ public class FamilyMemberService {
         var link = requireActiveLinkForMedicalAccess(userId, linkId);
         long patientId = ((Number) link.get("patient_id")).longValue();
         FamilyMemberSummary member = getOwnedSummary(userId, linkId);
+        var today = LocalDate.now(DoctorSchedule.ZONE);
         var profile = db.queryForMap("""
-                SELECT p.id AS patient_id, p.full_name, p.madeasi_health_id, p.gender, p.date_of_birth,
-                       extract(year from age(?, p.date_of_birth))::int AS age,
+                SELECT p.id AS patient_id, p.full_name, p.madeasi_health_id, p.gender,
+                       to_char(p.date_of_birth, 'YYYY-MM-DD') AS date_of_birth,
+                       CASE WHEN p.date_of_birth IS NULL OR p.date_of_birth > ? OR p.date_of_birth < DATE '1900-01-01' THEN NULL
+                            ELSE extract(year from age(?, p.date_of_birth))::int END AS age,
                        p.blood_group, p.allergies_summary, p.chronic_conditions,
                        x.previous_surgeries, x.family_history, x.current_medications
                 FROM patients p
                 LEFT JOIN patient_profile_details x ON x.patient_id = p.id
                 WHERE p.id = ?
-                """, LocalDate.now(DoctorSchedule.ZONE), patientId);
+                """, today, today, patientId);
         List<Map<String, Object>> records = consultations != null
                 ? consultations.timeline(userId, patientId, null, null)
                 : List.of();

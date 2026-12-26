@@ -232,12 +232,14 @@ public class Consultations {
             where a.patient_id=? and a.status='IN_CONSULTATION' order by a.id desc
             """,patient);
         var profile=db.queryForMap("""
-            select p.id as patient_id,p.full_name,p.madeasi_health_id,p.gender,p.date_of_birth,
-                   extract(year from age(?,p.date_of_birth))::int as age,
+            select p.id as patient_id,p.full_name,p.madeasi_health_id,p.gender,
+                   to_char(p.date_of_birth,'YYYY-MM-DD') as date_of_birth,
+                   case when p.date_of_birth is null or p.date_of_birth>? or p.date_of_birth<date '1900-01-01' then null
+                        else extract(year from age(?,p.date_of_birth))::int end as age,
                    p.blood_group,p.allergies_summary,p.chronic_conditions,
                    x.previous_surgeries,x.family_history,x.current_medications
             from patients p left join patient_profile_details x on x.patient_id=p.id where p.id=?
-            """,today(),patient);
+            """,today(),today(),patient);
         List<Map<String,Object>> patientFollowUps = followUps != null ? followUps.listForPatient(patient) : List.of();
         return Map.of("access",access,"profile",profile,"records",timeline(actor,patient,null,null),"followUps",patientFollowUps);
     }

@@ -54,6 +54,7 @@ function PatientDashboard() {
   const [suggestionsError,setSuggestionsError] = useState(false)
   const [attempt,retry] = useState(0)
   const [historyPage,setHistoryPage] = useState(0)
+  const [recordsTabReq, setRecordsTabReq] = useState(null)
   const medical=useAutoRefresh(localCalendar && data?.patient?.id && '/v1/consultations/mine',data?.patient?.id,dashboard)
   const { value:updates,refresh:refreshUpdates,error:updatesError } =
     useEmergencyUpdates(localCalendar && data?.patient?.id, historyPage)
@@ -672,7 +673,11 @@ function PatientDashboard() {
                 <section className="mt-5 rounded-3xl border border-amber-200 bg-white p-5 shadow-sm sm:p-6 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="text-lg font-bold text-[#123B70]">Upcoming Follow-ups</h2>
-                    <a href="#my-health-records" className="text-xs font-bold text-teal-800 hover:underline">
+                    <a
+                      href="#my-health-records"
+                      onClick={() => setRecordsTabReq({ key: 'followups', seq: Date.now() })}
+                      className="text-xs font-bold text-teal-800 hover:underline"
+                    >
                       Open in My Health Records →
                     </a>
                   </div>
@@ -713,7 +718,7 @@ function PatientDashboard() {
                   </div>}
                 </div>
               </section>
-              {localCalendar && <MyHealthRecords history={medical} />}
+              {localCalendar && <MyHealthRecords history={medical} requestedTab={recordsTabReq} />}
               <div className="mt-8 grid gap-6 lg:grid-cols-2">
                 {/* Health Records & Diagnostic Reports */}
                 <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">

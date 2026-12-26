@@ -1,3 +1,14 @@
+# MADEASI V1.1 · Day 27.1 verification · 25 December 2026
+
+All automated and browser end-to-end suites passed on the integrated Day 27.1 build with zero QR references:
+
+| Suite | Passed | Evidence |
+|---|---:|---|
+| Backend Maven + Postgres IT | 203 | `.\mvnw.cmd -o test -Dtest=!Day7BrowserFixtureIntegration` against PostgreSQL `madeasi_maven_qa_271` |
+| Frontend Node tests + lint + build | 52 | `oxlint` (0 warnings/errors on 89 files), `vite build` (`VITE_ACCOUNTS=true`, `VITE_BETA=false`, 2,264 modules), `node --test tests/*.mjs` (52/52) |
+| FastAPI AI service | 5 | `unittest discover -s tests -p "test_*.py" -v` (5/5) |
+| Browser & API E2E (`day27-health-records-followup.cjs`, `doctor-checkup-first.cjs`, `family-booking.cjs`) | Pass | Verified 4-tab My Health Records UI, independent My Prescriptions tab + empty state + PDF download, DOB age formatting, family consent isolation, follow-up booking/checkup lifecycle, and Day 25/26 regressions (see [Day 27.1 report](docs/day-27.1/REPORT.md)) |
+
 # MADEASI V1.1 · Day 27 regression · 25 December 2026
 
 All automated and browser end-to-end suites passed on the integrated Day 27 build with zero QR references:
