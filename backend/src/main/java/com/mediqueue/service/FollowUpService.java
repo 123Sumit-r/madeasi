@@ -481,7 +481,7 @@ public class FollowUpService {
             case "BEFORE_1_DAY" -> "Reminder: Your recommended follow-up with " + doctorName + " at " + hospitalName
                     + " is tomorrow (" + recommendedDate + ").";
             case "DUE_TODAY" -> "Your recommended follow-up with " + doctorName + " at " + hospitalName
-                    + " is scheduled for today (" + recommendedDate + ").";
+                    + " is due today (" + recommendedDate + "). Open My Health Records to book a visit.";
             default -> "A follow-up visit with " + doctorName + " at " + hospitalName
                     + " recommended for " + recommendedDate + " is overdue. Open My Health Records to schedule.";
         };

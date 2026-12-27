@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   clearBookingFamilyTarget,
@@ -70,6 +70,7 @@ export default function DoctorVisit() {
   const [profile, setProfile] = useState()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const submitting=useRef(false)
   const { calendar, refresh, error:calendarError } = usePatientCalendar(hospitalId, doctorId, date)
   const doctor = calendar?.doctors.find(d => String(d.id) === doctorId)
   const slots = calendar?.days.find(day => day.date === date)?.available || []
@@ -105,7 +106,8 @@ export default function DoctorVisit() {
 
   async function confirm(e) {
     e.preventDefault()
-    if (busy || !type || !slots.includes(slot)) return
+    if (submitting.current || busy || !doctor || !type || !slots.includes(slot)) return
+    submitting.current=true
     setBusy(true)
     setError('')
     try {
@@ -144,7 +146,8 @@ export default function DoctorVisit() {
       navigate('/dashboard/patient', {replace:true, state:{ booked:created.id, confirmation }})
     } catch (err) {
       setError(err.status === 409 ? (err.message || 'This slot was just taken. Choose another time.') : err.message)
-      if (err.status===409) setSlot('')
+      if ([400,409].includes(err.status)) setSlot('')
+      submitting.current=false
       refresh()
       setBusy(false)
     }

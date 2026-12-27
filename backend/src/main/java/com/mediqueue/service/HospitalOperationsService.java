@@ -109,6 +109,7 @@ public class HospitalOperationsService {
             Integer noShowCutoffMins,
             Boolean allowLateCheckIn,
             Boolean releaseNoShowSlot,
+            QueueSettings queue,
             OffsetDateTime updatedAt
     ) {
     }
@@ -126,7 +127,8 @@ public class HospitalOperationsService {
             Boolean allowLateCheckIn,
 
             @NotNull(message = "releaseNoShowSlot is required")
-            Boolean releaseNoShowSlot
+            Boolean releaseNoShowSlot,
+            @jakarta.validation.Valid QueueSettings queue
     ) {
     }
 
@@ -136,6 +138,8 @@ public class HospitalOperationsService {
     private final PasswordEncoder passwordEncoder;
     private final PasswordPolicy passwordPolicy;
 
+    @Autowired private tools.jackson.databind.json.JsonMapper mapper;
+    @Autowired private LiveUpdates queueLive;
     @Autowired private PasswordRecovery recovery;
     @Autowired private org.springframework.context.ApplicationEventPublisher events;
     @org.springframework.beans.factory.annotation.Value("${accounts.receptionist-temporary-minutes:}")
@@ -372,7 +376,7 @@ public class HospitalOperationsService {
         requireHospital(hospitalId);
         var rows = db.query("""
                 SELECT hospital_id, late_arrival_grace_mins, no_show_cutoff_mins,
-                       allow_late_check_in, release_no_show_slot, updated_at
+                       allow_late_check_in, release_no_show_slot, queue_settings, updated_at
                 FROM hospital_operational_policies
                 WHERE hospital_id = ?
                 """, (rs, idx) -> new OperationalPolicyDto(
@@ -381,13 +385,14 @@ public class HospitalOperationsService {
                 (Integer) rs.getObject("no_show_cutoff_mins"),
                 rs.getBoolean("allow_late_check_in"),
                 rs.getBoolean("release_no_show_slot"),
+                rs.getString("queue_settings")==null ? QueueSettings.UNSET : mapper.readValue(rs.getString("queue_settings"),QueueSettings.class),
                 rs.getObject("updated_at", OffsetDateTime.class)
         ), hospitalId);
         if (!rows.isEmpty()) {
             return rows.getFirst();
         }
         // Grace and cutoff stay null until configured by the hospital administrator.
-        return new OperationalPolicyDto(hospitalId, null, null, Boolean.TRUE, Boolean.TRUE, null);
+        return new OperationalPolicyDto(hospitalId, null, null, Boolean.TRUE, Boolean.TRUE, QueueSettings.UNSET, null);
     }
 
     @Transactional
@@ -400,13 +405,14 @@ public class HospitalOperationsService {
         db.update("""
                 INSERT INTO hospital_operational_policies (
                     hospital_id, late_arrival_grace_mins, no_show_cutoff_mins,
-                    allow_late_check_in, release_no_show_slot, updated_by_user_id, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, clock_timestamp())
+                    allow_late_check_in, release_no_show_slot, queue_settings, updated_by_user_id, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?::jsonb, ?, clock_timestamp())
                 ON CONFLICT (hospital_id) DO UPDATE SET
                     late_arrival_grace_mins = EXCLUDED.late_arrival_grace_mins,
                     no_show_cutoff_mins = EXCLUDED.no_show_cutoff_mins,
                     allow_late_check_in = EXCLUDED.allow_late_check_in,
                     release_no_show_slot = EXCLUDED.release_no_show_slot,
+                    queue_settings = coalesce(EXCLUDED.queue_settings,hospital_operational_policies.queue_settings),
                     updated_by_user_id = EXCLUDED.updated_by_user_id,
                     updated_at = clock_timestamp()
                 """,
@@ -415,7 +421,9 @@ public class HospitalOperationsService {
                 request.noShowCutoffMins(),
                 request.allowLateCheckIn(),
                 request.releaseNoShowSlot(),
-                admin.getId());
+                request.queue()==null ? null : mapper.writeValueAsString(request.queue()), admin.getId());
+        for(long doctor:db.queryForList("select id from doctors where hospital_id=? order by id for update",Long.class,hospitalId))
+            queueLive.doctor(doctor,null,false);
 
         audit(admin.getId(), "hospital_operational_policies", hospitalId, "UPDATE",
                 "Updated hospital operational policy for hospital #" + hospitalId);

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { QueueSettings } from './QueueSettings'
+import { readSettings } from './queue'
 import { apiRequest } from '../services/apiClient'
 import { dashboard, onRefresh } from '../services/live'
 import { control, panel, primary, secondary } from './doctor'
@@ -45,7 +47,9 @@ export default function ReceptionSettings({ hospital }) {
     e.preventDefault()
     const data=new FormData(e.currentTarget)
     const minutes=key=>data.get(key)==='' ? null : Number(data.get(key))
-    change('/policy','PUT',{lateArrivalGraceMins:minutes('grace'),noShowCutoffMins:minutes('cutoff'),
+    let queue
+    try { queue=readSettings(data) } catch(error) { setError(error.message); return }
+    change('/policy','PUT',{queue,lateArrivalGraceMins:minutes('grace'),noShowCutoffMins:minutes('cutoff'),
       allowLateCheckIn:data.has('allow'),releaseNoShowSlot:data.has('release')})
   }
 
@@ -84,13 +88,14 @@ export default function ReceptionSettings({ hospital }) {
         </div>)}
       </fieldset>
     </details>
-    {policy && <details><summary className="cursor-pointer font-bold text-teal-800">Settings · Late arrivals and no-shows</summary>
+    {policy && <details><summary className="cursor-pointer font-bold text-teal-800">Queue settings · Late arrivals and no-shows</summary>
       <form onSubmit={save} className="mt-4 grid gap-3 sm:grid-cols-2">
         <p className="sm:col-span-2">Leave minutes blank for manual review. Reception confirms every no-show.</p>
         <label>Late arrival grace (minutes)<input className={control} name="grace" type="number" min="0" max="240" defaultValue={policy.lateArrivalGraceMins??''} placeholder="Manual review"/></label>
         <label>No-show cutoff (minutes)<input className={control} name="cutoff" type="number" min="0" max="480" defaultValue={policy.noShowCutoffMins??''} placeholder="Manual review"/></label>
         <label><input type="checkbox" name="allow" defaultChecked={policy.allowLateCheckIn}/> Allow check-in after grace period</label>
         <label><input type="checkbox" name="release" defaultChecked={policy.releaseNoShowSlot}/> Release no-show slots</label>
+        <QueueSettings value={policy.queue || {}}/>
         <button className={primary} disabled={busy || !!secret}>Save settings</button>
         {policy.updatedAt && <span role="status">Saved {new Date(policy.updatedAt).toLocaleString()}</span>}
       </form>

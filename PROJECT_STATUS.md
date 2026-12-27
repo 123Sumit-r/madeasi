@@ -1,5 +1,11 @@
 # MADEASI / MediQueue V1.1 status
 
+## Day 28.1 · Virtual queue and smart arrival · 27 December 2026
+
+The original local app issues a virtual token on confirmation. Patients and authorized family bookers can follow today's queue, add travel time and see changing estimates. Hospital admins can configure arrival and alert rules under **Reception & queue**. Reception verifies the actual patient, activates the same token and calls the next available patient. The doctor continues to work in the existing checkup workspace.
+
+[Migration 25](database/migrations/25_local_virtual_queue.sql) is applied to `mediqueue_db`. The five online patients and one walk-in passed the [acceptance journey](docs/day-28.1/REPORT.md), including a skipped patient returning late. The original app is running at [localhost:5173](http://localhost:5173). The [test report](TEST_REPORT.md) records a separate legacy login selector mismatch. Day 29 payment verification remains pending.
+
 ## Day 28 · Internal diagnostics and report-based follow-up · 26 December 2026
 
 Hospital administrators can configure their laboratory, test availability and staff. Doctors can order multiple tests while completing a consultation. The independent laboratory workflow handles identity checks, sample collection or procedures, estimates, delay alerts, structured observations, protected attachments, verification, versioned release and urgent communication. My Health Records now has five tabs, including My Prescriptions and Lab Reports. Consent-checked family records and follow-up appointments retain the actual patient's Health ID.

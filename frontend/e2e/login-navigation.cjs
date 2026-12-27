@@ -121,7 +121,7 @@ async function check(browser) {
     for (const identifier of ['example@example.test', '9000000000']) {
       await page.evaluate(() => sessionStorage.clear())
       await login()
-      const tab = button(role && role !== 'PATIENT' ? 'Doctor / Admin' : 'Patient')
+      const tab = button(role && role !== 'PATIENT' ? 'Doctor / Admin / Reception' : 'Patient')
       await tab.click()
       assert.equal(await tab.getAttribute('aria-pressed'), 'true')
       await page.locator('#login-identifier').fill(identifier)

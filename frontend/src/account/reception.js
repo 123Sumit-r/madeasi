@@ -68,6 +68,6 @@ export const pendingArrival = visit => !visit.checked_in_at && ['BOOKED','WAITIN
 
 export function canCallNext(doctor, visits) {
   return Boolean(doctor && !doctor.paused &&
-    visits.some(v=>v.status==='WAITING' && v.checked_in_at && v.queue_token) &&
+    visits.some(v=>v.status==='WAITING' && v.checked_in_at && v.queue_token && v.queue?.eligible!==false) &&
     !visits.some(v=>['CALLED','IN_CONSULTATION','CONSULTATION_COMPLETED'].includes(v.status)))
 }

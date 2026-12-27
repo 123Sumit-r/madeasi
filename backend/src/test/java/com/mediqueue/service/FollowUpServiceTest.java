@@ -23,6 +23,27 @@ import org.springframework.test.util.ReflectionTestUtils;
 class FollowUpServiceTest {
 
     @Test
+    void dueTodayIsARecommendationAndDoesNotClaimABooking() {
+        var db=mock(JdbcTemplate.class);
+        var notices=mock(NotificationService.class);
+        var service=new FollowUpService(db,notices,mock(LiveUpdates.class));
+        var today=LocalDate.of(2026,12,27);
+        when(db.queryForList(anyString(),eq(today.plusDays(3)),eq(today.plusDays(1)),eq(today)))
+                .thenReturn(List.of(Map.of("id",10L,"patient_id",20L,"doctor_id",30L,"hospital_id",40L,
+                        "recommended_date",Date.valueOf(today),"status","RECOMMENDED","original_appointment_id",50L)));
+        when(db.queryForList(anyString(),eq(Long.class),eq(20L),eq(20L))).thenReturn(List.of(100L));
+        when(db.queryForList(anyString(),eq(Long.class),eq(10L),eq(100L),eq("DUE_TODAY"),any()))
+                .thenReturn(List.of(1L));
+        var saved=new Notification();
+        saved.setId(12L);
+        when(notices.createNotification(any(),eq(100L),eq(50L))).thenReturn(saved);
+        assertThat(service.processDueReminders(today)).isEqualTo(1);
+        var message=org.mockito.ArgumentCaptor.forClass(Notification.class);
+        verify(notices).createNotification(message.capture(),eq(100L),eq(50L));
+        assertThat(message.getValue().getMessageBody()).contains("due today","book a visit").doesNotContain("scheduled");
+    }
+
+    @Test
     void scheduledRemindersRespectThreeOneZeroAndOverdueDeduplicationWithoutFailingOnEmailError() {
         JdbcTemplate db = mock(JdbcTemplate.class);
         NotificationService notifications = mock(NotificationService.class);

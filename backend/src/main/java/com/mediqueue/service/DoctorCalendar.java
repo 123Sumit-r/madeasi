@@ -50,12 +50,39 @@ public class DoctorCalendar {
                 on conflict (doctor_id) do update set queue_paused_on=excluded.queue_paused_on
                 """, doctorId, paused ? today : null);
         live.doctor(doctorId, today, false);
+        db.update("""
+                insert into audit_logs(actor_user_id,target_table,target_record_id,action,details_json)
+                select user_id,'doctors',id,'UPDATE',jsonb_build_object('event',cast(? as text))
+                from doctors where id=?
+                """,paused?"Doctor paused queue":"Doctor resumed queue",doctorId);
     }
 
     public DoctorSchedule read(long doctorId) {
         var rows = db.query("select schedule from doctor_profile_details where doctor_id=? and schedule is not null",
                 (rs, i) -> json.readValue(rs.getString(1), DoctorSchedule.class), doctorId);
-        return rows.isEmpty() ? DoctorSchedule.defaults() : rows.getFirst();
+        if (!rows.isEmpty()) return rows.getFirst();
+        var base=DoctorSchedule.defaults();
+        var configured=db.queryForList("""
+            select (p.queue_settings->>'defaultMinutes')::int from doctors d
+            join hospital_operational_policies p on p.hospital_id=d.hospital_id
+            where d.id=? and p.queue_settings->>'defaultMinutes' is not null
+            """,Integer.class,doctorId);
+        if(configured.isEmpty()) return base;
+        return new DoctorSchedule(0,base.types(),base.week().stream().map(w->new DoctorSchedule.Weekday(
+                w.day(),new DoctorSchedule.Hours(w.hours().start(),w.hours().end(),configured.getFirst(),List.of()))).toList(),List.of());
+    }
+
+    // Called after checkBooking/lockVisit owns the doctor's lock. Retired numbers stay reserved.
+    public void issueToken(Appointment a,long hospital,long doctor,LocalDate day) {
+        if(a.getQueueToken()!=null) return;
+        if(a.getTokenNumber()==null) {
+            a.setTokenNumber(db.queryForObject("""
+                select greatest(
+                    (select max(token_number) from appointments where hospital_id=? and doctor_id=? and appointment_date=?),
+                    (select max(token_number) from queue_history where hospital_id=? and doctor_id=? and service_date=?),0)+1
+                """,Integer.class,hospital,doctor,day,hospital,doctor,day));
+        }
+        a.setQueueToken(String.format(Locale.ROOT,"T-%03d",a.getTokenNumber()));
     }
 
     // All sites use the same ordered locks for bookings, calendar changes and activation.
@@ -117,6 +144,15 @@ public class DoctorCalendar {
         db.queryForList("select id from doctors where user_id=(select d.user_id from doctors d join appointments a on a.doctor_id=d.id where a.id=?) order by id for update",
                 Long.class, id);
         db.queryForList("select id from appointments where id=? for update", Long.class, id);
+        recordActor();
+    }
+
+    void recordActor() {
+        var auth=SecurityContextHolder.getContext().getAuthentication();
+        if(auth!=null) db.queryForList("""
+                select set_config('madeasi.actor',id::text,true) from users
+                where lower(email)=lower(?) and is_active
+                """,String.class,auth.getName());
     }
 
     public void resolveVisit(long id) {

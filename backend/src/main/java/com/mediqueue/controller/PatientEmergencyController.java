@@ -2,6 +2,9 @@ package com.mediqueue.controller;
 
 import com.mediqueue.dto.AppointmentResponse;
 import com.mediqueue.dto.NotificationResponse;
+import com.mediqueue.service.QueueBoard;
+import java.time.OffsetDateTime;
+import static com.mediqueue.dto.DoctorSchedule.ZONE;
 import com.mediqueue.entity.enums.AppointmentStatus;
 import com.mediqueue.repository.AppointmentRepository;
 import com.mediqueue.repository.NotificationRepository;
@@ -38,13 +41,25 @@ public class PatientEmergencyController {
     @org.springframework.beans.factory.annotation.Autowired
     private org.springframework.jdbc.core.JdbcTemplate db;
 
-    public record Position(long appointment, int position, boolean paused) {}
+    @org.springframework.beans.factory.annotation.Autowired private QueueBoard board;
+
+    public record Travel(@jakarta.validation.constraints.Min(0) @jakarta.validation.constraints.Max(1440)
+                         @jakarta.validation.constraints.Digits(integer=4,fraction=0) java.math.BigDecimal minutes) {}
+
+    @org.springframework.web.bind.annotation.PutMapping("/api/v1/patients/me/queue/{id}/travel")
+    @PreAuthorize("hasRole('PATIENT')")
+    public void travel(Principal principal,@org.springframework.web.bind.annotation.PathVariable long id,
+            @jakarta.validation.Valid @org.springframework.web.bind.annotation.RequestBody Travel travel) {
+        board.travel(principal.getName(),id,travel.minutes()==null?null:travel.minutes().intValueExact());
+    }
     public record Provider(String doctor, String specialization, String hospital,
-                           Integer grace, Integer cutoff, boolean allowLate) {}
+                           Integer grace, Integer cutoff, boolean allowLate, Integer arrivalBuffer,
+                           String address, String phone) {}
     public record VisitMeta(long appointment, long patientId, String patientName, String patientHealthId,
                             String relationship, String bookerName, boolean isFamilyBooking, boolean identityVerified) {}
     public record Updates(List<AppointmentResponse> affected, List<NotificationResponse> notices,
-                          List<AppointmentResponse> appointments, List<Position> positions,
+                          List<AppointmentResponse> appointments, List<QueueBoard.View> positions,
+                          List<QueueBoard.Plan> scheduled, OffsetDateTime serverTime, OffsetDateTime nextClinicDay,
                           List<AppointmentResponse> upcoming, List<AppointmentResponse> history,
                           int historyPages, Map<Long,Provider> providers, Long unread,
                           Map<Long,VisitMeta> meta) {}
@@ -57,7 +72,8 @@ public class PatientEmergencyController {
             throw new com.mediqueue.exception.InvalidOperationException("Choose a valid history page.");
         var user = users.findByEmailIgnoreCase(principal.getName())
                 .orElseThrow(() -> new AccessDeniedException("Patient account required"));
-        var today = java.time.LocalDate.now(com.mediqueue.dto.DoctorSchedule.ZONE);
+        var now = OffsetDateTime.now(ZONE);
+        var today = now.toLocalDate();
         var active = List.of(AppointmentStatus.WAITING, AppointmentStatus.BOOKED, AppointmentStatus.IN_CONSULTATION,
                 AppointmentStatus.CONFIRMED, AppointmentStatus.CHECKED_IN, AppointmentStatus.CALLED, AppointmentStatus.CONSULTATION_COMPLETED);
         var upcoming = appointments.upcoming(user.getId(), today, active);
@@ -65,63 +81,57 @@ public class PatientEmergencyController {
                 org.springframework.data.domain.PageRequest.of(page, 15));
         var providers = new HashMap<Long,Provider>();
         var meta = new HashMap<Long,VisitMeta>();
-        var bookerNames = new HashMap<Long,String>();
-        var visits = java.util.stream.Stream.concat(upcoming.stream(), history.stream()).map(a -> {
-            providers.computeIfAbsent(a.getDoctor().getId(), key -> db.queryForObject("""
-                select late_arrival_grace_mins,no_show_cutoff_mins,coalesce(allow_late_check_in,true)
-                from hospitals h left join hospital_operational_policies p on p.hospital_id=h.id where h.id=?
-                """,(r,i)->new Provider(a.getDoctor().getFullName(),a.getDoctor().getSpecialization(),a.getHospital().getName(),
-                    (Integer)r.getObject(1),(Integer)r.getObject(2),r.getBoolean(3)),a.getHospital().getId()));
-            var p = a.getPatient();
-            Long bookerId = a.getBookedByUserId();
-            String bookerName = null;
-            if (bookerId != null) {
-                bookerName = bookerNames.computeIfAbsent(bookerId, uid -> db.queryForList("""
-                    select coalesce(bp.full_name, bu.email)
-                    from users bu left join patients bp on bp.user_id=bu.id
-                    where bu.id=?
-                    """, String.class, uid).stream().findFirst().orElse("Account holder"));
-            } else if (p != null) {
-                bookerName = p.getFullName();
-            }
-            if (p != null) {
-                meta.put(a.getId(), new VisitMeta(
-                        a.getId(),
-                        p.getId(),
-                        p.getFullName(),
-                        p.getMadeasiHealthId(),
-                        a.getFamilyRelationship(),
-                        bookerName,
-                        bookerId != null,
-                        Boolean.TRUE.equals(p.getIdentityVerified())));
-            }
-            return AppointmentResponse.from(a);
-        }).toList();
+        var visits = java.util.stream.Stream.concat(upcoming.stream(), history.stream())
+                .map(AppointmentResponse::from).toList();
+        // Restrict the bulk read to the already-authorized page in this same snapshot.
+        if (!visits.isEmpty()) {
+            var ids=visits.stream().map(AppointmentResponse::id).toList();
+            new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(db).query("""
+                select a.id,a.doctor_id,d.full_name as doctor,d.specialization,h.name as hospital,
+                       op.late_arrival_grace_mins as grace,op.no_show_cutoff_mins as cutoff,
+                       coalesce(op.allow_late_check_in,true) as allow_late,
+                       (op.queue_settings->>'arrivalBuffer')::int as buffer,
+                       concat_ws(', ',h.address_line,nullif(h.locality,''),h.city,h.state,h.pincode) as address,h.phone,
+                       p.id as patient_id,p.full_name,p.madeasi_health_id,p.identity_verified,
+                       a.family_relationship,a.booked_by_user_id is not null as family,
+                       case when a.booked_by_user_id is null then p.full_name
+                            else coalesce(bp.full_name,bu.email,'Account holder') end as booker
+                from appointments a join doctors d on d.id=a.doctor_id
+                join patients p on p.id=a.patient_id join hospitals h on h.id=a.hospital_id
+                left join hospital_operational_policies op on op.hospital_id=h.id
+                left join users bu on bu.id=a.booked_by_user_id
+                left join patients bp on bp.user_id=bu.id
+                where a.id in (:ids)
+                """,Map.of("ids",ids),r -> {
+                long id=r.getLong("id");
+                providers.putIfAbsent(r.getLong("doctor_id"),new Provider(r.getString("doctor"),r.getString("specialization"),
+                        r.getString("hospital"),(Integer)r.getObject("grace"),(Integer)r.getObject("cutoff"),
+                        r.getBoolean("allow_late"),(Integer)r.getObject("buffer"),r.getString("address"),r.getString("phone")));
+                meta.put(id,new VisitMeta(id,r.getLong("patient_id"),r.getString("full_name"),r.getString("madeasi_health_id"),
+                        r.getString("family_relationship"),r.getString("booker"),r.getBoolean("family"),r.getBoolean("identity_verified")));
+            });
+        }
         var current = visits.subList(0, upcoming.size());
         var affected = current.stream().filter(a -> a.status() == AppointmentStatus.EMERGENCY_LEAVE).toList();
         var notices = notifications.findByUserIdAndNotificationTypeInOrderByCreatedAtDesc(user.getId(),
-                List.of("EMERGENCY_LEAVE", "EMERGENCY_WITHDRAWN", "HISTORY_REQUEST", "VISIT_COMPLETED",
+                List.of("QUEUE_UPDATE","QUEUE_CONFIRMED","QUEUE_APPROACHING","QUEUE_ARRIVAL","QUEUE_DELAY",
+                        "QUEUE_CHECKED_IN","QUEUE_CALLED","QUEUE_CANCELLED","QUEUE_SKIPPED","QUEUE_NO_SHOW","QUEUE_MOVED",
+                        "EMERGENCY_LEAVE", "EMERGENCY_WITHDRAWN", "HISTORY_REQUEST", "VISIT_COMPLETED",
                         "VISIT_FOLLOW_UP", "VISIT_AMENDED", "RX_ISSUED", "RX_REVISED", "RX_CANCELLED",
                         "FAMILY_LINK_REQUEST", "FAMILY_LINK_APPROVED",
                         "FOLLOW_UP_RECOMMENDED", "FOLLOW_UP_BEFORE_3_DAYS", "FOLLOW_UP_BEFORE_1_DAY",
-                        "FOLLOW_UP_DUE_TODAY", "FOLLOW_UP_OVERDUE"));
+                        "FOLLOW_UP_DUE_TODAY", "FOLLOW_UP_OVERDUE", "FOLLOW_UP_READY", "FOLLOW_UP_BOOKED",
+                        "LAB_ORDER","LAB_DELAY","LAB_REGISTERED","LAB_SAMPLE_COLLECTED","LAB_IN_PROGRESS",
+                        "LAB_ESTIMATE","LAB_CANCELLED","LAB_RELEASED","LAB_REVISED"));
         var unread = db.queryForObject("select count(*) from notifications where user_id=? and read_at is null",
                 Long.class, user.getId());
-        // Rank only today's relevant queues. The final projection is scoped to the signed-in patient.
-        var positions = db.query("""
-                with ranked as (
-                    select a.id, coalesce(a.booked_by_user_id,p.user_id)=? or p.user_id=? as mine, d.queue_paused_on=a.appointment_date as paused,
-                        row_number() over (partition by a.doctor_id order by a.priority_level,a.token_number) as pos
-                    from appointments a join patients p on p.id=a.patient_id
-                    left join doctor_profile_details d on d.doctor_id=a.doctor_id
-                    where a.appointment_date=? and a.status='WAITING' and a.checked_in_at is not null
-                ) select id,pos,paused from ranked where mine
-                """, (rs,i) -> new Position(rs.getLong(1), rs.getInt(2), rs.getBoolean(3)),
-                user.getId(), user.getId(), today);
+        var positions = board.personal(upcoming,today);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Updates(
                 affected,
                 notices.stream().map(NotificationResponse::from).toList(),
-                visits, positions, current, visits.subList(upcoming.size(), visits.size()),
+                visits, positions, board.scheduled(upcoming,today), now,
+                today.plusDays(1).atStartOfDay(ZONE).toOffsetDateTime(),
+                current, visits.subList(upcoming.size(), visits.size()),
                 history.getTotalPages(), providers, unread, meta));
     }
 }

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../../services/apiClient'
+import QueueCard from '../../account/QueueCard'
+import { queueForVisit, noticeKind, noticeText, instruction } from '../../account/queue'
 import { calendarTopic, dashboard, onRefresh } from '../../services/live'
 import LegacyBooking from '../../beta/LegacyBooking'
 import HospitalFinder from '../../account/HospitalFinder'
-import { CalendarDays, Stethoscope } from 'lucide-react'
+import { CalendarDays, Stethoscope, CircleCheck, Bell, Clock3, AlertTriangle, CircleAlert } from 'lucide-react'
 import { consultationLabel } from '../../account/discovery'
 import { useAutoRefresh, useEmergencyUpdates } from '../../account/usePatientCalendar'
 import { todayIST, primary, secondary } from '../../account/doctor'
@@ -32,6 +34,13 @@ import FamilyMembers from '../../account/FamilyMembers'
 import { setFollowUpTarget } from '../../account/reception'
 
 const localCalendar = accounts && !beta
+const alertStyles={
+  success:[CircleCheck,'border-green-200 bg-green-50 text-green-900'],
+  soon:[Clock3,'border-yellow-300 bg-yellow-50 text-yellow-950'],
+  urgent:[CircleAlert,'border-red-200 bg-red-50 text-red-900'],
+  action:[AlertTriangle,'border-orange-200 bg-orange-50 text-orange-950'],
+  info:[Bell,'border-blue-200 bg-blue-50 text-blue-900'],
+}
 const todayIso = localCalendar ? todayIST : () => new Date().toISOString().split('T')[0]
 
 const formatSlotLabel = (slot) => (slot ? String(slot).slice(0, 5) : 'Walk-in')
@@ -49,14 +58,14 @@ function PatientDashboard() {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [actionMessage, setActionMessage] = useState(state?.booked ? 'Appointment successfully booked. See My Appointments below.' : '')
+  const [actionMessage, setActionMessage] = useState(state?.booked && !state.confirmation ? 'Appointment successfully booked. See My Appointments below.' : '')
   const [hospitals,setHospitals] = useState([])
   const [suggestionsError,setSuggestionsError] = useState(false)
   const [attempt,retry] = useState(0)
   const [historyPage,setHistoryPage] = useState(0)
   const [recordsTabReq, setRecordsTabReq] = useState(null)
   const medical=useAutoRefresh(localCalendar && data?.patient?.id && '/v1/consultations/mine',data?.patient?.id,dashboard)
-  const { value:updates,refresh:refreshUpdates,error:updatesError } =
+  const { value:updates,refresh:refreshUpdates,error:updatesError,receivedAt,connection } =
     useEmergencyUpdates(localCalendar && data?.patient?.id, historyPage)
   const moveRead = useRef(0)
   // Reschedule workflow state
@@ -65,6 +74,7 @@ function PatientDashboard() {
   const [rescheduleSlots, setRescheduleSlots] = useState([])
   const [rescheduleSlotTime, setRescheduleSlotTime] = useState('')
   const [rescheduleBusy, setRescheduleBusy] = useState(false)
+  const [cancelling,setCancelling]=useState(null)
 
   // AI triage state
   const [triageForm, setTriageForm] = useState({
@@ -127,16 +137,25 @@ function PatientDashboard() {
     return () => { active=false; clearTimeout(initial); clearTimeout(retryTimer) }
   }, [user?.id,attempt])
 
-  const handleCancelAppointment = async (appointmentId) => {
+  const handleCancelAppointment = async (appt) => {
+    if (cancelling || rescheduleBusy) return
+    const appointmentId=appt.id
+    const patient=updates?.meta?.[appointmentId]?.patientName
+    if (!window.confirm('Cancel appointment #'+appointmentId+(patient?' for '+patient:'')+
+      ' on '+appt.appointmentDate+' at '+formatSlotLabel(appt.slotTime)+' IST? This releases the slot.')) return
+    setCancelling(appointmentId)
     setError('')
     setActionMessage('')
     try {
       await cancelAppointment(appointmentId)
+      if(rescheduleTargetId===appointmentId) setRescheduleTargetId(null)
       if (localCalendar) refreshUpdates()
       else await refreshDashboard()
       setActionMessage('Appointment cancelled and slot released.')
     } catch (err) {
       setError(err.message || 'Could not cancel appointment')
+    } finally {
+      setCancelling(null)
     }
   }
 
@@ -177,6 +196,7 @@ function PatientDashboard() {
   }
 
   const handleConfirmReschedule = async (appointmentId) => {
+    if (rescheduleBusy || cancelling) return
     if (!rescheduleDate || !rescheduleSlotTime) {
       setError('Pick both a date and an available time slot to reschedule.')
       return
@@ -312,6 +332,8 @@ function PatientDashboard() {
     .sort((a,b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
 
   const upcoming = updates?.upcoming || []
+  const confirmed=upcoming.find(a=>a.id===state?.confirmation?.id && a.status==='CONFIRMED' &&
+    a.appointmentDate===state.confirmation.date && a.slotTime?.slice(0,5)===state.confirmation.slot)
   const activeAppointmentsCount = localCalendar ? upcoming.length : appointments.filter(a => isActiveAppointment(a.status)).length
   const unreadNotificationsCount = updates?.unread ?? notifications.filter(n => !n.readAt).length
 
@@ -319,58 +341,65 @@ function PatientDashboard() {
     const info = updates?.providers?.[appt.doctorId]
     const meta = updates?.meta?.[appt.id]
     const affectedVisit = appt.status === 'EMERGENCY_LEAVE'
-    const position = updates?.positions?.find(p=>p.appointment===appt.id)
+    const position = !history && queueForVisit(updates,appt)
     return <article key={appt.id} id={'visit-' + appt.id}
-      className={'scroll-mt-24 rounded-2xl border p-4 text-sm wrap-anywhere ' +
-        (affectedVisit ? 'border-red-200 bg-red-50' : 'border-slate-200 bg-slate-50')}>
+      className={'scroll-mt-24 min-w-0 rounded-2xl border bg-white p-3 sm:p-4 text-sm shadow-sm wrap-anywhere ' +
+        (affectedVisit ? 'border-red-200 bg-red-50' : 'border-slate-200')}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="font-bold text-[#123B70]">{info?.doctor || 'Appointment #' + appt.id}</h3>
+          <h3 className="text-base font-bold text-[#123B70]">{info?.doctor || 'Appointment #' + appt.id}</h3>
           {info && <p className="mt-1 text-slate-600">{info.specialization} · {info.hospital}</p>}
-          {meta && <p className="mt-1 text-xs font-semibold text-slate-700">
+          {meta && <p className="mt-1 font-semibold text-slate-700">
             Patient: <span className="text-[#123B70]">{meta.patientName}</span>
             {meta.isFamilyBooking && <span className="ml-1.5 rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-bold text-[#123B70]">
               {meta.relationship || 'Family'}
             </span>}
-            {meta.patientHealthId && ` · Health ID ${meta.patientHealthId}`}
-          </p>}
-          {meta?.isFamilyBooking && meta.bookerName && <p className="text-[11px] text-slate-500">
-            Booked by: {meta.bookerName} · {meta.identityVerified ? 'Verified Patient' : 'Identity verification at reception'}
           </p>}
         </div>
         <span className={'rounded-full px-3 py-1 text-xs font-bold ' + (affectedVisit ? 'bg-red-100 text-red-800' : 'bg-teal-50 text-teal-800')}>
           {affectedVisit ? 'Emergency leave · action needed' : appt.status.replaceAll('_',' ')}
         </span>
       </div>
-      <p className="my-2 font-medium">{appt.appointmentDate} · {formatSlotLabel(appt.slotTime)} IST
-        {appt.appointmentType && ' · ' + consultationLabel(appt.appointmentType)}</p>
-      {localCalendar && !history && <>
-        <p className="my-1 font-bold">Appointment #{appt.id} · {appt.queueToken || 'Check in at reception with your registered number'}</p>
-        {appt.status==='CALLED' && <p role="status" className="font-bold text-teal-800">Your turn · Please see the doctor</p>}
-        {info && !appt.checkedInAt && <p className="text-xs text-slate-600">
-          Late arrival · {info.grace == null ? 'Reception review' : info.grace+' min grace'+(info.allowLate?'':' then reschedule')}
-          {' · '}No-show · {info.cutoff == null ? 'Reception review' : 'Review after '+info.cutoff+' min'}
-        </p>}
-      </>}
-      {position && <p aria-live="polite" className="font-bold text-teal-800">
-        Queue position {position.position}{position.paused && ' · Queue paused'}</p>}
-      {appt.status === 'IN_CONSULTATION' && <p className="font-bold text-teal-800">Your turn · In consultation</p>}
+      <p className="mt-1 font-medium text-slate-700">
+        {localCalendar && info && 'Appointment #'+appt.id+' · '}
+        {position ? position.state==='SCHEDULED'?appt.appointmentDate:'Today' : appt.appointmentDate+' · '+formatSlotLabel(appt.slotTime)+' IST'}
+        {appt.appointmentType && ' · ' + consultationLabel(appt.appointmentType)}
+      </p>
+      {position && <QueueCard view={position} visit={appt} arrivalBuffer={info?.arrivalBuffer}
+        refresh={refreshUpdates} stale={!!updatesError} receivedAt={receivedAt} connection={connection}/>}
+      {localCalendar && history && ['VISIT_COMPLETED','CONSULTATION_COMPLETED','COMPLETED'].includes(appt.status) &&
+        <a href="#my-health-records" className="mt-2 block font-semibold text-teal-800 underline">{instruction({state:'COMPLETED'})}</a>}
+      {!history && !position && appt.queueToken && !affectedVisit && <p className="mt-2 text-teal-800">Virtual token {appt.queueToken} · Updating queue…</p>}
+      {!position && appt.status === 'IN_CONSULTATION' && <p className="font-bold text-teal-800">Your turn · In consultation</p>}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {!history && (!appt.checkedInAt || affectedVisit) && isActiveAppointment(appt.status) && <>
-          <button className={secondary + ' text-xs'} onClick={()=>openReschedule(appt)}>
+          <button disabled={!!cancelling || rescheduleBusy} className={secondary + ' min-h-11'} onClick={()=>openReschedule(appt)}>
             {affectedVisit ? 'Reschedule Appointment' : 'Reschedule'}
           </button>
-          <button className="rounded-xl border border-red-200 bg-white px-3 py-2 text-xs font-bold text-red-700"
-            onClick={()=>handleCancelAppointment(appt.id)}>{affectedVisit ? 'Cancel Appointment' : 'Cancel'}</button>
+          <button className="rounded-xl border border-red-200 bg-white px-3 py-2 min-h-11 font-bold text-red-700"
+            disabled={!!cancelling || rescheduleBusy}
+            onClick={()=>handleCancelAppointment(appt)}>{cancelling===appt.id?'Cancelling…':affectedVisit ? 'Cancel Appointment' : 'Cancel'}</button>
         </>}
-        <details className="group text-xs open:w-full">
-          <summary className="cursor-pointer rounded-lg py-2 font-bold text-teal-800">View Details</summary>
-          <p className="mt-1">Appointment #{appt.id} · {appt.queueToken ?? (appt.tokenNumber ? 'Token #'+appt.tokenNumber : 'Token assigned at reception')}</p>
-          <p className="mt-1">{appt.chiefComplaint || 'General consultation'}</p>
-          {appt.estimatedWaitMins != null && <p>Estimated wait · {appt.estimatedWaitMins} min</p>}
+        <details className="open:w-full">
+          <summary className="min-h-11 cursor-pointer rounded-lg px-2 py-3 font-bold text-teal-800">View appointment</summary>
+          {!position && <p>{appt.queueToken ?? (appt.tokenNumber ? 'Token #'+appt.tokenNumber : 'Token assigned at reception')}</p>}
+          {meta?.patientHealthId && <p>Health ID {meta.patientHealthId}</p>}
+          {meta?.isFamilyBooking && meta.bookerName && <p>Booked by {meta.bookerName} · {meta.identityVerified ? 'Verified patient' : 'Identity verification at reception'}</p>}
+          <p>{appt.chiefComplaint || 'General consultation'}</p>
+          {!position && appt.estimatedWaitMins != null && <p>Estimated wait · {appt.estimatedWaitMins} min</p>}
+          {info && !history && !appt.checkedInAt && <p className="mt-1 text-slate-600">
+            Late arrival · {info.grace == null ? 'Reception review' : info.grace+' min grace'+(info.allowLate?'':' then reschedule')}
+            {' · '}No-show · {info.cutoff == null ? 'Reception review' : 'Review after '+info.cutoff+' min'}
+          </p>}
         </details>
+        {info && <details className="open:w-full">
+          <summary className="min-h-11 cursor-pointer rounded-lg px-2 py-3 font-bold text-teal-800">Hospital details</summary>
+          <strong>{info.hospital}</strong>
+          <p>{info.address || 'Address unavailable'}</p>
+          {info.phone ? <a href={'tel:'+info.phone.replace(/[^+0-9]/g,'')} className="inline-block py-3 font-semibold text-teal-800 underline">{info.phone}</a> : 'Phone unavailable'}
+        </details>}
       </div>
-      {rescheduleTargetId === appt.id && (
+      {!history && (!appt.checkedInAt || affectedVisit) && isActiveAppointment(appt.status) && rescheduleTargetId === appt.id && (
         <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
           {appt.status === 'EMERGENCY_LEAVE' && rescheduleSlots.length > 0 &&
             <p className="mb-2 text-sm font-semibold text-teal-800">Open slots · {rescheduleDate} · IST</p>}
@@ -380,12 +409,12 @@ function PatientDashboard() {
               min={todayIso()}
               value={rescheduleDate}
               onChange={(e) => handleRescheduleDateChange(appt, e.target.value)}
-              className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs"
+              className="min-h-11 max-w-full rounded-lg border border-slate-300 px-2.5 text-base"
             />
             <select aria-label="Reschedule time"
               value={rescheduleSlotTime}
               onChange={(e) => setRescheduleSlotTime(e.target.value)}
-              className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs"
+              className="min-h-11 max-w-full rounded-lg border border-slate-300 px-2.5 text-base"
             >
               <option value="">Choose slot</option>
               {rescheduleSlots.map((slot) => (
@@ -396,16 +425,16 @@ function PatientDashboard() {
             </select>
             <button
               type="button"
-              disabled={rescheduleBusy || !rescheduleSlotTime}
+              disabled={!!cancelling || rescheduleBusy || !rescheduleSlotTime}
               onClick={() => handleConfirmReschedule(appt.id)}
-              className="rounded-lg bg-[#123B70] px-3 py-1 text-xs font-bold text-white disabled:opacity-60"
+              className={primary+' min-h-11'}
             >
               {rescheduleBusy ? 'Saving...' : 'Save Slot'}
             </button>
             <button
               type="button"
               onClick={() => setRescheduleTargetId(null)}
-              className="text-xs text-slate-500 hover:text-slate-700"
+              className={secondary+' min-h-11'}
             >
               Close
             </button>
@@ -419,38 +448,36 @@ function PatientDashboard() {
     <div className="min-h-screen flex flex-col bg-[#F7FAFC]">
       <Navbar />
 
-      <main className="flex-1 py-10">
+      <main className="flex-1 py-5">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="rounded-3xl bg-gradient-to-r from-[#123B70] to-[#0D9488] p-5 text-white shadow-lg sm:p-8">
-            <span className="inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-wider">
-              Patient Portal
-            </span>
-            <h1 className="mt-3 wrap-anywhere font-['Plus_Jakarta_Sans'] text-3xl font-extrabold">
-              {data?.patient?.fullName || user?.email}
-            </h1>
-            {accounts && <EmailBadge user={user}/>}
+          <div className="rounded-3xl bg-gradient-to-r from-[#123B70] to-[#0D9488] p-4 text-white shadow-sm sm:px-6">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h1 className="wrap-anywhere text-xl font-extrabold sm:text-2xl">{data?.patient?.fullName || user?.email}</h1>
+              {accounts && <EmailBadge user={user}/>}
+            </div>
             <p className="mt-1 text-sm text-teal-100">
               MADEASI Health ID: {data?.patient?.madeasiHealthId || (loading ? 'Loading…' : 'Unavailable')}
             </p>
             {beta && <div className="mt-4"><FeedbackLink light /></div>}
-            {localCalendar && <div className="mt-4 flex flex-wrap gap-2 text-sm font-bold">
+            {localCalendar && <div className="mt-3 flex flex-wrap gap-2 text-sm font-bold">
               <Link to="/profile" className="rounded-xl bg-white px-3 py-2 text-[#123B70] hover:bg-teal-50">Manage profile</Link>
               <a href="#my-family" className="rounded-xl border border-white/70 px-3 py-2">My Family Members</a>
               <a href="#my-appointments" className="rounded-xl border border-white/70 px-3 py-2">My Appointments</a>
               <a href="#my-health-records" className="rounded-xl border border-white/70 px-3 py-2">My Health Records</a>
+              <a href="#my-alerts" className="rounded-xl border border-white/70 px-3 py-2">Notifications ({unreadNotificationsCount})</a>
               <Link to="/search" className="rounded-xl bg-teal-50 px-3 py-2 text-[#123B70] hover:bg-white">Find Doctors &amp; Hospitals</Link>
             </div>}
           </div>
 
-          {localCalendar && state?.confirmation && (
+          {localCalendar && confirmed && (
             <section role="status" className="mt-5 rounded-3xl border border-teal-300 bg-teal-50 p-5 text-slate-800 shadow-xs space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-lg font-extrabold text-[#123B70]">
                   Appointment Confirmed · #{state.confirmation.id}
                 </h2>
-                <span className="rounded-full bg-teal-700 px-3 py-1 text-xs font-bold text-white">
-                  {state.confirmation.status}
-                </span>
+                <a className="rounded-xl bg-teal-700 px-3 py-3 text-sm font-bold text-white" href={'#visit-'+confirmed.id}>
+                  Track token {confirmed.queueToken}
+                </a>
               </div>
               <div className="grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-3">
                 <p><strong>Patient:</strong> {state.confirmation.patientName}{state.confirmation.relationship ? ` (${state.confirmation.relationship})` : ''}</p>
@@ -462,7 +489,7 @@ function PatientDashboard() {
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white p-3 text-xs text-slate-700">
                 <p>
-                  <strong>Arrival Instructions:</strong> Visit the reception desk independently using Appointment <strong>#{state.confirmation.id}</strong> and the registered mobile number. Check-in generates the doctor queue token.
+                  <strong>Arrival Instructions:</strong> Give reception appointment <strong>#{confirmed.id}</strong> and the registered mobile number. Reception will verify your arrival and activate your token.
                 </p>
                 <button
                   type="button"
@@ -479,7 +506,6 @@ function PatientDashboard() {
             </section>
           )}
 
-          {localCalendar && <HospitalFinder hospitals={hospitals} failed={suggestionsError}/>}
           {affected.length > 0 && <div role="alert" className="mt-5 rounded-2xl border border-red-300 bg-red-50 p-5 text-red-900">
             <h2 className="text-lg font-bold">Emergency leave · appointment affected</h2>
             <p className="mt-1 text-sm">Your doctor is unavailable. Your reservation is still held. Choose a new time or cancel below.</p>
@@ -487,7 +513,7 @@ function PatientDashboard() {
               Review appointment · {a.appointmentDate} at {formatSlotLabel(a.slotTime)}
             </a>)}
           </div>}
-          {updatesError && <p role="alert" className="mt-4 text-red-700">Could not refresh emergency updates. <button className="underline" onClick={refreshUpdates}>Retry</button></p>}
+          {updatesError && <p role="alert" className="mt-4 text-red-700">Could not refresh appointment updates. <button className="underline" onClick={refreshUpdates}>Retry</button></p>}
           {error && (
             <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
               {error} {localCalendar && <button className="font-bold underline" onClick={()=>retry(n=>n+1)}>Retry</button>}
@@ -506,6 +532,20 @@ function PatientDashboard() {
             </div>
           ) : (
             <>
+              {localCalendar && <section id="my-appointments" aria-label="My Appointments" className="mt-5 scroll-mt-24">
+                  <h2 className="flex items-center gap-2 text-lg font-bold text-[#123B70]">
+                    <CalendarDays className="text-teal-700" size={21}/>Upcoming Appointments
+                  </h2>
+                  {!updates ? <p role="status" className="mt-4 text-sm">{updatesError || !data?.patient ? 'Appointments unavailable.' : 'Loading appointments…'}</p>
+                    : upcoming.length ? <div className={'mt-3 grid items-start gap-4 '+(upcoming.length>1?'lg:grid-cols-2':'')}>
+                      {upcoming.map(appt => appointmentCard(appt))}
+                    </div> : <div className="mt-5 rounded-2xl bg-slate-50 px-4 py-10 text-center">
+                      <Stethoscope size={36} className="mx-auto text-teal-700"/>
+                      <p className="mx-auto my-5 max-w-xs text-sm text-slate-600">No upcoming appointments. Find a doctor and book your next appointment.</p>
+                      <Link className={primary + ' inline-block text-sm'} to="/search">Find Doctors &amp; Hospitals</Link>
+                    </div>}
+                </section>}
+              {localCalendar && <HospitalFinder hospitals={hospitals} failed={suggestionsError}/>}
               <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                   <p className="text-xs font-semibold uppercase text-slate-500">
@@ -541,20 +581,8 @@ function PatientDashboard() {
                 </div>
               </div>
 
-              <div className="mt-5 grid items-start gap-5 lg:grid-cols-2">
-                {localCalendar ? <section id="my-appointments" aria-label="My Appointments" className="min-w-0 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                  <h2 className="flex items-center gap-2 text-lg font-bold text-[#123B70]">
-                    <CalendarDays className="text-teal-700" size={21}/>Upcoming Appointments
-                  </h2>
-                  {!updates ? <p role="status" className="mt-4 text-sm">{updatesError || !data?.patient ? 'Appointments unavailable.' : 'Loading appointments…'}</p>
-                    : upcoming.length ? <div className="mt-4 max-h-[32rem] space-y-3 overflow-y-auto">
-                      {upcoming.map(appt => appointmentCard(appt))}
-                    </div> : <div className="mt-5 rounded-2xl bg-slate-50 px-4 py-10 text-center">
-                      <Stethoscope size={36} className="mx-auto text-teal-700"/>
-                      <p className="mx-auto my-5 max-w-xs text-sm text-slate-600">No upcoming appointments. Find a doctor and book your next appointment.</p>
-                      <Link className={primary + ' inline-block text-sm'} to="/search">Find Doctors &amp; Hospitals</Link>
-                    </div>}
-                </section> : <LegacyBooking {...{data,refreshDashboard,setActionMessage,setError,hospitals,setHospitals,setConsentForm}}/>}
+              <div className={'mt-5 grid items-start gap-5 '+(localCalendar?'':'lg:grid-cols-2')}>
+                {!localCalendar && <LegacyBooking {...{data,refreshDashboard,setActionMessage,setError,hospitals,setHospitals,setConsentForm}}/>}
                 {/* AI Preliminary Triage */}
                 <section className="min-w-0 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
                   <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">
@@ -846,23 +874,25 @@ function PatientDashboard() {
                     </div>
                   )}
 
-                  <h3 className="mt-6 font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">
+                  <h3 id="my-alerts" className="scroll-mt-24 mt-6 font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">
                     Notifications
                   </h3>
                   {notifications.length === 0 ? (
                     <p className="mt-2 text-sm text-slate-500">No notifications received.</p>
                   ) : (
                     <div className="mt-3 space-y-2">
-                      {notifications.map((n) => (
-                        <div
-                          key={n.id}
-                          className="flex items-start justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3 text-xs"
-                        >
-                          <div>
-                            <p className="font-bold text-slate-900">
+                      {notifications.map(n=>{
+                        const [Icon,style]=alertStyles[noticeKind(n)]
+                        return <div key={n.id} className={'flex flex-wrap items-start gap-2 rounded-2xl border px-4 py-3 text-sm '+style}>
+                          <Icon size={18} className="mt-0.5 shrink-0"/>
+                          <div className="min-w-40 flex-1 wrap-anywhere">
+                            <p className="font-bold">
                               {n.subject || n.notificationType}
                             </p>
-                            <p className="mt-0.5 text-slate-600">{n.messageBody}</p>
+                            {n.createdAt && <time dateTime={n.createdAt} className="text-xs text-slate-700">
+                              {new Date(n.createdAt).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'})} IST
+                            </time>}
+                            <p className="mt-0.5 text-slate-700">{noticeText(n)}</p>
                             {localCalendar&&n.notificationType?.startsWith('RX_')&&
                               <a className="block py-2 font-bold text-teal-800" href="#my-health-records">Open My Health Records</a>}
                             {localCalendar&&n.notificationType?.startsWith('LAB_')&&
@@ -879,13 +909,13 @@ function PatientDashboard() {
                             <button
                               type="button"
                               onClick={() => handleMarkNotificationRead(n.id)}
-                              className="shrink-0 rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100"
+                              className="min-h-11 shrink-0 rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100"
                             >
                               Mark Read
                             </button>
                           )}
                         </div>
-                      ))}
+                      })}
                     </div>
                   )}
                 </section>

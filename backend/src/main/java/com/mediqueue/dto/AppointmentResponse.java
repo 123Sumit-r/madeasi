@@ -45,9 +45,11 @@ public record AppointmentResponse(
         boolean assigned=auth!=null && auth.getAuthorities().stream().anyMatch(a->a.getAuthority().equals("ROLE_DOCTOR"))
                 && (appointment.getStatus()==AppointmentStatus.CALLED || appointment.getStatus()==AppointmentStatus.IN_CONSULTATION)
                 && appointment.getPatient()!=null && org.hibernate.Hibernate.isInitialized(appointment.getPatient());
+        boolean hide=auth!=null && auth.getAuthorities().stream().anyMatch(a->a.getAuthority().equals("ROLE_DOCTOR"))
+                && !assigned;
         return new AppointmentResponse(
                 appointment.getId(),
-                appointment.getPatient() != null ? appointment.getPatient().getId() : null,
+                !hide && appointment.getPatient() != null ? appointment.getPatient().getId() : null,
                 assigned ? appointment.getPatient().getFullName() : null,
                 appointment.getDoctor() != null ? appointment.getDoctor().getId() : null,
                 appointment.getHospital() != null ? appointment.getHospital().getId() : null,
@@ -71,7 +73,7 @@ public record AppointmentResponse(
                 appointment.getCompletedAt(),
                 appointment.getIsLateArrival(),
                 null, // operational review notes stay at reception
-                appointment.getFollowUpId(),
+                hide ? null : appointment.getFollowUpId(),
                 appointment.getCreatedAt(),
                 appointment.getUpdatedAt()
         );

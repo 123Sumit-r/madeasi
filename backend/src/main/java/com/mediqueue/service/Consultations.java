@@ -353,6 +353,11 @@ public class Consultations {
             notice(staff,id,"CONSULTATION_COMPLETED","Consultation #"+id+" finished. Confirm departure at reception.");
         audit(v.doctorUser,v.patient,id,"CREATE","Consultation finalized");
         notice(v.patientUser,id,"VISIT_COMPLETED","Consultation completed. Your summary is available in My Health Records.");
+        for(long booker:db.queryForList("""
+                select u.id from appointments a join users u on u.id=a.booked_by_user_id
+                where a.id=? and u.id<>? and u.is_active and u.role='PATIENT'
+                """,Long.class,id,v.patientUser))
+            notice(booker,id,"VISIT_COMPLETED","Consultation completed for appointment #"+id+".");
         if (resolvedFollowUpDate!=null || resolvedFollowUpReason!=null)
             notice(v.patientUser,id,"VISIT_FOLLOW_UP","Review the follow-up recommendation in My Health Records.");
     }

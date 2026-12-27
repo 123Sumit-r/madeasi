@@ -4,6 +4,7 @@ import Navbar from '../../components/Navbar'
 import { apiRequest } from '../../services/apiClient'
 import { dashboard, onRefresh } from '../../services/live'
 import { control, panel, primary, secondary } from '../../account/doctor'
+import { queueLabel, clinicTime } from '../../account/queue'
 import { identity, pendingArrival, canCallNext } from '../../account/reception'
 import { IdentityFields } from '../../account/IdentityFields'
 import { consultationLabel } from '../../account/discovery'
@@ -112,7 +113,7 @@ function Online({ run, submit, date }) {
     }}>
       <label>Quick search online arrivals
         <input className={control} value={queryVal} onChange={e=>setQueryVal(e.target.value)}
-          placeholder="Appointment ID, Health ID, phone, or patient name" required/>
+          placeholder="Appointment ID, Health ID, name, phone or time (HH:mm)" required/>
       </label>
       <button className={secondary}>Lookup pending bookings</button>
     </form>
@@ -160,7 +161,7 @@ function Online({ run, submit, date }) {
         }}>
           <label>Late arrival review<input className={control} name="review" maxLength={500} placeholder="Confirm availability if late"/></label>
           <label><input type="checkbox" required/> I verified the actual patient and booking</label>
-          <button className={primary}>Confirm arrival and issue token</button>
+          <button className={primary}>Confirm arrival and activate token</button>
         </form>}
     </div>}
   </div>
@@ -231,7 +232,7 @@ export default function Reception() {
   }
   async function commit(route,body) {
     const saved=await post(route,body)
-    setReceipt(saved)
+    setReceipt(saved?.id ? saved : null)
     if(saved?.status==='WAITING') setArrivalForm(key=>key+1)
     await load()
   }
@@ -271,9 +272,10 @@ export default function Reception() {
           {[...new Set(data.visits.map(v=>v.doctor_id))].map(id=>{
             const rank=v=>['CALLED','IN_CONSULTATION','CONSULTATION_COMPLETED'].includes(v.status)?0:
               v.status==='WAITING'&&v.checked_in_at?1:pendingArrival(v)?2:3
-            const rows=data.visits.filter(v=>v.doctor_id===id).sort((a,b)=>rank(a)-rank(b))
+            const rows=data.visits.filter(v=>v.doctor_id===id).sort((a,b)=>rank(a)-rank(b) || (a.queue_order??0)-(b.queue_order??0))
             const available=data.doctors.find(d=>d.id===id)
             const waiting=rows.filter(v=>v.status==='WAITING' && v.checked_in_at)
+            const count=fn=>rows.filter(v=>v.queue && fn(v.queue)).length
             return <article key={id} className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-bold text-[#123B70]">{rows[0].doctor} · {waiting.length} waiting</h3>
@@ -286,10 +288,17 @@ export default function Reception() {
                     onClick={()=>submit('/doctors/'+id+'/next')}>{available?.paused?'Queue paused':'Call next'}</button>
                 </div>
               </div>
+              <p className="text-sm text-slate-600">{count(q=>q.state==='VIRTUAL_WAITING')} virtual · {count(q=>q.expectedSoon)} due soon · {count(q=>q.eligible)} eligible · {count(q=>q.state==='SKIPPED')} skipped</p>
+              <p className="text-sm text-slate-600">{rows.filter(v=>v.checked_in_at && rank(v)<2).length} checked in · {rows.filter(v=>v.is_late_arrival).length} late · {count(q=>q.state==='NO_SHOW')} no-show · {count(q=>q.state==='COMPLETED')} completed</p>
               {rows.map(v=>{
                 const pending=pendingArrival(v)
                 return <div key={v.id} data-visit={v.id} className={'flex flex-wrap items-center justify-between gap-2 rounded-xl p-3 wrap-anywhere '+(rank(v)===0?'bg-teal-50 ring-1 ring-teal-200':'bg-slate-50')}>
-                  <div><strong>{v.queue_token || 'Appointment #'+v.id} {v.patient}</strong> · {v.slot_time?.slice(0,5)}
+                  <div><strong>{v.queue_token} {v.patient}</strong> · #{v.id} · {v.slot_time?.slice(0,5)}
+                    {v.queue && <p className="font-semibold text-teal-800">
+                      {queueLabel(v.queue.state)}{v.queue.eligible?' · Eligible':''}{v.queue.expectedSoon?' · Expected soon':''}
+                      {v.queue.availability!=='Open' && ' · '+v.queue.availability}
+                      {v.queue.estimated && ' · Est. '+clinicTime(v.queue.estimated)+' IST'}
+                      {v.queue.delayed && ' · Delayed'}</p>}
                     {v.lab_visit && <p className="text-xs text-teal-800">{v.lab_visit}</p>}
                     {v.follow_status && <p className="text-xs">Follow-up · {v.follow_status.replaceAll('_',' ')}</p>}
                     {(v.visit_type === 'FOLLOW_UP' || v.follow_up_id) && <span className="ml-2 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">Follow-up Visit</span>}
@@ -303,6 +312,17 @@ export default function Reception() {
                       if(!v.rx_version || v.handed || window.confirm('Departure closes prescription access. Leave without a recorded handoff?'))
                         submit('/'+v.id+'/depart')
                     }}>Confirm departure</button>}
+                  {pending && v.queue && (policy.queue?.allowSkip!==false || v.queue.state==='SKIPPED') && <details>
+                    <summary className="cursor-pointer font-semibold text-[#123B70]">{v.queue.state==='SKIPPED'?'Restore booking':'Temporary skip'}</summary>
+                    <form className="mt-2 grid gap-2" onSubmit={e=>{
+                      e.preventDefault()
+                      submit('/'+v.id+'/skip?skipped='+(v.queue.state!=='SKIPPED'),{reason:new FormData(e.currentTarget).get('reason')})
+                    }}>
+                      <label>Review reason<input name="reason" className={control} required maxLength={500}/></label>
+                      <small>{policy.queue?.checkInGrace==null?'Manual review':policy.queue.checkInGrace+' min grace'} · Arrival verification still required</small>
+                      <button className={secondary} disabled={busy}>{v.queue.state==='SKIPPED'?'Restore for check-in':'Confirm skip'}</button>
+                    </form>
+                  </details>}
                   {(pending || v.status==='CALLED') && <details>
                     <summary className="cursor-pointer font-semibold text-slate-700">No-show review</summary>
                     <form className="mt-2 grid gap-2" onSubmit={e=>{

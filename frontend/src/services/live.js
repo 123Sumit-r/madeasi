@@ -10,21 +10,27 @@ const groups = new Map()
 const statuses = new Set()
 let current
 let online = false
+let connection = { phase: 'offline', revision: 0 }
 
 export function observeLive(listener) {
   statuses.add(listener)
   return () => statuses.delete(listener)
 }
 export const liveSnapshot = () => online
+export const connectionSnapshot = () => connection
 
-function status(value) {
-  online = value
+function status(phase) {
+  if (phase === connection.phase) return
+  online = phase === 'connected'
+  connection = { phase, revision: connection.revision + 1 }
   for (const listener of statuses) listener()
 }
 
 function subscribe(destination, group) {
   if (!online || group.subscription) return
-  group.subscription = current.subscribe(destination, () => {
+  const owner = current
+  group.subscription = owner.subscribe(destination, () => {
+    if (owner !== current || !online || groups.get(destination) !== group) return
     for (const refresh of group.listeners) refresh()
   })
 }
@@ -58,6 +64,8 @@ export function startLive(token, logout) {
     discardWebsocketOnCommFailure: true,
     debug: () => {},
     beforeConnect() {
+      if (current !== client) return
+      status('reconnecting')
       if (isJwtExpired(token)) {
         void client.deactivate()
         if (current === client) logout()
@@ -65,7 +73,7 @@ export function startLive(token, logout) {
     },
     onConnect() {
       if (current !== client) return
-      status(true)
+      status('connected')
       for (const [destination, group] of groups) {
         subscribe(destination, group)
         // Refresh after subscribing to close the gap during connection/recovery.
@@ -75,7 +83,7 @@ export function startLive(token, logout) {
     onWebSocketClose() {
       if (current !== client) return
       for (const group of groups.values()) group.subscription = null
-      status(false)
+      status('lost')
     },
   })
   current = client
@@ -86,7 +94,7 @@ export function startLive(token, logout) {
     if (current === client) {
       current = null
       for (const group of groups.values()) group.subscription = null
-      status(false)
+      status('offline')
     }
     void client.deactivate({ force: true })
   }
@@ -102,10 +110,13 @@ export function onRefresh(destination, load) {
   const stop = watchLive(destination, schedule)
   const poll = setInterval(() => { if (!online && !document.hidden) schedule() }, 20000)
   window.addEventListener('focus', schedule)
+  const resume = () => { if (!document.hidden) schedule() }
+  document.addEventListener?.('visibilitychange', resume)
   return () => {
     stop()
     clearTimeout(timer)
     clearInterval(poll)
     window.removeEventListener('focus', schedule)
+    document.removeEventListener?.('visibilitychange', resume)
   }
 }

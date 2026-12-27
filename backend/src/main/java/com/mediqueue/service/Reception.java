@@ -32,6 +32,7 @@ public class Reception {
     private final Prescriptions prescriptions;
     @org.springframework.beans.factory.annotation.Autowired(required=false)
     private FollowUpService followUps;
+    @org.springframework.beans.factory.annotation.Autowired private QueueBoard queues;
 
     public Reception(JdbcTemplate db, DoctorCalendar calendar, AppointmentRepository visits,
                      PatientRepository patients, AppointmentService bookings, HospitalOperationsService operations,
@@ -234,8 +235,8 @@ public class Reception {
                     from lab_requests r join hospital_labs l on l.hospital_id=r.hospital_id
                     join lab_tests t on t.request_id=r.id where r.appointment_id=a.id group by r.code,l.location) lab_visit,
                 (select f.status from follow_up_recommendations f where f.original_appointment_id=a.id) follow_status,
-                a.checked_in_at,a.visit_completed_at,a.status,a.queue_token,a.is_late_arrival,
-                case when a.checked_in_at is not null then p.full_name end as patient,
+                a.appointment_date,a.checked_in_at,a.visit_completed_at,a.status,a.queue_token,a.is_late_arrival,
+                p.full_name as patient,
                 p.user_id is null as accountless, v.version as rx_version, receipt.version_id is not null as handed,
                 coalesce(cs.expires_at>now() and cs.revoked_at is null,false) as shared
             from appointments a join doctors d on d.id=a.doctor_id join patients p on p.id=a.patient_id
@@ -244,8 +245,21 @@ public class Reception {
                 and a.status='CONSULTATION_COMPLETED' and p.user_id is null
             left join prescription_handoffs receipt on receipt.version_id=v.id
             where a.hospital_id=? and (a.appointment_date=? or a.status in ('IN_CONSULTATION','CONSULTATION_COMPLETED'))
-            order by d.full_name,a.priority_level,a.token_number,a.slot_time,a.id
+            order by d.full_name,a.priority_level,a.slot_time,a.created_at,a.id
             """,s.hospital,day);
+        var sessions=new HashMap<Long,QueueBoard.Session>();
+        var order=new HashMap<Long,Integer>();
+        for(var row:rows) {
+            if(!day.equals(((java.sql.Date)row.get("appointment_date")).toLocalDate())) continue;
+            var views=sessions.computeIfAbsent((Long)row.get("doctor_id"),d->{
+                var session=queues.session(d,day);
+                int rank=0;
+                for(var visit:session.rows()) order.put(visit.id(),rank++);
+                return session;
+            }).views();
+            row.put("queue",views.get(row.get("id")));
+            row.put("queue_order",order.get(row.get("id")));
+        }
         return Map.of("hospital",s.name,"date",day,"policy",operations.getPolicy(s.hospital),"doctors",doctors,"visits",rows);
     }
 
@@ -323,11 +337,11 @@ public class Reception {
                 or upper(btrim(p.madeasi_health_id))=upper(?)
                 or (?<>'' and (regexp_replace(coalesce(pu.phone,p.contact_phone,''),'[^0-9]','','g')=?
                                or regexp_replace(coalesce(bu.phone,''),'[^0-9]','','g')=?))
-                or lower(p.full_name) like ?
+                or lower(p.full_name) like ? or to_char(a.slot_time,'HH24:MI')=?
               )
             order by a.slot_time asc nulls last, a.id asc
             limit 10
-            """,s.hospital,today(),exactId,exactId,q,digitTerm.matches("[0-9]{7,15}")?digitTerm:"",digitTerm,digitTerm,likeName);
+            """,s.hospital,today(),exactId,exactId,q,digitTerm.matches("[0-9]{7,15}")?digitTerm:"",digitTerm,digitTerm,likeName,q);
         if(!rows.isEmpty()) audit(s.user,((Number)rows.getFirst().get("id")).longValue(),"appointments","VIEW","Online arrival search");
         return rows;
     }
@@ -381,6 +395,7 @@ public class Reception {
     }
 
     private Ticket save(Staff s,Appointment a,AppointmentStatus status) {
+        db.queryForObject("select set_config('madeasi.actor',?,true)",String.class,String.valueOf(s.user));
         a.setStatus(status);
         visits.saveAndFlush(a);
         audit(s.user,a.getId(),"appointments","UPDATE",status.name()+(a.getIsLateArrival()?" · late arrival":""));
@@ -411,14 +426,9 @@ public class Reception {
             a.setLateAdjustmentNote(request.review.strip());
             a.setIsLateArrival(late);
         }
-        if(a.getTokenNumber()==null) {
-            int next=db.queryForObject("""
-                select coalesce(max(token_number),0)+1 from appointments
-                where hospital_id=? and doctor_id=? and appointment_date=?
-                """,Integer.class,s.hospital,doctor,today());
-            a.setTokenNumber(next);
-        }
-        a.setQueueToken(String.format(Locale.ROOT,"T-%03d",a.getTokenNumber()));
+        calendar.issueToken(a,s.hospital,doctor,today());
+        if(late && policy.queue().reinsertion()==QueueSettings.Reinsertion.AFTER_WAITING)
+            db.update("update appointments set reinsert_after=clock_timestamp() where id=?",a.getId());
         a.setCheckedInByUserId(s.user);
         a.setCheckedInAt(OffsetDateTime.now());
         db.update("update patients set identity_verified=true,updated_at=clock_timestamp() where id=? and not identity_verified",
@@ -429,6 +439,9 @@ public class Reception {
     public Ticket walkIn(String email,WalkIn request) {
         var s=staff(email);
         available(s,request.doctorId);
+        if(operations.getPolicy(s.hospital).queue().walkIns()==QueueSettings.WalkIns.CLOSED)
+            throw invalid("Walk-ins are closed by hospital policy.");
+        db.queryForObject("select set_config('madeasi.actor',?,true)",String.class,String.valueOf(s.user));
         if(!request.verified) throw invalid("Verify the patient's identity first.");
         boolean existing=request.healthId!=null && !request.healthId.isBlank();
         long patient;
@@ -466,11 +479,9 @@ public class Reception {
             where d.user_id=(select user_id from doctors where id=?)
             and a.status in ('CALLED','IN_CONSULTATION','CONSULTATION_COMPLETED')
             """,Long.class,doctor).isEmpty()) throw invalid("Finish the current visit before calling another patient.");
-        long id=db.queryForList("""
-            select id from appointments where hospital_id=? and doctor_id=? and appointment_date=?
-            and status='WAITING' and checked_in_at is not null and queue_token is not null
-            order by priority_level,token_number limit 1 for update
-            """,Long.class,s.hospital,doctor,today()).stream().findFirst().orElseThrow(()->invalid("No patients waiting."));
+        long id=queues.session(doctor,today()).views().values().stream().filter(QueueBoard.View::eligible)
+                .map(QueueBoard.View::appointment).findFirst()
+                .orElseThrow(()->invalid("No eligible patients during current clinic hours."));
         var a=visits.findById(id).orElseThrow();
         a.setCalledAt(OffsetDateTime.now());
         return save(s,a,CALLED);
@@ -563,6 +574,27 @@ public class Reception {
         a.setCompletedAt(a.getVisitCompletedAt());
         a.setVisitCompletedByUserId(s.user);
         return save(s,a,VISIT_COMPLETED);
+    }
+
+    public void skip(String email,long id,String reason,boolean skip) {
+        var s=staff(email);
+        var a=locked(s,id);
+        if(!pending(a) || !a.getAppointmentDate().equals(today()) || a.getQueueToken()==null)
+            throw invalid("Only today's unverified appointments can be skipped or restored.");
+        var p=operations.getPolicy(s.hospital).queue();
+        if(skip && Boolean.FALSE.equals(p.allowSkip())) throw invalid("Temporary skips are disabled.");
+        if(skip && p.checkInGrace()!=null && a.getSlotTime()!=null &&
+                LocalDateTime.now(ZONE).isBefore(today().atTime(a.getSlotTime()).plusMinutes(p.checkInGrace())))
+            throw invalid("Wait for the check-in grace period to end.");
+        if(reason==null || reason.isBlank() || reason.length()>500) throw invalid("Record a review reason.");
+        db.queryForList("select set_config('madeasi.actor',?,true),set_config('madeasi.review',?,true)",
+                String.valueOf(s.user),reason.strip());
+        if(db.update("""
+            update appointments set skipped_at=case when ? then clock_timestamp() else null end
+            where id=? and (skipped_at is null)=?
+            """,skip,id,skip)!=1) throw invalid("Queue status changed. Refresh and review.");
+        audit(s.user,id,"appointments","UPDATE",skip?"Temporarily skipped":"Restored for arrival verification");
+        live.appointment(a,null,false);
     }
 
     public Ticket absent(String email,long id,String reason) {

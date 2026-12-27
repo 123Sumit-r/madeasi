@@ -99,6 +99,12 @@ public class ReceptionController {
     public Ticket depart(Principal actor,@PathVariable long id) { return desk.depart(actor.getName(),id); }
 
     public record Review(String reason) {}
+    @PostMapping("/reception/{id}/skip")
+    public Map<String,Boolean> skip(Principal actor,@PathVariable long id,@RequestParam boolean skipped,
+                                    @RequestBody Review request) {
+        desk.skip(actor.getName(),id,request.reason(),skipped);
+        return Map.of("skipped",skipped);
+    }
     @PostMapping("/reception/{id}/no-show")
     public Ticket absent(Principal actor,@PathVariable long id,@RequestBody Review request) {
         return desk.absent(actor.getName(),id,request.reason());

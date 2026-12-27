@@ -31,9 +31,11 @@ public class EmergencyLeaveService {
     private final DoctorCalendar calendar;
     private final AppointmentRepository visits;
     private final NotificationService notifications;
+    private final QueueAlerts alerts;
 
     public EmergencyLeaveService(JdbcTemplate db, DoctorCalendar calendar, AppointmentRepository visits,
-                                 NotificationService notifications) {
+                                 NotificationService notifications, QueueAlerts alerts) {
+        this.alerts=alerts;
         this.db = db;
         this.calendar = calendar;
         this.visits = visits;
@@ -111,6 +113,7 @@ public class EmergencyLeaveService {
     @Transactional
     public void confirm(Doctor doctor, Request request) {
         calendar.lockDoctor(doctor.getId());
+        calendar.recordActor();
         var affected = affected(doctor, request);
         if (!affected.stream().map(Visit::from).toList().equals(request.expected))
             throw new DuplicateResourceException("Appointments have changed. Preview again before confirming.");
@@ -132,6 +135,7 @@ public class EmergencyLeaveService {
     @Transactional
     public void withdraw(Doctor doctor, long id) {
         calendar.lockDoctor(doctor.getId());
+        calendar.recordActor();
         var leave = active(doctor.getId()).stream().filter(l -> l.id == id).findFirst()
                 .orElseThrow(() -> new InvalidOperationException("No active emergency leave found for this account."));
         db.update("update doctor_emergency_leave set withdrawn_at=now() where id=? and doctor_id=?", id, doctor.getId());
@@ -153,9 +157,17 @@ public class EmergencyLeaveService {
     }
 
     private void notifyPatient(Doctor doctor, Appointment visit, boolean restored) {
-        Long recipient=visit.getBookedByUserId();
-        if(recipient==null && visit.getPatient().getUser()!=null) recipient=visit.getPatient().getUser().getId();
-        if(recipient==null) return;
+        boolean mail=Boolean.TRUE.equals(db.queryForObject("""
+                select exists(select 1 from hospital_operational_policies
+                    where hospital_id=? and queue_settings->>'email'='true')
+                """,Boolean.class,visit.getHospital().getId()));
+        for(long recipient:alerts.recipients(visit.getId())) {
+            notifyRecipient(doctor,visit,restored,recipient);
+            if(mail) alerts.requestMail(recipient);
+        }
+    }
+
+    private void notifyRecipient(Doctor doctor,Appointment visit,boolean restored,long recipient) {
         var notice = new Notification();
         notice.setChannel(NotificationChannel.IN_APP);
         notice.setRecipientAddress("in-app");

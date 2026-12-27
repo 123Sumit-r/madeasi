@@ -68,13 +68,13 @@ public class LiveUpdates {
                     join users u on u.id=r.user_id
                     where d.id=? and u.is_active
                 union select 'PATIENT-' || p.user_id from appointments a join patients p on p.id=a.patient_id
-                    where a.doctor_id=? and a.appointment_date in (?,?) and p.user_id is not null
+                    where a.doctor_id=? and (cast(? as date) is null or a.appointment_date in (?,?)) and p.user_id is not null
                     and (a.id=? or a.status in ('CONFIRMED','BOOKED','CHECKED_IN','WAITING','CALLED','IN_CONSULTATION','CONSULTATION_COMPLETED','EMERGENCY_LEAVE'))
                 union select 'PATIENT-' || a.booked_by_user_id from appointments a
-                    where a.doctor_id=? and a.appointment_date in (?,?) and a.booked_by_user_id is not null
+                    where a.doctor_id=? and (cast(? as date) is null or a.appointment_date in (?,?)) and a.booked_by_user_id is not null
                     and (a.id=? or a.status in ('CONFIRMED','BOOKED','CHECKED_IN','WAITING','CALLED','IN_CONSULTATION','CONSULTATION_COMPLETED','EMERGENCY_LEAVE'))
-                """, String.class, change.doctor, change.doctor, change.doctor, change.doctor, change.day,
-                change.previous, change.appointment, change.doctor, change.day, change.previous, change.appointment);
+                """, String.class, change.doctor, change.doctor, change.doctor, change.doctor, change.day, change.day,
+                change.previous, change.appointment, change.doctor, change.day, change.day, change.previous, change.appointment);
         for (String user : recipients) broker.convertAndSendToUser(user, "/queue/dashboard", "sync");
         if (change.availability) {
             Long hospital = db.queryForObject("select hospital_id from doctors where id=?", Long.class, change.doctor);

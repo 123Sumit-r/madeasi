@@ -1,5 +1,28 @@
 # MADEASI / MediQueue — Database Migration Guide
 
+### Day 28.1 · Virtual queue
+
+Use [migration 25](database/migrations/25_local_virtual_queue.sql) after migration 24 and before loading the updated local backend. Retain a current backup. Use the existing local credentials and confirm the target database before running.
+
+```powershell
+& 'C:\Program Files\PostgreSQL\17\bin\psql.exe' -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d mediqueue_db -f database/migrations/25_local_virtual_queue.sql
+```
+
+The script checks the local or QA database name and the Day 28 lab dependency. It runs in one transaction with a five-second lock timeout. If blocked, let the transaction roll back and retry during a quiet period. It reuses the daily doctor and hospital token indexes and existing reserved-slot constraints. It adds nullable `queue_settings` to hospital policies and `token_created_at`, `skipped_at`, `travel_minutes` and `reinsert_after` to appointments.
+
+The stamp and history triggers record token issuance and later status transitions. `queue_history` retains earlier slot associations and supplies the high-water mark for retired numbers. `queue_alerts` uniquely claims a notification event per appointment and issuance. `queue_observations` stores the last availability and comparison estimate. Restrict these tables to the application and authorized database operators.
+
+Backfill runs only for open visits today or later in IST. It preserves existing numbers, uses the next daily number for missing values and leaves closed and past bookings alone. It never checks anyone in or writes a payment. A second pass with the same fixtures produced the same labels and no extra history. After migration verify that the following count is zero.
+
+```sql
+SELECT count(*) FROM appointments
+WHERE appointment_date >= (now() AT TIME ZONE 'Asia/Kolkata')::date
+  AND status IN ('CONFIRMED','BOOKED','WAITING','CHECKED_IN','CALLED','IN_CONSULTATION','EMERGENCY_LEAVE')
+  AND (token_number IS NULL OR queue_token IS NULL OR token_created_at IS NULL);
+```
+
+For an application rollback, retain the additive schema and history while reconciling in-flight tokens. Avoid issuing new bookings with a version that allocates online tokens only at check-in. Never reset the original database.
+
 ### Day 28 · Internal hospital laboratories
 
 Run [migration 24](database/migrations/24_local_laboratory.sql) after migration 23, before running the updated local backend. Use the existing PostgreSQL credentials and a current backup. The script runs in one transaction with a five-second lock timeout and checks the database name and prerequisite schema. Re-running preserves existing rows.

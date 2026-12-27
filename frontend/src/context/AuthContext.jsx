@@ -72,20 +72,30 @@ export function AuthProvider({ children }) {
       return undefined
     }
     let active = true
-    fetchCurrentUser(token)
-      .then((currentUser) => {
-        if (active) {
-          setUser(currentUser)
-          setLoading(false)
-        }
-      })
-      .catch(() => {
-        if (active) {
-          logout()
-        }
-      })
+    // A temporary outage on reload must not be mistaken for a rejected session.
+    // Keep protected screens unmounted until the identity check succeeds.
+    let retry
+    let failures=0
+    const restore=async()=>{
+      if (!active) return
+      if (isJwtExpired(token)) return logout()
+      try {
+        const currentUser=await fetchCurrentUser(token)
+        if (!active) return
+        if (!currentUser?.id || isJwtExpired(token)) return logout()
+        setUser(currentUser)
+        setLoading(false)
+      } catch (error) {
+        if (!active) return
+        if (accounts && !beta && (!error.status || error.status>=500) && failures<3) {
+          retry=setTimeout(restore,[1000,3000,8000][failures++])
+        } else logout()
+      }
+    }
+    restore()
     return () => {
       active = false
+      clearTimeout(retry)
     }
   }, [logout, token, user])
 

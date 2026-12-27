@@ -3,6 +3,7 @@ const assert=require('node:assert/strict')
 const {execFileSync}=require('node:child_process')
 const {randomBytes,randomInt}=require('node:crypto')
 const {setTimeout:delay}=require('node:timers/promises')
+const port=Number(process.env.QA_BACKEND_PORT||18127)
 const db=process.env.RECEPTION_QA_DB
 assert.match(db||'',/^madeasi_reception_qa_[0-9]+$/)
 const sql=input=>execFileSync('C:/Program Files/PostgreSQL/17/bin/psql.exe',
@@ -20,7 +21,7 @@ const hospital=name=>Number(sql(`insert into hospitals(admin_user_id,registratio
   'Synthetic street','Noida','UP','123456',true,'APPROVED',now(),now()) returning id`))
 
 async function api(token,path,body,status=200,method=body?'POST':'GET') {
-  const response=await fetch('http://127.0.0.1:18127/api/v1'+path,{method,
+  const response=await fetch('http://127.0.0.1:'+port+'/api/v1'+path,{method,
     headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},
     body:body?JSON.stringify(body):undefined})
   if(response.headers.get('content-type')?.includes('application/pdf')){
@@ -38,7 +39,7 @@ async function login(name,pass=password,newPassword,status=200) {
   return result.accessToken
 }
 async function subscribe(token) {
-  const socket=new WebSocket('ws://127.0.0.1:18127/api/live',{headers:{Origin:'http://localhost:5173'}})
+  const socket=new WebSocket('ws://127.0.0.1:'+port+'/api/live',{headers:{Origin:'http://localhost:5173'}})
   let events=0,unexpected=false
   await new Promise((resolve,reject)=>{
     const timer=setTimeout(()=>reject(Error('STOMP timeout')),12000)
@@ -132,15 +133,16 @@ async function check() {
   const times=(await api(desk,'/reception/doctors/'+d+'/slots')).times.slice(-14)
   assert.ok(times.length===14,'Need fourteen remaining five-minute slots today')
   const person={name:'Synthetic Relative',gender:'OTHER',dob:'2005-03-15'}
-  const visit={hospitalId:h,doctorId:d,appointmentDate:board.date,slotTime:times[0],patientId:pid,tokenNumber:72}
+  const visit={hospitalId:h,doctorId:d,appointmentDate:board.date,slotTime:times[1],patientId:pid,tokenNumber:72}
   const book=()=>api(patient,'/appointments',visit,[201,400,409])
   const race=await Promise.all([book(),book()])
   assert.equal(race.filter(v=>v.id).length,1)
   const online=race.find(v=>v.id)
-  assert.equal(online.tokenNumber,null)
+  assert.equal(online.tokenNumber,1)
+  assert.equal(online.queueToken,'T-001')
   assert.equal(online.status,'CONFIRMED')
   const familyDetails={hospitalId:h,doctorId:d,date:board.date,type:'REGULAR_OPD'}
-  const family=await api(patient,'/appointments/family',{...familyDetails,slot:times[1],patient:person,relationship:'Parent'})
+  const family=await api(patient,'/appointments/family',{...familyDetails,slot:times[0],patient:person,relationship:'Parent'})
   const [member]=await api(patient,'/appointments/family')
   assert.equal(member.relationship,'Parent')
   assert.equal(member.verified,false)
@@ -158,6 +160,8 @@ async function check() {
   await api(doctor,leave+'/'+leaves[0].id+'/withdraw',{})
   const booking={id:family.id,phone:contact}
   await api(foreign,'/reception/verify',booking,400)
+  await api(foreign,'/reception/'+family.id+'/skip?skipped=true',{reason:'Out of scope'},400)
+  await api(foreign,'/reception/doctors/'+d+'/next',{},400)
   await api(desk,'/reception/verify',{...booking,phone:'0000000000'},400)
   const match=await api(desk,'/reception/verify',booking)
   assert.equal(match.appointment_date,board.date)
@@ -165,6 +169,20 @@ async function check() {
   assert.ok(match.family && match.patient_id!==pid && match.full_name===person.name)
   const updates=()=>api(patient,'/patients/me/emergency-updates')
   assert.ok((await updates()).upcoming.some(a=>a.id===family.id))
+  assert.equal((await updates()).positions.find(a=>a.appointment===family.id).state,'VIRTUAL_WAITING')
+  for(const [visit,minutes] of [[online,15],[family,45]])
+    await api(patient,'/patients/me/queue/'+visit.id+'/travel',{minutes},200,'PUT')
+  const independent=await updates()
+  assert.equal(independent.meta[family.id].patientId,member.id)
+  assert.equal(independent.meta[online.id].patientId,pid)
+  assert.equal(independent.positions.find(v=>v.appointment===family.id).travel,45)
+  assert.equal(independent.positions.find(v=>v.appointment===online.id).travel,15)
+  await api(unrelated,'/patients/me/queue/'+family.id+'/travel',{minutes:1},400,'PUT')
+  console.log('PASS self and family identities, independent travel, unrelated travel update denied')
+  assert.ok(!(await api(unrelated,'/patients/me/emergency-updates')).positions.some(a=>a.appointment===family.id))
+  await api(desk,'/reception/'+family.id+'/skip?skipped=true',{reason:'Manual review'})
+  assert.equal((await updates()).positions.find(a=>a.appointment===family.id).state,'SKIPPED')
+  await api(desk,'/reception/'+family.id+'/skip?skipped=false',{reason:'Patient at desk'})
   await api(doctor,'/consultations/'+family.id+'/start',{},400)
   const arrival={booking,patientId:match.patient_id,verified:true}
   await api(desk,'/reception/check-in',{...arrival,patientId:pid},400)
@@ -175,6 +193,12 @@ async function check() {
   const walk={phone:phone(),doctorId:d,slot:times[2],patient:person,type:'REGULAR_OPD',verified:true}
   const [fresh,regular]=await Promise.all([api(desk,'/reception/walk-in',walk),
     api(second,'/reception/check-in',{booking:{id:online.id,phone:contact},verified:true,patientId:pid})])
+  assert.equal(online.queueToken,regular.token)
+  for(const visit of [online,family]) {
+    await api(patient,'/appointments/'+visit.id+'/cancel',null,400,'PATCH')
+    assert.equal((await updates()).positions.find(v=>v.appointment===visit.id).state,'WAITING')
+  }
+  console.log('PASS verified arrivals stay active after a late cancellation attempt for self or family')
   assert.ok(fresh.token!==regular.token)
   const search={phone:walk.phone,healthId:fresh.healthId}
   await api(foreign,'/reception/identify',search,400)
@@ -301,7 +325,7 @@ async function browserCheck(doctor,h,d) {
   const {chromium}=require('playwright')
   const {preview}=await import('vite')
   const server=await preview({root:require('node:path').resolve(__dirname,'..'),configFile:false,preview:{
-    port:5173,strictPort:true,host:'127.0.0.1',proxy:{'/api':{target:'http://127.0.0.1:18127',ws:true,changeOrigin:true}}}})
+    port:5173,strictPort:true,host:'127.0.0.1',proxy:{'/api':{target:'http://127.0.0.1:'+port,ws:true,changeOrigin:true}}}})
   const browser=await chromium.launch({channel:'chrome',headless:true})
   try {
     const page=await browser.newPage({viewport:{width:1280,height:920}})
@@ -456,7 +480,7 @@ async function browserCheck(doctor,h,d) {
     await front.getByLabel(/I verified the actual patient/).check()
     assert.equal(await front.getByText('Health ID MQ-',{exact:false}).count(),0)
     await shot(front,'desktop-family')
-    await front.getByText('Confirm arrival and issue token').click()
+    await front.getByText('Confirm arrival and activate token').click()
     await front.locator('[data-visit="'+booked+'"]').getByText(/WAITING/).waitFor()
     const repeat=await bookFamily(true)
     assert.equal(sql('select count(distinct patient_id) from appointments where id in ('+booked+','+repeat+')'),'1')

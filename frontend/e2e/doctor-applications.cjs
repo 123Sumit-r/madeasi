@@ -1,4 +1,4 @@
-// Run only against the original app in StartMock mode. Uses disposable synthetic identities.
+// Run only against the isolated QA backend in mock mode with disposable identities.
 const assert=require('node:assert/strict')
 const {execFileSync}=require('node:child_process')
 const {randomBytes,createHash}=require('node:crypto')
@@ -65,9 +65,11 @@ async function verify(n,role='HOSPITAL_ADMIN',confirm) {
 let browser, stage, server
 async function main(){
   assert.equal(process.env.DAY20_PROVIDER,'mock')
+  const port=process.env.QA_BACKEND_PORT||'18127'
+  assert.match(port,/^18[0-9]{3}$/)
   const {preview}=await import('vite')
   server=await preview({root:require('node:path').resolve(__dirname,'..'),configFile:false,preview:{
-    port:5173,strictPort:true,host:'127.0.0.1',proxy:{'/api':{target:'http://127.0.0.1:18127',ws:true,changeOrigin:true}}}})
+    port:5173,strictPort:true,host:'127.0.0.1',proxy:{'/api':{target:'http://127.0.0.1:'+port,ws:true,changeOrigin:true}}}})
   fs.mkdirSync(pictures,{recursive:true})
   stage='launch'
   browser=await chromium.launch({channel:'chrome',headless:true})
@@ -428,8 +430,10 @@ async function main(){
   await p.evaluate(()=>sessionStorage.clear())
   await enter(6)
   await p.waitForURL(origin+'/dashboard/doctor')
-  await p.getByText('Pause queue',{exact:true}).waitFor()
-  await book(201,{...booking,doctorId:requested.id})
+  await p.getByRole('heading',{name:'Waiting for Next Patient'}).waitFor()
+  // The race winner already owns this patient/time on the first doctor's calendar.
+  await book(409,{...booking,doctorId:requested.id})
+  await book(201,{...booking,doctorId:requested.id,appointmentDate:date(2)})
   assert.equal((await search()).length,2)
   await register(7)
   const declined=await verify(7,'DOCTOR')
@@ -440,6 +444,8 @@ async function main(){
   await decision(third.user_id,'REJECTED',2,200,'Synthetic documents declined')
   assert.equal((await mine(declined)).status,'REJECTED')
   console.log('Multiple hospitals, conflicting schedules, duplicate credentials, self-registration, rejection and booking passed')
+  // The separate checkup-first suite exercises the current clinical workflow.
+  if(process.env.QA_ONBOARDING_ONLY==='1') return
 
   async function deskAt(hospitalId,token,n) {
     const email=mail(n)

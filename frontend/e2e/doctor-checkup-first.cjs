@@ -105,16 +105,17 @@ async function run() {
     201
   )
   assert.equal(booking.status, 'CONFIRMED')
-  assert.equal(booking.tokenNumber, null)
+  assert.equal(booking.tokenNumber, 1)
 
-  // Verify Receptionist checks in patient & generates token
+  // Verify Receptionist checks in patient & activates the same token
   const verified = await api(deskToken, '/reception/verify', { id: booking.id, phone: contact })
-  await api(deskToken, '/reception/check-in', {
+  const activated = await api(deskToken, '/reception/check-in', {
     booking: { id: booking.id, phone: contact },
     patientId: verified.patient_id,
     verified: true,
   })
 
+  assert.equal(activated.token,booking.queueToken)
   const { preview } = await import('vite')
   const server = await preview({
     root: require('node:path').resolve(__dirname, '..'),
@@ -195,6 +196,15 @@ async function run() {
 
     // 4. Single-click Complete Consultation without popups -> saves record, notifies reception, returns to Waiting State
     await docPage.locator('[name=symptoms]').fill('Synthetic symptom note')
+    await docPage.getByText(/Unsaved changes/).waitFor()
+    const warned=()=>docPage.evaluate(()=>!window.dispatchEvent(new Event('beforeunload',{cancelable:true})))
+    assert.equal(await warned(),true)
+    await docPage.getByRole('button',{name:'Save Draft'}).click()
+    await docPage.getByText('Draft saved.').waitFor()
+    assert.equal(await warned(),false)
+    await docPage.reload()
+    assert.equal(await docPage.locator('[name=symptoms]').inputValue(),'Synthetic symptom note')
+    console.log('PASS unsaved edit guard, draft save, clean reload and authorized draft recovery')
     await docPage.locator('[name=observations]').fill('Synthetic clinical exam note')
     await docPage.locator('[name=diagnosis]').fill('Synthetic acute finding')
     await docPage.locator('[name=advice]').fill('Synthetic hydration and rest advice')

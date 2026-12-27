@@ -1,5 +1,13 @@
 # MADEASI release work
 
+## Day 28.1 follow-up · 27 December 2026
+
+- [x] Verify migration 24 and laboratory workflows, apply migration 25 and test remote tracking, activation, skip, reinsertion and a walk-in through consultation completion. See [acceptance evidence](docs/day-28.1/REPORT.md).
+- [ ] Hospital admins can choose local buffers, reminder thresholds and arrival rules. No universal grace period or automatic no-show policy was enabled.
+- [ ] Day 29 should reserve slots temporarily and require verified backend payment before confirming fee-bearing online bookings. Implement the existing `BookingGate` adapter, validate zero-fee exemptions server-side, handle expired holds and deduplicate callbacks. Arrival still requires reception.
+- [ ] Verify optional queue email with an approved recipient in a separate delivery test. QA used mock email. Background mobile push is outside this release.
+- [ ] In the separate login test maintenance work, update the legacy exact staff tab selector. Its temporary rerun with the current label passed.
+
 ## Original application | 18 December 2026
 
 - [x] Enable accounts for the original design, apply migration 07 and test with synthetic data and Mailpit. See [local report](LOCAL_AUTHENTICATION.md).

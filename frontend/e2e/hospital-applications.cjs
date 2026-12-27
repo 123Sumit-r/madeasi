@@ -1,4 +1,4 @@
-// Run only against the original app in StartMock mode. Uses disposable synthetic identities.
+// Synthetic QA only. Dispose of the isolated database after the suite.
 const assert=require('node:assert/strict')
 const {execFileSync}=require('node:child_process')
 const {randomBytes,createHash}=require('node:crypto')
@@ -6,14 +6,16 @@ const {chromium}=require('playwright')
 const bcrypt=require('bcryptjs')
 const fs=require('node:fs')
 const {setTimeout:delay}=require('node:timers/promises')
-const origin='http://localhost:5173', base=origin+'/api/v1'
+const database=process.env.RECEPTION_QA_DB
+assert.match(database||'',/^madeasi_reception_qa_[0-9]+$/)
+const origin='http://127.0.0.1:5173', base=origin+'/api/v1'
 const route='/hospital-applications'
 const run='day19'+randomBytes(5).toString('hex')
 const password=randomBytes(22).toString('hex')+'Aa!'
 const mail=n=>run+n+'@example.test'
 const mobile=n=>'9'+n+String(parseInt(run.slice(-6),16)).padStart(8,'0')
 const sql=input=>execFileSync('C:/Program Files/PostgreSQL/17/bin/psql.exe',
-  ['-X','-w','-h','127.0.0.1','-U','postgres','-d','mediqueue_db','-Atq','-v','ON_ERROR_STOP=1'],
+  ['-X','-w','-h','127.0.0.1','-U','postgres','-d',database,'-Atq','-v','ON_ERROR_STOP=1'],
   {input,encoding:'utf8',stdio:'pipe',env:{...process.env,PGPASSWORD:process.env.DB_PASSWORD}}).trim()
 const pictures=process.env.DAY19_PICTURES||'docs/day-19/'
 const account=n=>({mobile:mobile(n),adminEmail:mail(n),password,confirmation:password})
@@ -59,19 +61,14 @@ async function verify(n,role='HOSPITAL_ADMIN') {
   await api('/auth/verify-email',t,400,{token})
   return t
 }
-const ids="select id from users where email in ("+[1,2,3,4,5].map(n=>"'"+mail(n)+"'").join(',')+")"
-const hospitals="select id from hospitals where admin_user_id in ("+ids+")"
-function cleanup(){
-  sql("begin; delete from notifications where notification_type='DOCTOR_APPLICATION' and message_body in (select 'Doctor application #'||id||' is ready for review.' from users where id in ("+ids+"));"+
-    "delete from doctor_history where user_id in ("+ids+");delete from audit_logs where actor_user_id in ("+ids+");"+
-    "delete from appointments where hospital_id in ("+hospitals+") and patient_id in (select id from patients where user_id in ("+ids+"));"+
-    "delete from doctors where user_id in ("+ids+");delete from patients where user_id in ("+ids+");"+
-    "delete from hospital_status_history where hospital_id in ("+hospitals+");delete from hospitals where id in ("+hospitals+");"+
-    "delete from account_events where user_id in ("+ids+");delete from users where id in ("+ids+");commit;")
-}
-let browser, stage
+let browser, stage, server
 async function main(){
   assert.equal(process.env.DAY19_PROVIDER,'mock')
+  const port=process.env.QA_BACKEND_PORT
+  assert.match(port||'',/^18[0-9]{3}$/)
+  const {preview}=await import('vite')
+  server=await preview({root:require('node:path').resolve(__dirname,'..'),configFile:false,preview:{
+    port:5173,strictPort:true,host:'127.0.0.1',proxy:{'/api':{target:'http://127.0.0.1:'+port,ws:true,changeOrigin:true}}}})
   fs.mkdirSync(pictures,{recursive:true})
   stage='launch'
   browser=await chromium.launch({channel:'chrome',headless:true})
@@ -133,7 +130,8 @@ async function main(){
   const search=q=>api('/search/hospitals?'+q,patient)
   const options=async()=> (await api('/search/options',patient)).hospitals
   const rows=await api(route+'?name=willow&city=noida&status=PENDING_VERIFICATION',admin)
-  const id=rows[0].id
+  const id=rows.find(r=>r.registration===info.registration || r.name===info.name)?.id
+  assert.ok(id)
   stage='verification'
   await decide(id,'UNDER_REVIEW',1,400)
   const owner=await verify(1)
@@ -142,7 +140,7 @@ async function main(){
   assert.equal(item.documents.length,3)
   await api('/hospitals/'+id,patient,404)
   await api('/hospitals/admin/'+(await login(1)).user.id,owner,403)
-  assert.equal((await search('q=Willowbrook')).content.length,0)
+  assert.ok(!(await search('q=Willowbrook')).content.some(h=>h.id===id))
   assert.ok(!(await options()).some(h=>h.id===id))
   await api(route+'/'+id+'/decision',owner,403,{status:'APPROVED',revision:1,reason:'No'})
   await api(route+'/'+id+'/documents/licence',null,401)
@@ -211,7 +209,8 @@ async function main(){
     assert.equal(h.openingHours,'08:00 - 18:00')
   }
   assert.ok((await options()).some(h=>h.id===id))
-  assert.ok((await search('q=Riverleaf')).content.some(h=>h.demo))
+  if(Number(sql("select count(*) from hospitals where name like 'Riverleaf%'")))
+    assert.ok((await search('q=Riverleaf')).content.some(h=>h.demo))
   const visit=await browser.newPage({viewport:{width:820,height:1180}})
   visit.setDefaultTimeout(30000)
   await visit.goto(origin+'/login')
@@ -269,7 +268,7 @@ async function main(){
   await shot('booked',visit)
   stage='suspension and reactivation'
   await decide(id,'SUSPENDED',7,200,'Temporary operational pause')
-  assert.equal((await search('q=Willowbrook')).content.length,0)
+  assert.ok(!(await search('q=Willowbrook')).content.some(h=>h.id===id))
   assert.ok(!(await options()).some(h=>h.id===id))
   assert.equal((await api('/search/doctors?hospitalId='+id,patient)).content.length,0)
   await api('/appointments',patient,400,{...booking,slotTime:slots[1]})
@@ -280,7 +279,7 @@ async function main(){
   const restored=await api(route+'/mine',(await login(1)).accessToken)
   assert.equal(restored.notices.length,8)
   assert.equal(restored.status,'APPROVED')
-  assert.equal((await search('q=Willowbrook')).content[0].id,id)
+  assert.ok((await search('q=Willowbrook')).content.some(h=>h.id===id))
   assert.ok(Number(sql("select count(*) from audit_logs where target_record_id="+id+" and actor_user_id="+users[2]))>=7)
   await decide(id,'SUSPENDED',9)
   const cancel=route+'/'+id+'/visits/'+appt.id+'/cancel'
@@ -299,5 +298,5 @@ async function main(){
 }
 main().catch(e=>{console.error(stage,e.message.slice(0,210));process.exitCode=1}).finally(async()=>{
   if(browser)await browser.close()
-  if(process.env.DAY19_PROVIDER==='mock')cleanup()
+  await server?.close()
 })

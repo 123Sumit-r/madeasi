@@ -1,5 +1,39 @@
 # MADEASI / MediQueue — REST API Endpoints Reference
 
+## Day 28.2 · Patient tracking
+
+The existing personal dashboard response includes hospital `address` and `phone` under each provider. Match cards by appointment ID, never by token. For today's queues, `state` determines the stage. `guidance` adds PREPARE, ARRIVAL, RECEPTION and UNAVAILABLE to the visit states. `approachAlerts` indicates whether the hospital has configured a threshold. These values give advice only. Reception still controls check-in.
+
+Count down from the difference between `estimateInstant` (UTC) and `updated` (offset timestamp) at receipt. Reset on a new snapshot. A missing estimate, a paused queue or a non-waiting stage stops the timer. Respect the server's `arriveBy`, capped by the applicable reporting limit `reportBy`, and `leaveBy`. The server accepts whole travel minutes only. Future plans have no forecast.
+
+The authenticated dashboard subscription still requests a fresh REST snapshot. Deduplicate notices by ID. Queue event types include `QUEUE_CONFIRMED`, `QUEUE_MOVED`, `QUEUE_CHECKED_IN`, `QUEUE_CALLED`, `QUEUE_DELAY`, `QUEUE_ARRIVAL`, `QUEUE_APPROACHING`, `QUEUE_CANCELLED`, `QUEUE_SKIPPED`, `QUEUE_NO_SHOW` and `QUEUE_UPDATE`. Completion uses `VISIT_COMPLETED`.
+
+## Day 28.1 · Virtual queue and arrival
+
+These additions apply to the original local accounts API under `/api/v1`. They supersede older instructions about issuing online tokens at reception. Use the existing bearer token. Clinic dates and clock times are in Asia/Kolkata.
+
+| Method and route | Contract |
+|---|---|
+| POST `/appointments` or `/appointments/family` | Confirmation allocates a daily token for the actual patient. Self bookings return the appointment including `queueToken`. Family booking returns `id`, which the booker can match to `upcoming`. A booked `followUpId` uses this same flow. |
+| GET `/patients/me/emergency-updates?page=0` | Personal, non-cacheable dashboard. Join `positions[].appointment` for today or `scheduled[].appointment` for future visits to `upcoming[].id` and `providers[doctorId]`. `notices` includes QUEUE_UPDATE and emergency messages. |
+| PUT `/patients/me/queue/{id}/travel` | Actual patient or booking account, before arrival. Send `{"minutes":25}` to set 0–1440 minutes or `{"minutes":null}` to clear. Returns 200 with no body. |
+| GET / PUT `/hospital-admin/{hospitalId}/policy` | Hospital administrator only. Send the existing grace, cutoff, allow-late and release-slot fields with the optional `queue` object below. Omitting the object preserves the existing queue settings. |
+| GET `/reception` | Staff hospital only. Today's visits include a `queue` snapshot and zero-based `queue_order` per doctor. Prior unfinished consultations remain available for handoff. |
+| POST `/reception/online-search`, `/reception/verify`, `/reception/check-in` | Search with `query`. Verify with appointment `id` and `phone`. Submit that pair as `booking`, the matched `patientId`, `verified:true` and any required late `review`. Returns the original token with WAITING. |
+| POST `/reception/{id}/skip?skipped=true` | Send a nonblank `reason` up to 500 characters. Use `false` to restore for verification. Unverified patients remain ineligible. |
+| POST `/reception/{id}/no-show` | Requires a staff reason after the applicable cutoff. Slot release follows hospital policy. |
+| POST `/reception/walk-in`, `/reception/doctors/{doctor}/next` | Verified walk-ins use available slots. Call Next accepts no patient choice and selects one eligible visit under a doctor lock. |
+| POST `/reception/doctors/{doctor}/queue-paused?paused=true` | Use false to resume. The existing PUT `/doctors/me/queue-paused` and doctor emergency leave preview, confirmation and withdrawal also refresh positions. |
+| PATCH `/appointments/{id}/cancel` or `/appointments/{id}/reschedule` | A move supplies `appointmentDate` and `slotTime`. An identical replay of a confirmed move preserves the token. A real move retires the old position and allocates a new token in the destination session. |
+
+The position contains `state`, `arrival`, `serving`, `ahead`, `waitMin`, `waitMax`, `estimated`, `arriveBy`, `leaveBy`, `travel`, `eligible`, `expectedSoon`, `approaching`, `delayed`, `availability` and the offset timestamp `updated`. A null time is unavailable. The serving label identifies no patient. The appointment status, physical arrival and queue state are distinct.
+
+Each entry in `scheduled` contains just `appointment` and the nullable saved `travel` minutes. Read token, date and time from the matching appointment. A scheduled card has no serving token or forecast. Show the provider's `arrivalBuffer` as guidance only. Refresh at the interval between the offset timestamps `serverTime` and `nextClinicDay`, then use the live position returned for that appointment. The local application uses `DoctorSchedule.ZONE` (Asia/Kolkata). Never match on the token label alone.
+
+The optional policy fields are `defaultMinutes` (5–240), `arrivalBuffer` (0–360), `checkInGrace` (0–240), `significantDelay` (1–720), `reminderLead` (0–120), `ahead` (up to six values, 0–500), `minutes` (up to six values, 1–720), `allowSkip`, `email`, `reinsertion` (ORIGINAL_SLOT or AFTER_WAITING) and `walkIns` (AVAILABLE_SLOTS, ONLINE_FIRST or CLOSED). Null thresholds disable those reminders. Only an explicit false disables manual skipping.
+
+Connect at `/api/live` with the existing STOMP Authorization header. Subscribe to `/user/queue/dashboard`. The payload is only `sync`. Fetch the authorized snapshot again on connection, reconnection or invalidation. The visible tab polls every 20 seconds while disconnected. See the [queue report](docs/day-28.1/REPORT.md).
+
 ## Day 28 · Internal diagnostics
 
 All routes below are relative to `/api/v1` in the local accounts profile. Send the existing bearer token. Doctors with multiple listings use the selected `X-Doctor-Site`. Keep identifiers, mobile numbers, report data, passwords and tokens out of logs.

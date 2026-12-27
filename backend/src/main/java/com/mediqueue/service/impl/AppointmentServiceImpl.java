@@ -22,6 +22,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -58,6 +59,10 @@ public class AppointmentServiceImpl implements AppointmentService {
     private com.mediqueue.service.NotificationService notifications;
     @Autowired(required=false)
     private com.mediqueue.service.FollowUpService followUps;
+
+    // Day 29 can install a server-side reservation verifier. No client-supplied payment flag.
+    @Autowired(required=false)
+    private com.mediqueue.service.BookingGate gate;
 
     private Appointment save(Appointment visit, LocalDate previous, boolean availability) {
         boolean created=visit.getId()==null;
@@ -113,7 +118,6 @@ public class AppointmentServiceImpl implements AppointmentService {
 
         validateAppointmentTarget(doctor, hospitalId, appointment.getAppointmentDate(), appointment.getSlotTime());
         if (calendar != null) {
-            calendar.requireListed(doctorId);
             calendar.checkBooking(doctorId, hospitalId, appointment, appointment.getAppointmentDate(), appointment.getSlotTime());
         }
 
@@ -121,14 +125,15 @@ public class AppointmentServiceImpl implements AppointmentService {
             appointment.setVisitType(PatientVisitType.EXISTING_PATIENT);
         }
 
-        boolean deferredOnlineToken = calendar != null && appointment.getBookingSource() == BookingSource.ONLINE
-                && appointment.getTokenNumber() == null;
-        if (deferredOnlineToken) {
+        if (calendar!=null) {
+            if(appointment.getId()!=null) throw new InvalidOperationException("Use the existing appointment.");
             appointment.setTokenNumber(null);
             appointment.setQueueToken(null);
-            if (appointment.getStatus() == null || appointment.getStatus() == AppointmentStatus.WAITING
-                    || appointment.getStatus() == AppointmentStatus.BOOKED) {
+            if(appointment.getBookingSource()==BookingSource.ONLINE) {
                 appointment.setStatus(AppointmentStatus.CONFIRMED);
+                appointment.setPriorityLevel((short)3);
+                appointment.setIsEmergencyPriority(false);
+                appointment.setEstimatedWaitMins(null);
             }
         } else {
             Integer tokenNumber = appointment.getTokenNumber();
@@ -161,6 +166,14 @@ public class AppointmentServiceImpl implements AppointmentService {
                 && appointmentRepository.existsActivePatientSlot(
                 patientId, appointment.getAppointmentDate(), appointment.getSlotTime())) {
             throw new DuplicateResourceException("Patient already has an appointment at this date and time");
+        }
+
+        // The calendar lock is still held. Conflicting retries need no token lookup.
+        if (calendar!=null) {
+            if (gate!=null && appointment.getBookingSource()==BookingSource.ONLINE)
+                gate.requireConfirmation(patientId,hospitalId,doctorId,appointment.getAppointmentDate(),
+                        appointment.getSlotTime(),appointment.getFollowUpId());
+            calendar.issueToken(appointment,hospitalId,doctorId,appointment.getAppointmentDate());
         }
 
         if (Boolean.TRUE.equals(appointment.getIsEmergencyPriority())
@@ -247,7 +260,7 @@ public class AppointmentServiceImpl implements AppointmentService {
                 && calendar.queuePaused(appointment.getDoctor().getId(), appointment.getAppointmentDate()))
             throw new InvalidOperationException("Resume the queue before starting a consultation.");
         if (calendar!=null && status==AppointmentStatus.IN_CONSULTATION) {
-            if(appointment.getStatus()!=AppointmentStatus.CALLED) throw new InvalidOperationException("Reception must call this patient first.");
+            if(appointment.getStatus()!=AppointmentStatus.CALLED || appointment.getCheckedInAt()==null || appointment.getCheckedInByUserId()==null) throw new InvalidOperationException("Reception must call this patient first.");
             appointment.setConsultationStartedAt(OffsetDateTime.now());
         }
         appointment.setStatus(status);
@@ -280,6 +293,9 @@ public class AppointmentServiceImpl implements AppointmentService {
             throw new InvalidOperationException("Priority level must be between 1 and 5");
         }
         Appointment appointment = forUpdate(id);
+        if (calendar != null && !Set.of(AppointmentStatus.CONFIRMED, AppointmentStatus.BOOKED,
+                AppointmentStatus.WAITING, AppointmentStatus.CHECKED_IN).contains(appointment.getStatus()))
+            throw new InvalidOperationException("Only a waiting visit can change queue priority.");
         appointment.setIsEmergencyPriority(emergencyPriority);
         if (priorityLevel != null) {
             appointment.setPriorityLevel(priorityLevel);
@@ -349,8 +365,9 @@ public class AppointmentServiceImpl implements AppointmentService {
             throw new InvalidOperationException("A new appointment date and slot time are required");
         }
         Appointment appointment = forUpdate(id);
-        if(calendar!=null && appointment.getCheckedInAt()!=null && appointment.getStatus()!=AppointmentStatus.EMERGENCY_LEAVE)
-            throw new InvalidOperationException("Contact reception after arrival.");
+        if (calendar!=null && appointment.getStatus()==AppointmentStatus.CONFIRMED
+                && appointment.getQueueToken()!=null && appointmentDate.equals(appointment.getAppointmentDate())
+                && slotTime.equals(appointment.getSlotTime())) return appointment;
         requireMovable(appointment);
         validateAppointmentTarget(appointment.getDoctor(), appointment.getHospital().getId(), appointmentDate, slotTime);
         if (calendar != null) calendar.checkBooking(appointment.getDoctor().getId(), appointment.getHospital().getId(),
@@ -394,10 +411,15 @@ public class AppointmentServiceImpl implements AppointmentService {
         } else {
             appointment.setStatus(AppointmentStatus.BOOKED);
         }
+        if(calendar!=null) calendar.issueToken(appointment,appointment.getHospital().getId(),
+                appointment.getDoctor().getId(),appointmentDate);
         return save(appointment, previous, true);
     }
 
     private void requireMovable(Appointment appointment) {
+        // Apply the same arrival rule to both mutations, under the visit lock.
+        if(calendar!=null && appointment.getCheckedInAt()!=null && appointment.getStatus()!=AppointmentStatus.EMERGENCY_LEAVE)
+            throw new InvalidOperationException("Contact reception after arrival.");
         if (appointment.getStatus() == AppointmentStatus.EMERGENCY_LEAVE && calendar != null) {
             calendar.resolveVisit(appointment.getId());
         } else if (appointment.getStatus() != AppointmentStatus.CONFIRMED

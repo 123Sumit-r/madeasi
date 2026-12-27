@@ -277,7 +277,7 @@ async function run() {
 
     await deskPage.getByLabel('Late arrival review').fill('Arrived on time')
     await deskPage.getByLabel(/I verified the actual patient/).check()
-    await deskPage.getByRole('button', { name: 'Confirm arrival and issue token' }).click()
+    await deskPage.getByRole('button', { name: 'Confirm arrival and activate token' }).click()
     await deskPage.getByText(/WAITING · ONLINE/).waitFor()
 
     // 4. Reception clicks Call Next -> Doctor receives Mother's details (NOT Son's!) over WebSocket

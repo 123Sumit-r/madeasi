@@ -177,6 +177,33 @@ function ClinicalWorkspace({ url, chart, onComplete, children }) {
   const [error, setError] = useState('')
   const [savedNotice, setSavedNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [dirty,setDirty] = useState(false)
+  function edited() {
+    setSavedNotice('')
+    setDirty(true)
+  }
+  useEffect(()=>{
+    if (!dirty) return
+    function warn(event) {
+      event.preventDefault()
+      event.returnValue=true
+    }
+    function leaving(event) {
+      const link=event.target.closest?.('a[href]')
+      if (!link || link.target==='_blank' || link.download || event.ctrlKey || event.metaKey || event.shiftKey) return
+      if (link.origin===location.origin && link.pathname===location.pathname && link.search===location.search) return
+      if (!window.confirm('Leave this consultation and discard unsaved edits? Choose Cancel to save a draft first.')) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+    }
+    window.addEventListener('beforeunload',warn)
+    document.addEventListener('click',leaving,true)
+    return ()=>{
+      window.removeEventListener('beforeunload',warn)
+      document.removeEventListener('click',leaving,true)
+    }
+  },[dirty])
 
   function buildPayload(form, completing) {
     const details = buildNote(form)
@@ -218,7 +245,7 @@ function ClinicalWorkspace({ url, chart, onComplete, children }) {
   async function handleSubmit(e) {
     e.preventDefault()
     if (busy) return
-    const action = e.nativeEvent.submitter?.value || 'complete'
+    const action = e.nativeEvent.submitter?.value || 'save'
     const completing = action === 'complete'
     const form = new FormData(e.currentTarget)
 
@@ -232,6 +259,7 @@ function ClinicalWorkspace({ url, chart, onComplete, children }) {
         body: payload,
       })
       setRevision(nextRev)
+      setDirty(false)
       if (!completing) {
         setSavedNotice('Draft saved.')
         return
@@ -246,7 +274,8 @@ function ClinicalWorkspace({ url, chart, onComplete, children }) {
   }
 
   return (
-    <form id="visit-editor" onSubmit={handleSubmit} onChange={() => setSavedNotice('')} className="space-y-5">
+    <form id="visit-editor" onSubmit={handleSubmit} onChange={edited}
+      onClickCapture={event=>{if(event.target.closest('button[type="button"]')) edited()}} className="space-y-5">
       <fieldset disabled={busy} className="min-w-0 space-y-5">
         <div className={grid}>
           <label className="block min-w-0 font-semibold text-slate-800">
@@ -433,6 +462,7 @@ function ClinicalWorkspace({ url, chart, onComplete, children }) {
         </details>
 
         {error && <p className={errorStyle} role="alert">{error}</p>}
+        {dirty && <p role="status" className="font-semibold text-amber-900">Unsaved changes · Save Draft before leaving this consultation.</p>}
         {savedNotice && (
           <p role="status" className="flex items-center gap-1.5 text-sm font-bold text-teal-800">
             <CheckCircle2 size={16} /> {savedNotice}
@@ -440,7 +470,7 @@ function ClinicalWorkspace({ url, chart, onComplete, children }) {
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
-          <button type="submit" value="save" className={secondary}>
+          <button type="submit" value="save" formNoValidate className={secondary}>
             Save Draft
           </button>
           <button
@@ -449,7 +479,7 @@ function ClinicalWorkspace({ url, chart, onComplete, children }) {
             className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-6 py-3 text-sm font-extrabold text-white shadow-sm hover:bg-teal-800 disabled:opacity-50"
           >
             <ClipboardCheck size={18} />
-            {busy ? 'Completing Consultation...' : 'Complete Consultation'}
+            {busy ? 'Saving…' : 'Complete Consultation'}
           </button>
         </div>
       </fieldset>

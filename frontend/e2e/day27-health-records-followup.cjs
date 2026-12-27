@@ -307,6 +307,7 @@ async function run() {
     await patPage.getByRole('button', { name: 'Confirm Appointment' }).click()
     const fuBooked = await (await fuBookResp).json()
     assert.equal(fuBooked.followUpId, fuId)
+    assert.match(fuBooked.queueToken,/^T-\d+$/)
     assert.equal(fuBooked.visitType, 'FOLLOW_UP')
     assert.equal(sql(`select status from follow_up_recommendations where id=${fuId}`), 'BOOKED')
 

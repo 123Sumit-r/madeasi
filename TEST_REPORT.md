@@ -1,3 +1,27 @@
+# MADEASI V1.1 · Day 28.1 verification · 27 December 2026
+
+### Scheduled appointment cards
+
+The [latest run](docs/day-28.1/scheduled/test-results.txt) passed **292 automated tests** across Maven (222), Node (65) and FastAPI (5). Lint and the production build passed. The extended queue, reception API and Chrome, doctor, family, records and laboratory journeys passed. Both real future visits appeared in the original signed-in dashboard. The [report](docs/day-28.1/REPORT.md) distinguishes read-only verification from the simulated rollover and synthetic browser captures.
+
+### Initial queue release
+
+| Suite | Result |
+|---|---|
+| Maven offline, 52 classes including both account IT classes | 220 passed, zero failures, errors or skips |
+| Frontend Node | 62 passed, zero failures or skips |
+| FastAPI unittest discovery | 5 passed |
+| oxlint and accounts production build | Clean, 2,274 modules transformed |
+| Reception API and Chrome workflows | Passed, including access boundaries, races, recovery, walk-ins, PDF handoff and manual policy review |
+| Days 25, 26, 27 and 28 Chrome workflows | Passed, including assigned patient, family permissions, prescriptions, records, date and report follow-ups, lab verification and release |
+| Day 28.1 API and Chrome workflow | Passed twice with six completed visits. Final run also verified the live policy change and all three patient viewport bounds. |
+
+The three automated suites total **287 passed**. Browser journeys are counted separately. Tests used schema-only copies, synthetic records and mock email. The final queue database checks found zero duplicate daily tokens, duplicate consultation sessions or payments. The two databases created for this run were removed.
+
+An additional historical `login-navigation.cjs` check exited 1 on the old exact staff tab name. A disposable copy changing only that name to “Doctor / Admin / Reception” passed the original navigation and routing assertions at all tested widths. The original script and login screen remain unchanged. The family run logged a proxy connection reset after its final assertion and exited 0.
+
+See the [Day 28.1 report and screenshots](docs/day-28.1/REPORT.md) and [suite evidence](docs/day-28.1/test-results.txt).
+
 # MADEASI V1.1 · Day 28 verification · 26 December 2026
 
 | Suite | Result |

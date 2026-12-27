@@ -94,6 +94,7 @@ export async function apiRequest(path, options = {}) {
   const response = await fetch(`${getApiBaseUrl()}${normalizedPath}`, {
     method,
     headers,
+    signal: options.signal,
     body: multipart ? body : body !== undefined ? JSON.stringify(body) : undefined,
   })
 

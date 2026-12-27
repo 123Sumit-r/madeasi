@@ -1,0 +1,205 @@
+Day 28.3 | MADEASI V1.1 | 27 Dec 2026 | selected privacy-safe test output
+Multiple isolated runs during the audit. Browser checks counted separately.
+Spring Boot | Maven test -Dtest=*Test,*Tests,*IT
+[INFO] Tests run: 226, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+Frontend | node --test tests/*.test.mjs
+✔ role dashboard routing maps all MADEASI roles accurately (3.2092ms)
+✔ JWT expiration helper accepts future exp and rejects past or malformed tokens (0.7965ms)
+✔ beta registration produces distinct fictional patient identities (7.8703ms)
+✔ paired registration accepts only a synthetic ID and generates a fresh password (0.4936ms)
+✔ feedback form covers the rating, category and status contract (1.1235ms)
+✔ dashboardService appointment booking, cancel, and reschedule hit expected REST endpoints (76.6207ms)
+✔ dashboardService AI triage assessment and patient data loader aggregate API responses cleanly (5.5677ms)
+✔ only supported search filters and values are available (3.5485ms)
+✔ both hospital search criteria survive encoding and pagination (168.0588ms)
+✔ search keeps zero fees, encodes terms and excludes inactive dates (0.5497ms)
+✔ availability dates use the same day for filtering and booking (1.0518ms)
+✔ unfiltered profile starts today and booking starts on next available day (0.2704ms)
+✔ calendar navigation respects month boundaries and leap years (92.4008ms)
+✔ zero fee and experience count, blank details do not (0.3841ms)
+✔ locations are exact and name, address and PIN search use the eligible directory (3.8845ms)
+✔ a missing saved or invited hospital is never appended to current choices (0.4593ms)
+✔ verification and the authenticated role take priority over previous URLs (0.4451ms)
+✔ inactive doctors cannot enter the dashboard or operational profile (0.4463ms)
+✔ onboarding resumes at the next unfinished step and corrections keep their hospital (0.4265ms)
+✔ hospital settings preserve dated overrides and calendar revision (77.768ms)
+✔ reject empty day and visit selections and reversed hours (2.9617ms)
+✔ review precedes approval and rejection is terminal (0.2787ms)
+✔ follow-up booking target stores and clears prefilled appointment metadata cleanly (4.0597ms)
+✔ formatPatientAge computes accurate age from valid DOB and avoids misleading 0 yrs when missing (2.2646ms)
+✔ registration sends multipart data without bearer or forced JSON content type (95.6378ms)
+✔ document downloads keep bearer in header and preserve the binary response (14.105ms)
+✔ new representatives must confirm their mailbox before opening operations (0.6414ms)
+✔ technicians enter the laboratory regardless of a stored doctor route (3.8198ms)
+✔ IST order date and composite filters (2.0522ms)
+✔ distinct request counters and independent delays (1.4729ms)
+✔ only released tests belong to completed reports (0.2888ms)
+✔ report-based reviews need a subset and do not invent a deadline (70.7987ms)
+✔ one subscription per destination, reconnect sync and logout cleanup (33.2698ms)
+✔ an expired session cannot reconnect or retain a live subscription (13.5014ms)
+✔ fallback runs only on visible pages and cleans up (3.6923ms)
+✔ measurements remain optional and paired blood pressure is checked (52.7649ms)
+✔ history applies combined filters and inclusive dates to the correct hospital (0.6707ms)
+✔ withdrawal takes precedence over expiry and past grants no longer show as active (0.6467ms)
+✔ binary downloads use bearer authorization without requesting only JSON (69.3434ms)
+✔ no prescription is the default and review excludes private notes (1.3634ms)
+✔ incomplete rows can be drafted but cannot pass review (0.9836ms)
+✔ versions sort by issue time with inclusive India date and provider filters (4.8234ms)
+✔ age uses the local calendar and changes on the birthday (3.5143ms)
+✔ completion identifies missing information without requiring optional health disclosures (1.7185ms)
+✔ edit omits immutable identifiers and leaves the photo alone until explicitly changed (0.6428ms)
+✔ past queue messages cannot send a patient to an obsolete arrival time (2.0004ms)
+✔ countdown follows server time and revised estimates and cannot run after a pause or call (0.514ms)
+✔ stages and guidance follow the visit state without inferring a position from tokens (0.4116ms)
+✔ travel distinguishes missing, zero and invalid input (0.5606ms)
+✔ queue alerts handle typed and legacy notices (0.3756ms)
+✔ live label requires a new successful snapshot after reconnect (0.2172ms)
+✔ future cards use authorized plans by visit even with repeated daily token labels (0.4069ms)
+✔ a new live snapshot supersedes the schedule for the same appointment (0.1927ms)
+✔ midnight refresh uses the clinic offset independent of the device clock (0.3502ms)
+✔ hospital policy keeps unset, zero, and explicit disablement distinct (39.704ms)
+✔ queue settings allow unset thresholds, remove duplicates and reject invalid lists (0.5006ms)
+✔ paused, skipped and unavailable states never imply an immediate consultation (0.2275ms)
+✔ queue card preserves clinic wall time and accessible state labels (0.268ms)
+✔ a virtual token or an unavailable clinic cannot enable Call Next (0.3565ms)
+✔ reception sign-in returns to the correct portal (1.9347ms)
+✔ only checked-in tokens can be called, including after a prior departure (0.6638ms)
+✔ family member and walk-in identity excludes account details (37.9363ms)
+✔ existing family choice only submits a known profile and its Health ID (0.5865ms)
+✔ new family registration requires manual review of potential duplicates (0.681ms)
+✔ supported family relationships and preselected booking target work cleanly (0.3334ms)
+✔ password controls count Unicode characters and UTF-8 bytes without truncation (4.3144ms)
+✔ password controls reject malformed Unicode and null bytes and allow exactly 72 bytes (0.7768ms)
+✔ one-time links strip fragment and query and reject malformed values (0.8996ms)
+✔ reset workflow extracts fragment token cleanly and handles 204 success and 400 invalid/expired responses (44.5317ms)
+✔ development registration and reset allow eight characters and reject weak choices (0.6091ms)
+✔ email ownership is independent of administrative verification (1.1903ms)
+✔ pending session must stay on verification screen (0.3015ms)
+ℹ tests 72
+ℹ suites 0
+ℹ pass 72
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 698.0028
+FastAPI | python -m unittest discover -v
+Ran 5 tests in 1.135s
+OK
+npm run lint | oxlint exit 0
+npm run build | exit 0
+✓ 2274 modules transformed.
+dist/assets/index-DoKiR_Hj.js                   500.51 kB │ gzip: 146.05 kB
+(!) Some chunks are larger than 500 kB after minification. Consider:
+✓ built in 1.46s
+
+reception | exit 0
+PASS staff isolation, BCrypt, temporary change, mock reset, old JWT rejected
+PASS self and family identities, independent travel, unrelated travel update denied
+PASS concurrent slot protection, online/family verification, duplicate arrival blocked
+PASS verified arrivals stay active after a late cancellation attempt for self or family
+PASS new and existing walk-ins, hospital privacy, concurrent token allocation and Call Next
+PASS consultation, STOMP reception notification, departure and family chart separation
+PASS family reuse, duplicate review, consent, PDF restrictions and audit, mixed queue, reschedule and cancellation
+PASS manual and configured late/no-show policy, suspension, reactivation and expiry
+
+doctor-checkup-first | exit 0
+PASS unsaved edit guard, draft save, clean reload and authorized draft recovery
+PASS Doctor Checkup-First live WebSocket E2E + responsive captures
+
+family-booking | exit 0
+PASS Existing Health ID multi-factor link + approval, cross-account same-patient double-booking protection, and default medical privacy
+PASS Full Day 26 Family Booking, Independent Arrival, Checkup Privacy, Prescription/No-Rx, Consent & Unlink E2E!
+
+day27-health-records-followup | exit 0
+PASS Complete Day 27 Unified My Health Records, Follow-ups, Reminders, Reception & Doctor E2E!
+
+day28-lab | exit 0
+PASS staff creation, first login, suspension, token revocation, reactivation, lab activation, catalog and tenant checks
+PASS released lab notice reaches the open patient dashboard once and stays private
+PASS consultation, patient identity, transitions, attachments, review, verification, release, partial readiness and access checks
+PASS delay, revised estimate, readiness, optional test, revision, Lab Reports download and responsive screens
+PASS family permissions, required cancellation, changed requirements, simultaneous release, family booking and revocation
+PASS urgent flag, communication, acknowledgement, clinician-directed earlier review with pending tests
+PASS walk-in testing, verification and release without creating a login or follow-up
+PASS Day 28 booking, queue, authorized report review, follow-up completion and prior records
+
+reception-browser | exit 0
+PASS Chrome socket recovery and dashboard subscription
+PASS Chrome admin reset, one-time display, forced change, mobile walk-in, assignment, completion, PDF, print and departure
+PASS tablet possible duplicate, verified choice and walk-in reuse
+PASS desktop online verification and mobile family booking and reuse
+
+day281-queue | exit 0
+PASS synthetic patient registration, Health ID, mock verification fixture, login and hospital/doctor discovery
+PASS ten same-slot attempts including repeated submissions, one booking and one token, invalid and expired slots rejected
+PASS five warm races, one booking each, no reuse of previously cancelled tokens
+PASS retired queue entries cannot be reprioritized
+PASS virtual tokens, patient privacy, concurrent bookings, future isolation, move and cancellation
+PASS session restore after temporary 503 during reload without rebooking
+PASS future plans, separate doctors, no fabricated positions, authorized travel persistence and reload
+PASS cancellation dismissed, REST 503 retains stale token and suppresses countdown, visibility recovery
+PASS ticking estimate, lost connection, stale warning, REST-synced change, single recovered subscription
+PASS admin policy change recalculates arrival in the open patient tab
+PASS two independent patient sessions received the same call while reception and doctor were online
+PASS automatic doctor assignment, patient live sync, refresh, reconnect, pause/resume, approaching and deduplication
+PASS authorized priority reorders the queue and the open patient estimate, patient priority change denied
+PASS live check-in and call, stopped countdown and unique check-in, call and completion alerts
+PASS A → B → D → E → C → Walkin, skip/restore, late reinsertion, six unique tokens, six completed sessions
+PASS booking blocked during full and partial leave, unaffected future visit preserved
+PASS time thresholds, delay, arrival, no-show cutoff and staff audit, emergency leave and withdrawal
+PASS simulated clinic midnight automatically switches the same token to live while later visits stay scheduled
+PASS confirmed cancellation removes tracking and emits one notice
+PASS logout clears patient tracking and closes socket
+METRIC {"name":"slot-race","n":10,"avg":262.15,"p95":451.93,"max":451.93,"atLeast300":4,"codes":{"201":1,"409":9}}
+METRIC {"name":"hospital-search","n":70,"avg":40.48,"p95":91.88,"max":130.85,"atLeast300":0,"codes":{"200":70}}
+METRIC {"name":"patient-snapshot","n":70,"avg":56.42,"p95":137.17,"max":157.8,"atLeast300":0,"codes":{"200":70}}
+METRIC {"name":"warm-slot-race","n":50,"avg":109.21,"p95":178.68,"max":186.17,"atLeast300":0,"codes":{"201":5,"409":45}}
+METRIC {"name":"check-in","n":5,"avg":59.11,"p95":100.9,"max":100.9,"atLeast300":0,"codes":{"200":5}}
+METRIC {"name":"clinical-completion","n":6,"avg":45.25,"p95":87.18,"max":87.18,"atLeast300":0,"codes":{"200":6}}
+
+doctor-applications | exit 0
+QA_ONBOARDING_ONLY=1 (legacy clinical tail excluded)
+Verified login, direct URL and API restrictions, owner-only draft, resume and submission passed
+Invitation, privacy, corrections, approval, isolation, discovery passed
+Calendar, emergency leave, booking, suspension, retention, rescheduling and concurrency passed
+Multiple hospitals, conflicting schedules, duplicate credentials, self-registration, rejection and booking passed
+
+hospital-applications | exit 0
+Registration and uploads passed
+Verification, privacy, pending exclusion passed
+Duplicate, invalid, draft, rejection, correction, approval, activation passed
+Search, doctor profile, booking, suspension, preservation, reactivation, notifications and audits passed
+
+login-navigation | exit 0
+Both registration pages reached at width 320
+Both registration pages reached at width 390
+Both registration pages reached at width 820
+Both registration pages reached at width 1024
+Both registration pages reached at width 1280
+Both registration pages reached at width 1440
+Keyboard, dismissal, patient registration, reset link and password toggle passed
+Email and mobile form routing passed for /login
+Email and mobile form routing passed for /dashboard/patient
+Email and mobile form routing passed for /doctor/onboarding
+Email and mobile form routing passed for /dashboard/hospital
+Email and mobile form routing passed for /dashboard/admin
+Email and mobile form routing passed for /dashboard/doctor
+Email and mobile form routing passed for /verification-pending
+
+Isolated synthetic recovery rehearsal
+PASS synthetic PostgreSQL custom archive and restore into separate new empty target
+dump_ms 1131 restore_ms 2966
+Matching table counts and order-independent row checksums across 49 tables, 109 validated foreign keys
+Original database read-only aggregates | one historical unarrived visit predates token backfill scope
+foreign keys not validated|0
+duplicate health ID groups|0
+duplicate daily tokens|0
+token history without visit|0
+confirmed online missing token|1
+active slot collisions|0
+appointment without patient|0
+multiple current patients per doctor|0
+invalid indexes|0
+See REPORT.md for reruns, scope and exclusions.

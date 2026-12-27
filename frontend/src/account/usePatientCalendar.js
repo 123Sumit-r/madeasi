@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { apiRequest } from '../services/apiClient'
 import { shift, todayIST } from './doctor'
-import { dashboard, directory, calendarTopic, onRefresh } from '../services/live'
+import { clinicRefreshDelay } from './queue'
+import { dashboard, directory, calendarTopic, onRefresh, connectionSnapshot } from '../services/live'
 
 export function usePatientCalendar(hospital, doctor, date) {
   const path = hospital && '/v1/doctors/hospital/' + hospital + '/calendar' +
@@ -22,30 +23,44 @@ export function useAutoRefresh(path, patientId, destination = directory) {
     if (!path) return
     let seq = 0
     let cutoff
+    let request
     const load = async () => {
       const current = ++seq
+      request?.abort()
+      request = new AbortController()
+      const requestController=request
+      const timeout=setTimeout(()=>requestController.abort(),15000)
+      const connection = connectionSnapshot()
       clearTimeout(cutoff)
       try {
-        const value = await apiRequest(path)
+        const value = await apiRequest(path,{signal:requestController.signal})
         if (current !== seq) return
-        setResult({ path, version, patientId, value })
+        if (!value || typeof value !== 'object') throw Error('No update received. Retrying…')
+        setResult({ path, version, patientId, value, receivedAt:performance.now(), connection })
         // Slot cutoffs and the IST date boundary need no database write.
-        const midnight = Date.parse(shift(todayIST(), 1) + 'T00:00:00+05:30')
+        const now = Date.now()
+        const dayDelay = clinicRefreshDelay(value) ??
+          (Date.parse(shift(todayIST(), 1) + 'T00:00:00+05:30') - now + 250)
         const times = [value.next, ...(value.content || []).map(card => card.next)]
-          .filter(Boolean).map(t => Date.parse(t + '+05:30')).filter(t => t > Date.now())
-        cutoff = setTimeout(load, Math.min(midnight, ...times) - Date.now() + 250)
+          .filter(Boolean).map(t => Date.parse(t + '+05:30') - now).filter(t => t > 0)
+        cutoff = setTimeout(load, Math.min(dayDelay, ...times.map(t => t + 250)))
       } catch (err) {
-        if (current === seq) cutoff = setTimeout(load, 20000)
+        // A disconnected client already polls. Avoid a second retry on the same tick.
+        if (current === seq && connectionSnapshot().phase==='connected') cutoff = setTimeout(load, 20000)
         if (current === seq) setResult(prev => ({
-          path, version, patientId, error: err.message,
-          value: patientId && prev?.patientId === patientId && prev.path === path ? prev.value : undefined,
+          ...(patientId && prev?.patientId === patientId && prev.path === path &&
+            ![401,403].includes(err.status) ? prev : {}),
+          path, version, patientId, error: err.name==='AbortError'?'Update timed out. Retrying…':err.message,
         }))
+      } finally {
+        clearTimeout(timeout)
       }
     }
     const initial = setTimeout(load, 0)
     const stop = onRefresh(destination, load)
     return () => {
       seq++
+      request?.abort()
       clearTimeout(initial)
       clearTimeout(cutoff)
       stop()

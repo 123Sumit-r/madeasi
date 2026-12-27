@@ -313,6 +313,12 @@ async function run() {
     await api(patToken,route,undefined,403)
     await release(a,report)
     await act(verify,a.id,'RELEASE',{reportId:report},400)
+    const releases=async token=>(await api(token,'/patients/me/emergency-updates')).notices
+      .filter(n=>n.appointmentId===appointment && n.notificationType==='LAB_RELEASED')
+    assert.equal((await releases(patToken)).length,1)
+    assert.equal((await releases(relToken)).length,0)
+    await patPage.getByText('Verified report available',{exact:true}).first().waitFor()
+    console.log('PASS released lab notice reaches the open patient dashboard once and stays private')
     assert.equal((await records())[0].reports.length,1)
     assert.equal(follow(),'WAITING_FOR_REPORT')
     const files=(await api(patToken,route)).files
@@ -411,6 +417,8 @@ async function run() {
     await patPage.getByRole('button', { name: 'Confirm Appointment' }).click()
     const fuBooked = await (await fuBookResp).json()
     assert.equal(fuBooked.followUpId, fuId)
+    assert.match(fuBooked.queueToken,/^T-\d+$/)
+    assert.equal(fuBooked.checkedInAt,null)
     assert.equal(fuBooked.visitType, 'FOLLOW_UP')
     assert.equal(sql(`select status from follow_up_recommendations where id=${fuId}`), 'BOOKED')
 
@@ -510,6 +518,13 @@ async function run() {
     assert.equal(await patPage.locator('select[name=member]').inputValue(),String(rid))
     const booked=await api(patToken,'/appointments/family',{...familyBooking,slot:slots1[2],type:'FOLLOW_UP',followUpId:familyFollow.id})
     assert.equal(sql('select patient_id from appointments where id='+booked.id),String(rid))
+    for(const account of [relToken,patToken]) {
+      const queue=await api(account,'/patients/me/emergency-updates')
+      assert.equal(queue.positions.find(v=>v.appointment===booked.id)?.state,'VIRTUAL_WAITING')
+      const token=queue.upcoming.find(a=>a.id===booked.id).queueToken
+      assert.match(token,/^T-\d+$/)
+      assert.ok(queue.notices.some(n=>n.messageBody?.includes(token)))
+    }
     assert.equal((await familyStatus(scan)).status,'BOOKED')
     await api(relToken,'/family-members/'+famLink.linkId+'/medical-access?grant=false',undefined,204,'PATCH')
     await api(patToken,familyPath,undefined,403)
