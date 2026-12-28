@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { clinicTime, thresholds, queueLabel, waitLabel, readSettings, queueForVisit, clinicRefreshDelay } from '../src/account/queue.js'
 import { canCallNext } from '../src/account/reception.js'
-import { noticeText } from '../src/account/queue.js'
+import { noticeText, queueAdvice, patientsAhead, servingMessage, waitRange, positionLifetime } from '../src/account/queue.js'
 
 test('past queue messages cannot send a patient to an obsolete arrival time',()=>{
   for(const notificationType of ['QUEUE_UPDATE','QUEUE_ARRIVAL','QUEUE_CALLED','QUEUE_APPROACHING','QUEUE_SKIPPED']){
@@ -15,13 +15,15 @@ test('past queue messages cannot send a patient to an obsolete arrival time',()=
 import { instruction, stageIndex, remainingSeconds, durationLabel, parseTravel, noticeKind, connectionLabel } from '../src/account/queue.js'
 
 test('countdown follows server time and revised estimates and cannot run after a pause or call',()=>{
-  const v={state:'VIRTUAL_WAITING',updated:'2026-12-27T08:00:00+05:30',estimateInstant:'2026-12-27T05:30:00Z'}
+  const v={state:'VIRTUAL_WAITING',waitMin:180,waitMax:195,updated:'2026-12-27T08:00:00+05:30',estimateInstant:'2026-12-27T05:30:00Z'}
   assert.equal(durationLabel(remainingSeconds(v,1000)),'02 : 59 : 59')
   assert.equal(remainingSeconds({...v,estimateInstant:'2026-12-27T05:45:00Z'},0),11700)
   assert.equal(remainingSeconds(v,12e6),0)
   for(const state of ['SCHEDULED','SKIPPED','CANCELLED','IN_CONSULTATION','COMPLETED','CALLED'])
     assert.equal(remainingSeconds({...v,state},0),null)
   assert.equal(remainingSeconds({...v,availability:'Queue paused'},0),null)
+  assert.equal(remainingSeconds({...v,consultationsStarted:false},0),null)
+  assert.equal(remainingSeconds({...v,waitMax:null},0),null)
   assert.equal(remainingSeconds({...v,estimateInstant:null},0),null)
 })
 
@@ -30,8 +32,11 @@ test('stages and guidance follow the visit state without inferring a position fr
     assert.equal(stageIndex(state),i)
   assert.equal(stageIndex('CANCELLED'),-1)
   assert.doesNotMatch(instruction({state:'VIRTUAL_WAITING'}),/notify/)
-  for(const [guidance,pattern] of Object.entries({PREPARE:/prepare/,ARRIVAL:/reach/,RECEPTION:/verification/,SKIPPED:/skipped/,CALLED:/room/,WAITING:/checked in/,COMPLETED:/Health Records/}))
-    assert.match(instruction({guidance}),pattern)
+  for(const [state,pattern] of Object.entries({VIRTUAL_WAITING:/verify your appointment and check in/,SKIPPED:/skipped/,CALLED:/room/,WAITING:/arrival has been confirmed/,IN_CONSULTATION:/currently in progress/,COMPLETED:/has been completed/}))
+    assert.match(instruction({state,guidance:'ARRIVAL'}),pattern)
+  const view={state:'VIRTUAL_WAITING',serving:'T-006'}
+  assert.match(queueAdvice({...view,guidance:'PREPARE'}),/may be approaching/)
+  assert.match(queueAdvice({...view,guidance:'ARRIVAL'}),/recommended arrival/)
 })
 
 test('travel distinguishes missing, zero and invalid input',()=>{
@@ -64,7 +69,7 @@ test('future cards use authorized plans by visit even with repeated daily token 
   assert.equal(queueLabel(planned.state),'Scheduled')
   assert.equal(planned.travel,0)
   assert.equal(planned.arrival,'Not Checked In')
-  assert.equal(waitLabel(planned),'Available on appointment day')
+  assert.equal(waitLabel(planned),'Waiting for queue information')
   for(const name of ['serving','ahead','waitMin','estimated','arriveBy','leaveBy']) assert.equal(planned[name],undefined)
   assert.equal(queueForVisit(snapshot,{...visit,id:9}).travel,34)
   assert.equal(queueForVisit(snapshot,{...visit,id:10}),null)
@@ -78,7 +83,7 @@ test('a new live snapshot supersedes the schedule for the same appointment',()=>
   assert.equal(queueForVisit({scheduled},visit).state,'SCHEDULED')
   const live={appointment:10,state:'VIRTUAL_WAITING',travel:23,ahead:0,waitMin:5,waitMax:8}
   assert.equal(queueForVisit({scheduled,positions:[live]},visit),live)
-  assert.equal(waitLabel(live),'5–8 min')
+  assert.equal(waitLabel(live),'Your turn is expected in approximately 5–8 minutes.')
 })
 
 test('midnight refresh uses the clinic offset independent of the device clock',()=>{
@@ -110,11 +115,46 @@ test('queue settings allow unset thresholds, remove duplicates and reject invali
   assert.deepEqual(thresholds('2, 5, 10, 2'),[10,5,2])
   for(const value of ['-5','a','1,,2','2.5','1,2,3,4,5,6,7']) assert.throws(()=>thresholds(value))
 })
-test('paused, skipped and unavailable states never imply an immediate consultation',()=>{
-  assert.equal(waitLabel({availability:'Queue paused',waitMin:0,waitMax:1}),'Paused')
-  assert.equal(waitLabel({state:'SKIPPED'}),'Check with reception')
-  assert.equal(waitLabel({waitMin:null}),'Unavailable')
-  assert.equal(waitLabel({waitMin:0,waitMax:6}),'0–6 min')
+test('first visit, before hours, active token, gap and clinic close are distinct',()=>{
+  const view={state:'VIRTUAL_WAITING',consultationsStarted:false,availability:'Open',waitMin:2,waitMax:17}
+  assert.match(servingMessage(view),/hasn't started/)
+  assert.match(queueAdvice(view),/Keep this page open/)
+  assert.match(waitLabel(view),/once consultations begin/)
+  assert.match(servingMessage({...view,availability:'Before clinic hours'}),/will start soon/)
+  assert.equal(servingMessage({...view,serving:'T-012'}),'Doctor is attending token')
+  assert.match(servingMessage({...view,consultationsStarted:true}),/between consultations/)
+  assert.match(servingMessage({...view,consultationsStarted:true,availability:'Clinic closed'}),/consultations are completed/)
+  assert.doesNotMatch(servingMessage({availability:'Open'}),/hasn't started/)
+})
+test('positions expire individually based on server age and invalid times are never fresh',()=>{
+  const now='2026-12-28T09:00:00+05:30'
+  assert.equal(positionLifetime(now,now),90000)
+  assert.equal(positionLifetime(now,'2026-12-28T08:59:00+05:30'),30000)
+  assert.equal(positionLifetime(now,'2026-12-28T08:58:30+05:30'),0)
+  assert.equal(positionLifetime(now,undefined),0)
+})
+test('paused, closed and unavailable queues never promise a time or display an active token',()=>{
+  for(const availability of ['Queue paused','Doctor on break','Doctor unavailable','Clinic closed']){
+    const view={state:'WAITING',availability,serving:availability==='Clinic closed'?null:'T-006',waitMin:2,waitMax:17}
+    assert.equal(waitLabel(view),'Your waiting time is not available yet.')
+    assert.doesNotMatch(servingMessage(view),/T-006/)
+  }
+})
+test('ahead only reflects backend counts, including a real zero without inventing a wait',()=>{
+  for(const count of [undefined,null,-1,1.5,'0']) assert.equal(patientsAhead(count),null)
+  assert.equal(patientsAhead(0),'No patients are currently ahead of you. Please wait for your consultation call.')
+  assert.equal(patientsAhead(4),'Patients waiting before you: 4')
+  assert.equal(waitLabel({state:'WAITING',ahead:0}),'Your waiting time is not available yet.')
+})
+test('real ranges, updating and expired forecasts use different wording',()=>{
+  const view={state:'WAITING',serving:'T-001',waitMin:0,waitMax:15}
+  assert.equal(waitLabel(view),'Your turn is expected in approximately 0–15 minutes.')
+  assert.equal(waitRange({...view,waitMin:2,waitMax:17}),'2–17 minutes')
+  for(const pair of [[0,0],[null,5],[-1,7],[2,1],[1,null]]) {
+    assert.equal(waitRange({...view,waitMin:pair[0],waitMax:pair[1]}),null)
+  }
+  assert.match(waitLabel(view,true),/updating your estimated waiting time/)
+  assert.match(waitLabel({...view,waitMin:null,estimateInstant:'2026-12-27T05:30:00Z'}),/calculating/)
 })
 test('queue card preserves clinic wall time and accessible state labels',()=>{
   assert.equal(clinicTime('2026-12-10T09:03:17.526'),'09:03')

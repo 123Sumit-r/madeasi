@@ -43,7 +43,8 @@ public class QueueBoard {
                        Integer waitMin,Integer waitMax,LocalDateTime estimated,LocalDateTime arriveBy,
                        LocalDateTime leaveBy,Integer travel,boolean eligible,boolean expectedSoon,
                        boolean approaching,boolean delayed,String availability,OffsetDateTime updated,
-                       Instant estimateInstant,LocalDateTime reportBy,String guidance,boolean approachAlerts) {}
+                       Instant estimateInstant,LocalDateTime reportBy,String guidance,boolean approachAlerts,
+                       boolean consultationsStarted) {}
     record Session(List<Row> rows,Map<Long,View> views,QueueSettings policy) {}
 
     // Call Next and the forecast read this same ordered list under the calendar lock for writes.
@@ -116,6 +117,9 @@ public class QueueBoard {
         var now=stamp.toLocalDateTime();
         boolean today=now.toLocalDate().equals(day);
         var current=rows.stream().filter(Row::serving).findFirst().orElse(null);
+        // A missing serving token can mean a gap between visits. Expose no other visit details.
+        boolean consultationsStarted=current!=null || rows.stream().anyMatch(row ->
+                row.started()!=null || row.state().equals("COMPLETED"));
         var cursor=paused || hours==null || !today ? null : now;
         String availability=!today?"Scheduled":paused?"Queue paused":hours==null?"Doctor unavailable":
                 now.toLocalTime().isBefore(hours.start())?"Before clinic hours":
@@ -162,7 +166,7 @@ public class QueueBoard {
             result.put(row.id,new View(row.id,row.state(),row.arrived?"Checked in":"Not checked in",
                     current==null || !today?null:current.token,ahead,wait,wait==null?null:wait+Math.max(1,minutes/2),
                     estimate,arrival,depart,row.travel,eligible,soon,near,late,availability,stamp,
-                    estimate==null?null:estimate.atZone(ZONE).toInstant(),reportBy,guidance,alerts));
+                    estimate==null?null:estimate.atZone(ZONE).toInstant(),reportBy,guidance,alerts,consultationsStarted));
             if(counts) {
                 expected++;
                 if(row.active()) {

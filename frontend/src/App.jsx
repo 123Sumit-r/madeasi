@@ -11,7 +11,7 @@ const LabDashboard=lazy(()=>import('./account/LabDashboard'))
 const Reception=lazy(()=>import('./pages/dashboards/Reception'))
 const PatientDashboard=lazy(()=>import('./pages/dashboards/PatientDashboard'))
 import Discovery, { HospitalDetails } from './pages/Discovery'
-import DoctorVisit from './pages/DoctorVisit'
+const DoctorVisit=lazy(()=>import('./pages/DoctorVisit'))
 const DoctorDashboard=lazy(()=>import('./pages/dashboards/DoctorDashboard'))
 const HospitalAdminDashboard=lazy(()=>import('./pages/dashboards/HospitalAdminDashboard'))
 import { DoctorAccess, DoctorOnboarding, DoctorRegistration } from './account/DoctorApplications'

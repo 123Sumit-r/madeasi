@@ -3,27 +3,90 @@ export const clinicTime = value => value?.slice(11,16) || '—'
 
 // Only the server determines a visit's state. These labels describe its next step.
 const directions = {
-  SCHEDULED: 'Your appointment is confirmed. Live tracking will become available on your appointment day.',
-  VIRTUAL_WAITING: 'You can continue waiting at home. We will notify you when your consultation is approaching.',
-  PREPARE: 'Your consultation is approaching. Please prepare to leave for the hospital.',
+  SCHEDULED: 'Your appointment is confirmed. Check this page on your appointment day for live updates.',
+  VIRTUAL_WAITING: 'Your queue is active. Keep checking your estimated waiting time.',
+  PREPARE: 'Your turn may be approaching. Please remain available and follow hospital instructions.',
   ARRIVAL: 'Please reach the hospital by your recommended arrival time.',
-  RECEPTION: 'Please visit the reception desk for appointment verification and check-in.',
-  WAITING: 'You have successfully checked in. Please wait for your turn.',
+  RECEPTION: 'Please visit the reception desk to verify your appointment and check in.',
+  WAITING: 'Your arrival has been confirmed. You are now in the hospital queue.',
   CALLED: 'Your turn has arrived. Please proceed to the consultation room.',
-  IN_CONSULTATION: 'Your consultation is in progress.',
+  IN_CONSULTATION: 'Your consultation is currently in progress.',
   SKIPPED: 'Your turn has been temporarily skipped. Please contact reception.',
-  COMPLETED: 'Your consultation has been completed. Your available health records can be accessed from My Health Records.',
-  UNAVAILABLE: 'Timing is unavailable. Check with reception before travelling.',
+  COMPLETED: 'Your consultation has been completed.',
+  UNAVAILABLE: 'Check with reception before travelling.',
   EMERGENCY_LEAVE: 'Your doctor is unavailable. Review your appointment before travelling.',
 }
 
+export function consultationPhase(view) {
+  if (view.state==='SCHEDULED') return 'scheduled'
+  switch (view.availability) {
+    case 'Queue paused':
+    case 'Doctor on break': return 'paused'
+    case 'Doctor unavailable': return 'unavailable'
+    case 'Before clinic hours': return 'before'
+    case 'Clinic closed': if (!view.serving) return 'closed'
+  }
+  if (view.serving || view.consultationsStarted) return 'active'
+  // Older responses cannot distinguish a first call from a gap between patients.
+  return view.consultationsStarted===false ? 'first' : 'unknown'
+}
+
+export function servingMessage(view) {
+  switch (consultationPhase(view)) {
+    case 'scheduled': return 'Your queue will open on your appointment day.'
+    case 'before': return 'Your consultation queue will start soon.'
+    case 'first': return "Doctor hasn't started consultations yet."
+    case 'paused': return 'Consultations are temporarily paused. Your estimated waiting time may change.'
+    case 'closed': return view.consultationsStarted ? "Today's consultations are completed." : 'The clinic is closed.'
+    case 'unavailable': return 'The doctor is currently unavailable.'
+    case 'active': return view.serving ? 'Doctor is attending token' : 'The doctor is between consultations.'
+    default: return 'Waiting for queue information'
+  }
+}
+
 export function instruction(view) {
-  if (view.availability==='Queue paused' && ['WAITING','VIRTUAL_WAITING'].includes(view.state))
-    return 'The queue is paused. Check with reception about your reporting time.'
-  const key=view.guidance || view.state
-  if (key==='VIRTUAL_WAITING' && !view.approachAlerts)
-    return 'You can follow your queue from home. Check your appointment and hospital reporting time before travelling.'
-  return directions[key] || directions.UNAVAILABLE
+  if (view.state==='VIRTUAL_WAITING' && ['closed','unavailable'].includes(consultationPhase(view)))
+    return 'Please check with reception about your appointment.'
+  if (view.state==='VIRTUAL_WAITING') return view.arrival==='Checked in'
+    ? 'Please ask reception to confirm your check-in.' : directions.RECEPTION
+  return directions[view.state] || directions.UNAVAILABLE
+}
+
+export function queueAdvice(view) {
+  const phase=consultationPhase(view)
+  if (phase==='first') return "Your appointment is confirmed. We'll notify you when the doctor starts seeing patients. Keep this page open for updates."
+  if (phase==='closed' || phase==='unavailable') return view.state==='WAITING' ? 'Please check with reception about your appointment.' : null
+  if (phase!=='active' || view.guidance==='RECEPTION') return null
+  if (view.state==='VIRTUAL_WAITING' && view.guidance==='ARRIVAL') return directions.ARRIVAL
+  if (view.guidance==='PREPARE' || view.approaching) return directions.PREPARE
+  if (view.guidance==='UNAVAILABLE' && view.state==='VIRTUAL_WAITING') return directions.UNAVAILABLE
+  return waitRange(view) ? directions.VIRTUAL_WAITING : null
+}
+
+export function patientsAhead(ahead) {
+  if (!Number.isInteger(ahead) || ahead<0) return null
+  return ahead===0 ? 'No patients are currently ahead of you. Please wait for your consultation call.'
+    : 'Patients waiting before you: '+ahead
+}
+
+export function waitRange(view) {
+  const {waitMin,waitMax}=view
+  if (!['WAITING','VIRTUAL_WAITING'].includes(view.state) ||
+      !['active','unknown'].includes(consultationPhase(view)) ||
+      !Number.isInteger(waitMin) || !Number.isInteger(waitMax) ||
+      waitMin<0 || waitMax<waitMin || waitMax===0) return null
+  return waitMin+'–'+waitMax+' minutes'
+}
+
+export function waitLabel(view, expired=false) {
+  const phase=consultationPhase(view)
+  if (phase==='scheduled') return 'Waiting for queue information'
+  if (phase==='first' || phase==='before') return 'Your waiting time will be available once consultations begin.'
+  if (expired) return "We're updating your estimated waiting time."
+  const range=waitRange(view)
+  if (range) return 'Your turn is expected in approximately '+range+'.'
+  if (phase==='active' && view.estimateInstant) return "We're calculating your expected waiting time."
+  return 'Your waiting time is not available yet.'
 }
 
 export const stageIndex = state => ({
@@ -31,7 +94,7 @@ export const stageIndex = state => ({
 }[state] ?? -1)
 
 export function remainingSeconds(view, elapsed) {
-  if (!['WAITING','VIRTUAL_WAITING'].includes(view.state) || view.availability==='Queue paused') return null
+  if (!waitRange(view) || !view.estimateInstant) return null
   const ms=Date.parse(view.estimateInstant)-Date.parse(view.updated)-Math.max(0,elapsed)
   return Number.isFinite(ms) ? Math.max(0,Math.ceil(ms/1000)) : null
 }
@@ -46,6 +109,14 @@ export function connectionLabel(current, received, error) {
   if (current.phase==='connected') return current.revision===received?.revision?'Live Updates Connected':'Reconnecting'
   if (received && received.phase!=='connected') return 'Updating Through Fallback'
   return current.phase==='reconnecting'?'Reconnecting':'Connection Lost'
+}
+
+export const lostMessage="Live updates are temporarily unavailable. We're trying to reconnect. Please refresh if the issue continues."
+
+// The snapshot time and the individual position timestamps come from the clinic.
+export function positionLifetime(serverTime, updated) {
+  const lag=Date.parse(serverTime)-Date.parse(updated)
+  return Number.isFinite(lag) ? Math.max(0,90000-Math.max(0,lag)) : 0
 }
 
 export function parseTravel(value) {
@@ -103,13 +174,7 @@ export function queueForVisit(snapshot, visit) {
   }
 }
 
-export function waitLabel(view) {
-  if (view.state==='SCHEDULED') return 'Available on appointment day'
-  if (view.state==='SKIPPED') return 'Check with reception'
-  if (view.availability==='Queue paused') return 'Paused'
-  if (view.waitMin==null || view.waitMax==null) return 'Unavailable'
-  return view.waitMin+'–'+view.waitMax+' min'
-}
+// Reception uses these short operational labels. Patient cards use full instructions.
 export const queueLabel = state => ({
   SCHEDULED:'Scheduled',
   VIRTUAL_WAITING:'Virtual waiting', WAITING:'Waiting', SKIPPED:'Temporarily skipped',

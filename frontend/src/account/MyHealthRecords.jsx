@@ -721,7 +721,7 @@ export default function MyHealthRecords({ history, requestedTab = null }) {
     <section
       id="my-health-records"
       aria-label="My Health Records"
-      className={panel + ' mt-8 scroll-mt-24 space-y-5 wrap-anywhere text-slate-700'}
+      className={panel + ' mt-8 scroll-mt-28 space-y-5 wrap-anywhere text-slate-700'}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">

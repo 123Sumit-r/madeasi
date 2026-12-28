@@ -43,7 +43,9 @@ export function useAutoRefresh(path, patientId, destination = directory) {
           (Date.parse(shift(todayIST(), 1) + 'T00:00:00+05:30') - now + 250)
         const times = [value.next, ...(value.content || []).map(card => card.next)]
           .filter(Boolean).map(t => Date.parse(t + '+05:30') - now).filter(t => t > 0)
-        cutoff = setTimeout(load, Math.min(dayDelay, ...times.map(t => t + 250)))
+        // An idle socket does not guarantee a recent same-day estimate.
+        const refreshLive = value.positions?.length && connection.phase==='connected' ? 60000 : Infinity
+        cutoff = setTimeout(load, Math.min(dayDelay, refreshLive, ...times.map(t => t + 250)))
       } catch (err) {
         // A disconnected client already polls. Avoid a second retry on the same tick.
         if (current === seq && connectionSnapshot().phase==='connected') cutoff = setTimeout(load, 20000)

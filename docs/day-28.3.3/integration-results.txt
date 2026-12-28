@@ -1,0 +1,26 @@
+﻿PASS synthetic patient registration, Health ID, mock verification fixture, login and hospital/doctor discovery
+PASS ten same-slot attempts including repeated submissions, one booking and one token, invalid and expired slots rejected
+PASS five warm races, one booking each, no reuse of previously cancelled tokens
+PASS retired queue entries cannot be reprioritized
+PASS virtual tokens, patient privacy, concurrent bookings, future isolation, move and cancellation
+PASS session restore after temporary 503 during reload without rebooking
+PASS future plans, separate doctors, no fabricated positions, authorized travel persistence and reload
+PASS cancellation dismissed, REST 503 retains stale token and suppresses countdown, visibility recovery
+PASS no premature countdown, lost connection, stale warning, REST-synced change, single recovered subscription
+PASS admin policy change recalculates arrival in the open patient tab
+PASS two independent patient sessions received the same call while reception and doctor were online
+PASS automatic doctor assignment, patient live sync, refresh, reconnect, pause/resume, approaching and deduplication
+PASS authorized priority reorders the queue and the open patient estimate, patient priority change denied
+PASS live check-in and call, stopped countdown and unique check-in, call and completion alerts
+PASS A → B → D → E → C → Walkin, skip/restore, late reinsertion, six unique tokens, six completed sessions
+PASS booking blocked during full and partial leave, unaffected future visit preserved
+PASS time thresholds, delay, arrival, no-show cutoff and staff audit, emergency leave and withdrawal
+PASS simulated clinic midnight automatically switches the same token to live while later visits stay scheduled
+PASS confirmed cancellation removes tracking and emits one notice
+PASS logout clears patient tracking and closes socket
+METRIC {"name":"slot-race","n":10,"avg":196.24,"p95":268.31,"max":268.31,"atLeast300":0,"codes":{"201":1,"409":9}}
+METRIC {"name":"hospital-search","n":70,"avg":41.87,"p95":78.7,"max":97.52,"atLeast300":0,"codes":{"200":70}}
+METRIC {"name":"patient-snapshot","n":70,"avg":61.15,"p95":100.92,"max":138.62,"atLeast300":0,"codes":{"200":70}}
+METRIC {"name":"warm-slot-race","n":50,"avg":89.05,"p95":125.11,"max":154.45,"atLeast300":0,"codes":{"201":5,"409":45}}
+METRIC {"name":"check-in","n":5,"avg":97.37,"p95":135.36,"max":135.36,"atLeast300":0,"codes":{"200":5}}
+METRIC {"name":"clinical-completion","n":6,"avg":81.54,"p95":172.43,"max":172.43,"atLeast300":0,"codes":{"200":6}}

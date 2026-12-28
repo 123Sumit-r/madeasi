@@ -2,6 +2,9 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { observeLive, liveSnapshot } from '../services/live'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import {
+  Bell,
+  Radio,
+  WifiOff,
   Menu,
   X,
   ChevronDown,
@@ -100,7 +103,55 @@ function JoinMenu({ mobile = false, onSelect }) {
   )
 }
 
-function Navbar() {
+function PatientNav({ name, unread, live, openNotifications, signOut }) {
+  const [open,setOpen]=useState(false)
+  const menu=useRef(null)
+  const trigger=useRef(null)
+  useDismissMenu(menu,open,setOpen)
+  const control='inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl px-2 font-bold hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-teal-700'
+  const connected=live==='Live Updates Connected'
+  const StatusIcon=connected?Radio:WifiOff
+  return <header className="sticky top-0 z-50 border-b border-slate-200 bg-white text-sm text-[#123B70]">
+    <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-2 px-4 py-1 sm:px-6 md:gap-x-4 md:py-2 lg:px-8">
+      <Link to="/" className="mr-auto inline-flex min-h-11 items-center gap-2 text-lg font-extrabold tracking-tight md:mr-3">
+        <img src="/favicon.svg" alt="" className="size-9 rounded-xl"/>MADEASI
+      </Link>
+      <div className="order-last w-full border-t border-slate-100 md:hidden"/>
+      <nav aria-label="Main" className="order-last flex items-center gap-1 max-sm:text-xs md:order-none md:mr-auto">
+        <Link to="/" className={control}>Home</Link>
+        <NavLink to="/dashboard/patient" className={control+' text-teal-800'}>Patient Portal</NavLink>
+      </nav>
+      <span role="status" className={'order-last ml-auto flex max-w-28 items-center gap-1 text-xs font-bold md:order-none md:ml-0 md:max-w-none '+(connected?'text-teal-800':'text-amber-900')}>
+        <StatusIcon aria-hidden="true" size={16}/>{live}
+      </span>
+      <a href="#my-alerts" onClick={openNotifications} className={control+' relative'}
+        aria-label={'Notifications, '+unread+' unread'}>
+        <Bell aria-hidden="true" size={22}/>
+        {unread>0 && <span className="absolute right-0 top-0 min-w-5 rounded-full bg-teal-700 px-1 text-center text-xs leading-5 text-white">
+          {unread>99?'99+':unread}
+        </span>}
+      </a>
+      <div className="relative" ref={menu} onKeyDown={event=>{
+        if (event.key==='Escape' && open) {
+          setOpen(false)
+          trigger.current.focus()
+        }
+      }}>
+        <button type="button" aria-expanded={open} aria-controls="patient-profile-options" aria-label="Profile"
+          className={control+' bg-teal-50'} ref={trigger} onClick={()=>setOpen(!open)}>
+          <UserIcon size={19}/><span className="hidden sm:inline">Profile</span><ChevronDown size={15}/>
+        </button>
+        <div id="patient-profile-options" hidden={!open} className="absolute top-full right-0 mt-2 w-60 max-w-[90vw] rounded-2xl border border-slate-200 bg-white p-2 shadow-lg">
+          <p className="mb-1 border-b border-slate-200 px-2 py-3 font-bold wrap-anywhere">{name}</p>
+          <Link className={control+' w-full justify-start'} to="/profile"><UserIcon size={17}/>Manage Profile</Link>
+          <button className={control+' w-full justify-start text-red-800'} onClick={signOut}><LogOut size={17}/>Sign Out</button>
+        </div>
+      </div>
+    </div>
+  </header>
+}
+
+function Navbar({ patientDashboard }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const header = useRef(null)
   const mobileToggle = useRef(null)
@@ -123,6 +174,8 @@ function Navbar() {
     logout()
     navigate('/login')
   }
+
+  if (patientDashboard && user?.role==='PATIENT') return <PatientNav {...patientDashboard} signOut={handleLogout}/>
 
   const dashboardPath = isAuthenticated ? getDashboardPathForRole(user?.role) : '/dashboard'
 

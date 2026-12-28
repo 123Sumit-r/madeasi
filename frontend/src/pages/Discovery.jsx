@@ -157,6 +157,11 @@ export default function Discovery() {
       </div>
       <Filters key={location.key} state={state} options={options}
         apply={fields => change({...state, filters:fields, page:0})} clear={clear}/>
+      {!doctors && !!filters.q!==!!filters.location && (filters.q || filters.location).length<=150 &&
+        <button className="min-h-11 max-w-full wrap-anywhere text-sm font-bold text-teal-800 hover:underline" onClick={()=>{
+          const {q,location,...rest}=filters
+          change({...state,filters:{...rest,...(q?{location:q}:{q:location})},page:0})
+        }}>Search “{filters.q || filters.location}” as a {filters.q?'location':'hospital name'} instead</button>}
       {options === null && <p role="alert" className="mt-3 text-red-800">Filters unavailable. <button className="underline" onClick={()=>setRetry(retry+1)}>Retry</button></p>}
       <section aria-label="Search results" className="mt-6 min-w-0 space-y-4">
         <p role="status" className="font-bold">{error ? 'Search failed' : results ?

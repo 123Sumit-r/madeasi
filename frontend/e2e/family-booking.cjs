@@ -259,11 +259,51 @@ async function run() {
     await sonPage.getByText('Arrival Instructions:').waitFor()
     await shot(sonPage, 'appointment-confirmation-desktop')
 
+    // Keep synthetic appointment details out of the system clipboard.
+    const copy = sonPage.getByRole('button', { name: 'Copy Arrival Instructions' })
+    await sonPage.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+      configurable: true, value: { writeText: async () => { throw new Error('Permission denied') } },
+    }))
+    await copy.click()
+    await sonPage.getByText(/Could not copy/).waitFor()
+    await sonPage.evaluate(() => {
+      navigator.clipboard.writeText = async text => { window.copied = text }
+    })
+    await copy.click()
+    await sonPage.getByText('Arrival instructions copied.').waitFor()
+    const instructions = await sonPage.evaluate(() => window.copied)
+    assert.ok(instructions.includes('Appointment #' + motherApptId))
+    assert.match(instructions, /Synthetic Mother.*registered mobile number/)
+    await sonPage.evaluate(() => { delete navigator.clipboard; delete window.copied })
+    console.log('PASS clipboard denial and successful family arrival instructions')
+
     // Also test mobile & tablet responsiveness on Patient Dashboard with My Family Members
     await sonPage.setViewportSize({ width: 820, height: 1024 })
     await shot(sonPage, 'patient-family-tablet')
     await sonPage.setViewportSize({ width: 390, height: 844 })
     await shot(sonPage, 'patient-family-mobile')
+    await sonPage.setViewportSize({ width: 320, height: 640 })
+    const header = sonPage.getByRole('banner')
+    const profile = header.getByRole('button', { name: 'Profile' })
+    await profile.click()
+    await header.getByRole('link', { name: 'Manage Profile' }).waitFor()
+    assert.ok(await sonPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'mobile profile overflow')
+    await sonPage.keyboard.press('Escape')
+    assert.equal(await profile.getAttribute('aria-expanded'), 'false')
+    assert.ok(await profile.evaluate(el => document.activeElement === el))
+    await header.getByRole('link', { name: /Notifications/ }).click()
+    await sonPage.locator('#my-alerts').getByRole('button', { name: 'Show Recent' }).click()
+    await sonPage.locator('#my-alerts').getByRole('button', { name: 'View All' }).waitFor()
+    for (const id of ['my-health-records', 'my-family', 'my-appointments']) {
+      await sonPage.locator('nav a[href="#' + id + '"]').click()
+      await sonPage.waitForFunction(id => {
+        const target = document.getElementById(id)
+        const top = target.getBoundingClientRect().top
+        return Math.abs(top - parseFloat(getComputedStyle(target).scrollMarginTop)) < 1 &&
+          top >= document.querySelector('header').getBoundingClientRect().bottom && top < innerHeight
+      }, id)
+    }
+    console.log('PASS mobile profile, notifications and dashboard section navigation')
     await sonPage.setViewportSize({ width: 1280, height: 920 })
 
     // 3. Mother arrives at hospital independently using HER OWN mobile phone + Appointment ID!

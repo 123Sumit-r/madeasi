@@ -244,7 +244,7 @@ export default function FamilyMembers({ onUpdate }) {
   const incoming = data?.incomingRequests || []
 
   return (
-    <section id="my-family" aria-label="My Family Members" className={panel + ' mt-5 space-y-5 scroll-mt-24'}>
+    <section id="my-family" aria-label="My Family Members" className={panel + ' mt-5 space-y-5 scroll-mt-28'}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 font-['Plus_Jakarta_Sans'] text-lg font-extrabold text-[#123B70]">

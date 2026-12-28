@@ -52,6 +52,22 @@ class QueueBoardTest {
         return QueueBoard.project(List.of(rows),POLICY,DAY,HOURS,false,15,NOW).views().get(rows[rows.length-1].id());
     }
 
+    @Test void distinguishFirstCallFromGapsWithoutChangingTheForecast() {
+        var waiting=row(2,"CONFIRMED",15);
+        var before=last(row(1,"CANCELLED",0),waiting);
+        assertFalse(before.consultationsStarted());
+        assertNull(before.serving());
+        assertTrue(last(row(1,"CALLED",0),waiting).consultationsStarted());
+        for(var status:List.of("CONSULTATION_COMPLETED","VISIT_COMPLETED","COMPLETED")) {
+            var gap=last(row(1,status,0),waiting);
+            assertTrue(gap.consultationsStarted());
+            assertNull(gap.serving());
+            assertEquals(before.waitMin(),gap.waitMin());
+            assertEquals(before.waitMax(),gap.waitMax());
+            assertEquals(before.ahead(),gap.ahead());
+        }
+    }
+
     @Test void elapsedTimeAndVerifiedPatientsDriveWaitIndependentOfTokenGaps() {
         var v=last(row(80,"IN_CONSULTATION",-15),row(62,"WAITING",0),row(13,"CONFIRMED",15));
         assertEquals("T-80",v.serving());

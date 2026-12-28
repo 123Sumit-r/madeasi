@@ -1,5 +1,9 @@
 # MADEASI / MediQueue — REST API Endpoints Reference
 
+## Day 28.3.3 · Patient queue messages
+
+Each current position includes the read-only boolean `consultationsStarted`. The first call, a recorded consultation start or an existing completed visit for that doctor and clinic date sets it to true. When `serving` is empty, the flag distinguishes a gap between patients from the time before the first call. Older responses without the flag leave that distinction unknown. The flag does not indicate patient arrival, change eligibility or supply a waiting time.
+
 ## Day 28.2 · Patient tracking
 
 The existing personal dashboard response includes hospital `address` and `phone` under each provider. Match cards by appointment ID, never by token. For today's queues, `state` determines the stage. `guidance` adds PREPARE, ARRIVAL, RECEPTION and UNAVAILABLE to the visit states. `approachAlerts` indicates whether the hospital has configured a threshold. These values give advice only. Reception still controls check-in.
