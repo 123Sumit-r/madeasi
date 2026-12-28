@@ -1,0 +1,112 @@
+MADEASI Day 29 | Local Windows QA | 28 December 2026 IST
+
+Genuine Razorpay Test Mode transactions 0. No owner credentials configured.
+No external checkout session, live payment, actual refund or genuine webhook delivery.
+All payment examples, API results and browser evidence below use synthetic QA data.
+No live API or public tunnel was used.
+
+FINAL REGRESSION RUNS
+Spring Boot / Java 25 / PostgreSQL 17, isolated schema, mock mail
+  backend> mvn.cmd -o "-Dmaven.repo.local=C:\mediqueue\.m2\repository" "-Dtest=*Test,*Tests,*IT" test
+  PASS 230 tests. 0 failures, 0 errors, 0 skipped. Includes 3 new gateway tests.
+  First run encountered a random all-numeric UUID suffix causing duplicate phones
+  in ConcurrentAppointmentBookingIntegrationTest. Distinct prefixes fixed the fixture.
+React / Vite, VITE_ACCOUNTS=true, VITE_BETA=false, VITE_API_BASE_URL=/api
+  frontend> node --test tests/*.test.mjs
+  PASS 86 tests. 0 failed or skipped. Includes 4 new billing UI logic tests.
+  frontend> npm.cmd run lint
+  PASS no diagnostics.
+  frontend> npm.cmd run build
+  PASS production bundle. Last build 1.05 s.
+FastAPI
+  ai-service> .\.venv\Scripts\python.exe -m unittest discover -v
+  PASS 5 tests.
+Playwright, headless Chrome. Browser acceptance exercised the real React build and
+loopback Spring API on disposable data. The provider script was intercepted.
+  PASS booking summaries and dismissal at 1366x960, 820x960, 390x844.
+  PASS mobile resume after reload, backend verification, history and receipt download.
+  PASS hospital method filter and receipt, receptionist billing panel, system monitor.
+  PASS existing queue browser and API regression, including 503 recovery, tracking,
+  refresh, two simultaneous patients, call, live estimation, leave, simulated midnight,
+  cancelled visits, logout, 6 completed clinical sessions and no fabricated payments.
+
+ACCEPTANCE SCENARIOS
+01 Genuine success                  NOT RUN. No real test credentials.
+02 Payment failure                  PASS fixture failed event, API and status.
+03 Cancel Checkout                  PASS intercepted script on three screen sizes.
+04 Abandonment                      PASS inactive order persisted before expiry.
+05 Expiry                           PASS simulated database deadline, no real 10-minute wait.
+06 Same-slot concurrency            PASS one distinct held order from ten responses.
+07 Duplicate callback               PASS concurrent retries, one appointment and token.
+08 Duplicate webhooks               PASS event ID, body digest and reordered failure.
+09 Invalid payment signature        PASS rejected before confirmation.
+10 Invalid webhook signature        PASS changed raw bytes rejected, no user JWT used.
+11 Amount tampering                 PASS stale client price blocked, provider mismatch in review.
+12 Order mismatch                   PASS mismatched callback order blocked.
+13 Authorized only                  PASS no appointment until capture.
+14 Late payment                     PASS free slot rechecked, occupied slot preserved and reviewed.
+15 Missing callback                 PASS signed order.paid and authenticated refresh recovery.
+16 Network failure                  PARTIAL fixture provider lookup failure then successful retry.
+                                    No genuine Razorpay outage or physical network disconnection.
+17 Restart                          PASS persisted pending order from one JVM confirmed through
+                                    a signed payment.captured event on the next fixture JVM.
+18 Free consultation                PASS direct token, no payment.
+19 Eligible free follow-up          PASS opted-in site and open recommendation, no payment.
+20 Family payment                   PASS separate actual patient and booking account.
+21 Receptionist cash                PASS cash, manual external, verified fixture and separate arrival.
+22 Full refund                      PASS final remaining balance after a partial refund in fixture.
+                                    Standalone one-step genuine full refund not run.
+23 Partial refund                   PASS 10000 of 50000 paise and remaining 40000 processed.
+24 Duplicate refund prevention      PASS same key retry, over-limit, pending, failed, role denial.
+25 Emergency leave                  PASS paid visit flagged, existing leave and withdrawal regression.
+26 Paid reschedule                  PASS same fee kept receipt, fee increase blocked.
+27 Receipt                          PASS PDF headers and stable bytes, authenticated browser download.
+                                    PDFBox checked 22 synthetic originals including test watermark,
+                                    provider ID where applicable and manual receipt distinction.
+28 Unauthorized access              PASS another payer and doctor denied.
+29 Hospital isolation               PASS unrelated admin denied history and PDF.
+30 Earlier visits                   PASS original 8 appointments retained null fee snapshots,
+                                    no new original charges. No original visits altered for testing.
+31 Responsive checkout              PARTIAL real application wiring, provider UI intercepted.
+32 Full healthcare flow             PASS synthetic payment -> signed verification -> virtual token ->
+                                    Smart Queue -> receptionist check-in -> Call Next -> prescription ->
+                                    consultation completion -> confirmed departure.
+
+MEASUREMENTS
+Elapsed client milliseconds, loopback including HTTP response. Nearest rank p95.
+Ten paid attempts for one slot by five accounts including repeated submissions.
+  Final run 111.1, 201.3, 327.5, 464.1, 556.5, 652.3, 734.9, 864.4, 969.4, 1194.1
+  2 HTTP 200 responses for the same reservation, 8 HTTP 409 conflicts. One gateway order.
+  p95 1194.1 ms. Earlier slower test run p95 5701.7 ms. Both above 300 ms.
+  Final callback race two HTTP 200 responses 310.2 and 313.7 ms, one receipt.
+Independent queue regression | n | p95 ms | result
+  First booking race         10    309.87    1 created, 9 expected conflicts
+  Warm races                 50    237.92    5 created, 45 expected conflicts
+  Patient snapshot           70     72.15    70 OK
+  Hospital search            70     69.58    70 OK
+  Reception check-in          5    112.02    5 OK
+  Clinical completion         6     92.44    6 OK
+Day 28.3 reported 451.93 ms first and 178.68 ms warm. The first burst still misses
+the provisional 300 ms target. Shared machine, differing JVM warm-up and concurrent
+test loads. These timings exclude real provider latency and cannot predict capacity.
+
+REPRODUCTION NOTES
+Use only a schema-only disposable PostgreSQL database named madeasi_reception_qa_<digits>,
+with local migrations through 26, pgcrypto and the beta_feedback test table needed for
+the complete Maven suite. Do not execute fixture setup on mediqueue_db.
+Use local profile and mock mail, DB_URL pointing to that database at 127.0.0.1:5432,
+DB_USERNAME postgres, private local DB_PASSWORD and fresh ephemeral JWT_SECRET.
+For payment acceptance only launch com.mediqueue.service.BillingFixture from the test
+classpath on SERVER_ADDRESS 127.0.0.1 and SERVER_PORT 18149, with RAZORPAY_ENABLED true,
+RAZORPAY_MODE test, and an ephemeral test-format public ID. Only for this intercepted
+fixture set the two synthetic signing inputs to the uppercase hex SHA-256 of the UTF-8
+strings 'checkout'+QA database name and 'event'+QA database name respectively, as in
+day29-billing.cjs. Never use these predictable fixture inputs in the original server.
+The test launcher replaces outbound provider calls with qa_provider rows. The normal
+application does not use this table or fixture. Keep the original Vite on localhost
+IPv6 and the preview on 127.0.0.1:5173. Install Playwright with Chrome in the QA context.
+Set RECEPTION_QA_DB to the same disposable name, QA_BACKEND_PORT to 18149,
+DAY19_PROVIDER to mock and DAY29_FIXTURE to 1 for node frontend/e2e/day281-queue.cjs.
+Run from a disposable working directory so screenshots do not replace existing evidence.
+Unset DAY29_FIXTURE for the existing queue regression. The independent restart and PDF
+inspection were additional local probes, outside this automated suite.

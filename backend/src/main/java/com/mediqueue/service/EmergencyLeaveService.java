@@ -148,6 +148,13 @@ public class EmergencyLeaveService {
             if (visit.getStatus() != EMERGENCY_LEAVE || !visit.getDoctor().getId().equals(doctor.getId()))
                 throw new DuplicateResourceException("Appointment status has changed. Refresh before withdrawing.");
             // The active-slot index kept this reservation occupied throughout leave.
+            db.queryForList("select ref from billing_orders where appointment_id=? for update",visit.getId());
+            if(db.queryForObject("""
+                select exists(select from billing_refunds f join billing_orders b on b.ref=f.ref
+                    where b.appointment_id=? and f.state<>'FAILED')
+                """,Boolean.class,visit.getId()))
+                throw new InvalidOperationException("An affected visit requires hospital review before restoration.");
+            db.update("update billing_orders set review=null where appointment_id=? and review='EMERGENCY_LEAVE'",visit.getId());
             var prior=previous.get(visit.getId());
             visit.setStatus(prior==CALLED ? WAITING : prior);
             calendar.resolveVisit(visit.getId());

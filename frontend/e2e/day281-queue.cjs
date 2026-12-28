@@ -7,6 +7,7 @@ const fs = require('node:fs')
 
 const db = process.env.RECEPTION_QA_DB
 assert.match(db || '', /^madeasi_(?:reception|checkup)_qa_[0-9]+$/)
+assert.notEqual(db,'madeasi_reception_qa_29181229','Never seed the genuine Test Mode acceptance database from fixture tests')
 const port = Number(process.env.QA_BACKEND_PORT || 18128)
 const base = `http://127.0.0.1:${port}/api/v1`
 
@@ -124,6 +125,9 @@ async function run() {
     people.push({role,token:await login(role),pid,contact})
   }
   const [A,B,C,D,E]=people
+  if(process.env.DAY29_FIXTURE==='1') return require('./day29-billing.cjs')({
+    A,B,C,D,E,doctor,adminToken,deskToken,h,d,api,sql,db,base,port,key,user,login,phone,email,password,samples
+  })
   const today=(await api(deskToken,'/reception')).date
   const slots=(await api(deskToken,'/reception/doctors/'+d+'/slots')).times.slice(1,9)
   assert.equal(slots.length,8)

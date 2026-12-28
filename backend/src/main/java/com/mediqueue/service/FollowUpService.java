@@ -121,7 +121,7 @@ public class FollowUpService {
     /**
      * Validates and attaches an appointment booking to an open follow-up recommendation.
      */
-    public void linkBooking(long followUpId, Appointment bookedAppointment, Long actorUserId) {
+    public void validateBooking(long followUpId, long hospital, long patient, Long actorUserId) {
         var rows = db.queryForList("""
                 SELECT id, patient_id, doctor_id, hospital_id, status
                 FROM follow_up_recommendations
@@ -135,9 +135,9 @@ public class FollowUpService {
         long targetPatientId = ((Number) row.get("patient_id")).longValue();
         String status = String.valueOf(row.get("status"));
 
-        if (!Objects.equals(row.get("hospital_id"),bookedAppointment.getHospital().getId()))
+        if (!Objects.equals(row.get("hospital_id"),hospital))
             throw new InvalidOperationException("Choose a doctor at the original hospital.");
-        if (!Objects.equals(targetPatientId, bookedAppointment.getPatient().getId())) {
+        if (targetPatientId!=patient) {
             throw new InvalidOperationException("Follow-up recommendation belongs to a different patient.");
         }
         if (!"RECOMMENDED".equals(status) && !"OVERDUE".equals(status)) {
@@ -161,6 +161,11 @@ public class FollowUpService {
             }
         }
 
+    }
+
+    public void linkBooking(long followUpId, Appointment bookedAppointment, Long actorUserId) {
+        long targetPatientId=bookedAppointment.getPatient().getId();
+        validateBooking(followUpId,bookedAppointment.getHospital().getId(),bookedAppointment.getPatient().getId(),actorUserId);
         db.update("""
                 UPDATE follow_up_recommendations
                 SET status = 'BOOKED', booked_appointment_id = ?, updated_at = clock_timestamp()

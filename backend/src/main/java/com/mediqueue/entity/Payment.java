@@ -21,6 +21,8 @@ import java.time.OffsetDateTime;
 
 @Entity
 @Table(name = "payments")
+// Day 29 payer access is enforced only by the scoped billing projections.
+@org.hibernate.annotations.SQLRestriction("payment_reference not like 'MQ29-%'")
 public class Payment {
 
     @Id

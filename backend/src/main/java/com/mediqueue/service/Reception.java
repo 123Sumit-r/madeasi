@@ -72,14 +72,15 @@ public class Reception {
     public record WalkIn(long doctorId, @NotNull LocalTime slot, @NotNull AppointmentType type,
                          @NotBlank @Size(max=20) String phone, @Valid Identity patient,
                          @Size(max=40) String healthId, Long patientId, @AssertTrue boolean verified,
-                         @Size(max=100) List<@NotNull Long> distinctFrom) {}
+                         @Size(max=100) List<@NotNull Long> distinctFrom,
+                         String method, @Size(max=80) String externalRef, Long feePaise) {}
     public record Staff(long user,long hospital,String name) {}
     public record Ticket(long id,String token,String healthId,AppointmentStatus status) {}
     public record Match(long id,String name,LocalDate dob,String healthId) {}
     private static LocalDate today() { return LocalDate.now(ZONE); }
     private static InvalidOperationException invalid(String message) { return new InvalidOperationException(message); }
 
-    private Staff staff(String email) {
+    public Staff staff(String email) {
         return db.query("""
             select u.id,h.id,h.name from hospital_receptionists r join users u on u.id=r.user_id
             join hospitals h on h.id=r.hospital_id
@@ -166,7 +167,8 @@ public class Reception {
     }
 
     // Only appointment access follows the booking account. Chart access follows the actual patient.
-    public long family(String email,Family request) {
+    public record Relative(long user,long patient,String relation,boolean existing) {}
+    public Relative resolveFamily(String email,Family request) {
         var owner=db.queryForMap("""
             select id,phone from users where lower(email)=lower(?) and role='PATIENT'
             and email_verified_at is not null and is_active for update
@@ -194,6 +196,22 @@ public class Reception {
             patient=register(request.hospitalId,request.patient,phone).getId();
             audit(user,patient,"patients","CREATE","New family profile");
         }
+        if(!existing) {
+            String linkRel=(relation!=null && FamilyMemberService.SUPPORTED_RELATIONSHIPS.contains(relation))?relation:"Other";
+            db.update("""
+                insert into family_members(owner_user_id,patient_id,relationship,link_method,consent_status,share_medical_history,responded_at)
+                values(?,?,?,'NEW_DEPENDENT','GRANTED',false,clock_timestamp())
+                on conflict do nothing
+                """,user,patient,linkRel);
+        }
+        return new Relative(user,patient,relation,existing);
+    }
+
+    public long family(String email,Family request) {
+        var member=resolveFamily(email,request);
+        long user=member.user,patient=member.patient;
+        String relation=member.relation;
+        boolean existing=member.existing;
         var a=new Appointment();
         a.setBookedByUserId(user);
         a.setVisitType(request.followUpId()!=null?PatientVisitType.FOLLOW_UP:(existing?PatientVisitType.EXISTING_PATIENT:PatientVisitType.NEW_PATIENT));
@@ -206,14 +224,6 @@ public class Reception {
         var saved=bookings.createAppointment(a,patient,request.doctorId,request.hospitalId);
         if(relation!=null && !relation.isBlank())
             db.update("update appointments set family_relationship=? where id=?",relation,saved.getId());
-        String linkRel=(relation!=null && FamilyMemberService.SUPPORTED_RELATIONSHIPS.contains(relation))?relation:"Other";
-        if(!existing) {
-            db.update("""
-                insert into family_members(owner_user_id,patient_id,relationship,link_method,consent_status,share_medical_history,responded_at)
-                values(?,?,?,'NEW_DEPENDENT','GRANTED',false,clock_timestamp())
-                on conflict do nothing
-                """,user,patient,linkRel);
-        }
         live.appointment(saved,null,true);
         audit(user,saved.getId(),"appointments","CREATE","Family appointment booked");
         return saved.getId();
@@ -271,7 +281,8 @@ public class Reception {
     public Map<String,Object> slots(String email,long doctor) {
         var s=staff(email);
         listing(s,doctor);
-        return Map.of("times",bookings.getAvailableSlots(s.hospital,doctor,today()),"types",calendar.read(doctor).types());
+        return Map.of("times",bookings.getAvailableSlots(s.hospital,doctor,today()),"types",calendar.read(doctor).types(),
+                "feePaise",billingGate.price(s.hospital,doctor,null),"online",gateway.enabled());
     }
 
     private void available(Staff s,long doctor) {
@@ -436,7 +447,11 @@ public class Reception {
         return save(s,a,WAITING);
     }
 
-    public Ticket walkIn(String email,WalkIn request) {
+    @org.springframework.beans.factory.annotation.Autowired private BillingGate billingGate;
+    @org.springframework.beans.factory.annotation.Autowired private RazorpayGateway gateway;
+    @org.springframework.beans.factory.annotation.Autowired private BillingLedger ledger;
+
+    public long prepareWalkIn(String email,WalkIn request) {
         var s=staff(email);
         available(s,request.doctorId);
         if(operations.getPolicy(s.hospital).queue().walkIns()==QueueSettings.WalkIns.CLOSED)
@@ -458,17 +473,36 @@ public class Reception {
             patient=register(s.hospital,request.patient,request.phone).getId();
             audit(s.user,patient,"patients","CREATE","Registered walk-in");
         }
+        return patient;
+    }
+
+    public Ticket walkIn(String email,WalkIn request) {
+        long patient=prepareWalkIn(email,request);
+        var s=staff(email);
+        long fee=billingGate.price(s.hospital,request.doctorId,null);
+        if(fee>0 && (!Objects.equals(request.feePaise,fee) || !Set.of("CASH","EXTERNAL").contains(Objects.toString(request.method,""))))
+            throw invalid("Review the consultation fee and record payment first.");
+        var ticket=admitPaid(s,patient,request.doctorId,request.slot,request.type,request.patient==null);
+        if(fee>0) ledger.manual(s,patient,request,ticket,fee);
+        return ticket;
+    }
+
+    public Ticket admitPaid(Staff s,long patient,long doctor,LocalTime slot,AppointmentType type,boolean existing) {
+        available(s,doctor);
+        if(operations.getPolicy(s.hospital).queue().walkIns()==QueueSettings.WalkIns.CLOSED)
+            throw invalid("Walk-ins are closed by hospital policy.");
+        db.queryForObject("select set_config('madeasi.actor',?,true)",String.class,String.valueOf(s.user));
         var a=new Appointment();
         a.setBookingSource(BookingSource.WALK_IN);
         a.setVisitType(existing?PatientVisitType.EXISTING_PATIENT:PatientVisitType.NEW_PATIENT);
         a.setAppointmentDate(today());
-        a.setSlotTime(request.slot);
-        a.setAppointmentType(request.type);
+        a.setSlotTime(slot);
+        a.setAppointmentType(type);
         a.setCheckedInAt(OffsetDateTime.now());
         a.setCheckedInByUserId(s.user);
         db.update("update patients set identity_verified=true,updated_at=clock_timestamp() where id=? and not identity_verified",
                 patient);
-        return save(s,bookings.createAppointment(a,patient,request.doctorId,s.hospital),WAITING);
+        return save(s,bookings.createAppointment(a,patient,doctor,s.hospital),WAITING);
     }
 
     public Ticket next(String email,long doctor) {

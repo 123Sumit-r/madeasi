@@ -20,6 +20,8 @@ import { control, panel, primary, secondary, todayIST } from '../account/doctor'
 import { consultationLabel } from '../account/discovery'
 import { bookAppointment } from '../services/dashboardService'
 import { apiRequest } from '../services/apiClient'
+import { Fee, Countdown } from '../account/Billing'
+import { money, checkout, message, send } from '../account/payment'
 
 export default function DoctorVisit() {
   const { hospitalId, doctorId } = useParams()
@@ -70,6 +72,18 @@ export default function DoctorVisit() {
   const [profile, setProfile] = useState()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [hold,setHold]=useState()
+  const [newName,setNewName]=useState('')
+  const [pricing,setPricing]=useState()
+  const quoteUrl='/v1/billing/quote?hospital='+hospitalId+'&doctor='+doctorId+
+    (followUpCtx?.followUpId?'&follow='+followUpCtx.followUpId:'')
+  const quote=pricing?.url===quoteUrl?pricing:undefined
+  useEffect(()=>{
+    const controller=new AbortController()
+    apiRequest(quoteUrl,{signal:controller.signal}).then(result=>setPricing({...result,url:quoteUrl}))
+      .catch(e=>{if(!controller.signal.aborted)setPricing({url:quoteUrl,error:e.message})})
+    return ()=>controller.abort()
+  },[quoteUrl])
   const submitting=useRef(false)
   const { calendar, refresh, error:calendarError } = usePatientCalendar(hospitalId, doctorId, date)
   const doctor = calendar?.doctors.find(d => String(d.id) === doctorId)
@@ -106,14 +120,22 @@ export default function DoctorVisit() {
 
   async function confirm(e) {
     e.preventDefault()
-    if (submitting.current || busy || !doctor || !type || !slots.includes(slot)) return
+    if (submitting.current || busy || !doctor || !type || !slots.includes(slot) || !quote || quote.error) return
     submitting.current=true
     setBusy(true)
     setError('')
     try {
       const form = new FormData(e.currentTarget)
       const patient = family ? null : (selfPatient || await apiRequest('/v1/patients/user/' + user.id))
-      const created = family ? await apiRequest('/v1/appointments/family', {
+      async function pay() {
+        const visit={...(family?familyDetails(form,members):{patientId:patient.id}),hospitalId:Number(hospitalId),
+          doctorId:doctor.id,date,slot,type,complaint:complaint.trim() || 'General consultation',followUpId:followUpCtx?.followUpId || null}
+        const order=await send('/v1/billing/orders',{visit,family,feePaise:quote.feePaise})
+        const result=await checkout(order,setHold)
+        if(result.state!=='SUCCESS') throw new Error(message(result)+' Check Payment History in My Appointments.')
+        return {id:result.appointment_id,status:result.visit_status}
+      }
+      const created = quote.feePaise>0 ? await pay() : family ? await apiRequest('/v1/appointments/family', {
         method:'POST', body:{ ...familyDetails(form,members), hospitalId:Number(hospitalId), doctorId:doctor.id,
           date, slot, type, complaint:complaint.trim(), followUpId: followUpCtx?.followUpId || null }
       }) : await bookAppointment({
@@ -145,11 +167,13 @@ export default function DoctorVisit() {
       }
       navigate('/dashboard/patient', {replace:true, state:{ booked:created.id, confirmation }})
     } catch (err) {
-      setError(err.status === 409 ? (err.message || 'This slot was just taken. Choose another time.') : err.message)
+      setError(err.status === 409 ? (err.message || 'This slot was just taken. Choose another time.') :
+        (err.message || 'Booking unavailable.')+(quote.feePaise>0 && !err.message?.includes('Payment History')?' Check Payment History before paying again.':''))
       if ([400,409].includes(err.status)) setSlot('')
       submitting.current=false
       refresh()
       setBusy(false)
+      setHold(null)
     }
   }
 
@@ -233,6 +257,7 @@ export default function DoctorVisit() {
               {choice==='new' && <div className="space-y-3" onChange={e=>{
                 if(['patientName','dob'].includes(e.target.name)){
                   const form=new FormData(e.target.form)
+                  setNewName(form.get('patientName'))
                   setMatches(matchingMembers(members,{name:form.get('patientName'),dob:form.get('dob')}))
                 }
               }}>
@@ -262,19 +287,21 @@ export default function DoctorVisit() {
             </>}
             {slot && <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-3 text-xs space-y-1">
               <strong className="text-[#123B70]">Booking Summary</strong>
-              <p>Patient: <strong>{family ? (choice==='new' ? 'New family member' : (members?.find(m=>String(m.id)===choice)?.name || 'Select family member')) : (selfPatient?.fullName || 'Myself')}</strong></p>
+              <p>Patient: <strong>{family ? (choice==='new' ? newName || 'New family member' : (members?.find(m=>String(m.id)===choice)?.name || 'Select family member')) : (selfPatient?.fullName || 'Myself')}</strong></p>
               <p>Doctor &amp; Hospital: {profile?.fullName} · {profile?.hospital}</p>
               <p>Appointment: {date} at {slot.slice(0,5)} IST</p>
+              <Fee quote={quote}/>
             </div>}
             <label className="block font-semibold">Chief Complaint
               <textarea rows="3" className={control} value={complaint} onChange={e=>setComplaint(e.target.value)}
                 placeholder="Briefly describe your reason for visiting"/>
             </label>
-            <button type="submit" disabled={!slots.includes(slot) || !type || (family && (!members || !choice))} className={primary + ' w-full'}>
-              {busy ? 'Booking…' : 'Confirm Appointment'}
+            <button type="submit" disabled={!quote || quote.error || (quote.feePaise>0 && !quote.enabled) || !slots.includes(slot) || !type || (family && (!members || !choice))} className={primary + ' w-full'}>
+              {busy ? 'Booking…' : quote?.feePaise>0?'Pay '+money(quote.feePaise)+' & Confirm Appointment':'Confirm Appointment'}
             </button>
           </fieldset>}
-          {error && <p role="alert" className="text-red-800">{error}</p>}
+          {hold && <Countdown hold={hold}/>}
+          {error && <p role="alert" className="text-red-800">{error} <Link className="underline" to="/dashboard/patient#my-appointments">My Appointments</Link></p>}
         </form>
       </div>}
     </main>

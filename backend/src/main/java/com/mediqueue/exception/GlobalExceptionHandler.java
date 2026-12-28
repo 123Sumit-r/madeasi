@@ -133,10 +133,20 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<ApiErrorResponse> handleStatus(org.springframework.web.server.ResponseStatusException ex,
+            HttpServletRequest request) {
+        var status=HttpStatus.valueOf(ex.getStatusCode().value());
+        return buildResponse(status,status.getReasonPhrase(),request.getRequestURI(),null);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiErrorResponse> handleUnexpectedException(
             Exception ex,
             HttpServletRequest request) {
+        if(request.getRequestURI().contains("/billing") || request.getRequestURI().endsWith("/razorpay/webhook")) {
+            org.slf4j.LoggerFactory.getLogger(GlobalExceptionHandler.class).warn("Billing request failed ({})",ex.getClass().getSimpleName());
+        }
         return buildResponse(
                 HttpStatus.INTERNAL_SERVER_ERROR,
                 "An unexpected internal error occurred",

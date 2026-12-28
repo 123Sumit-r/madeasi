@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { apiRequest } from '../../services/apiClient'
 import QueueCard from '../../account/QueueCard'
+import { Billing } from '../../account/Billing'
+import { money, download, refundText } from '../../account/payment'
 import { queueForVisit, noticeKind, noticeText, instruction, connectionLabel, positionLifetime, lostMessage } from '../../account/queue'
 import { calendarTopic, dashboard, onRefresh, observeLive, connectionSnapshot } from '../../services/live'
 import LegacyBooking from '../../beta/LegacyBooking'
@@ -90,6 +92,7 @@ function PatientDashboard() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [actionMessage, setActionMessage] = useState(state?.booked && !state.confirmation ? 'Appointment successfully booked. See My Appointments below.' : '')
+  const [billingOrders,setBillingOrders]=useState([])
   const [copyMessage, setCopyMessage] = useState('')
   const [hospitals,setHospitals] = useState([])
   const [expanded,setExpanded]=useState({})
@@ -399,6 +402,7 @@ function PatientDashboard() {
     const info = updates?.providers?.[appt.doctorId]
     const meta = updates?.meta?.[appt.id]
     const affectedVisit = appt.status === 'EMERGENCY_LEAVE'
+    const payment=billingOrders.find(row=>row.appointment_id===appt.id && row.receipt)
     const position = !history && queueForVisit(updates,appt)
     const queueStatus=expired.has(appt.id) ? 'Connection Lost' : status
     const outdated=position && !['Live Updates Connected','Updating Through Fallback'].includes(queueStatus)
@@ -432,6 +436,11 @@ function PatientDashboard() {
         {localCalendar ? label : appt.appointmentDate+' · '+formatSlotLabel(appt.slotTime)+' IST'}
         {appt.appointmentType && ' · ' + consultationLabel(appt.appointmentType)}
       </p>
+      {payment && <div className="mt-2 flex flex-wrap items-center gap-x-3 rounded-lg bg-teal-50 px-3 py-2 text-sm text-teal-900">
+        <b>Payment successful · {money(payment.fee_paise)} paid</b>
+        <button className="font-semibold underline" onClick={()=>download(payment).catch(e=>setActionMessage(e.message))}>Download Receipt</button>
+        <span>{refundText(payment) || (affectedVisit?'Contact the hospital for a refund review or choose a new time.':'')}</span>
+      </div>}
       {canCollapse && <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         {appt.queueToken && !open && <span className="rounded-lg bg-teal-50 px-3 py-1.5 font-bold text-teal-900">Token · {appt.queueToken}</span>}
         <button type="button" aria-controls={'tracking-'+appt.id} aria-expanded={open}
@@ -634,6 +643,7 @@ function PatientDashboard() {
                       {future.length ? visitList(future) : <p className="mt-2 text-sm text-slate-600">No upcoming appointments.</p>}
                     </div>
                   </>}
+                <Billing refresh={actionMessage} onOrders={setBillingOrders}/>
               </section>}
               {!localCalendar && <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -1033,10 +1043,9 @@ function PatientDashboard() {
               </div>
 
               <div className="mt-8 grid gap-6 lg:grid-cols-2">
-                {/* Payment History */}
-                <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+                {(!localCalendar || payments.length>0) && <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
                   <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">
-                    Payment History
+                    {localCalendar?'Earlier payments':'Payment History'}
                   </h2>
                   {payments.length === 0 ? (
                     <p className="mt-3 text-sm text-slate-500">No payments recorded.</p>
@@ -1060,7 +1069,7 @@ function PatientDashboard() {
                       ))}
                     </div>
                   )}
-                </section>
+                </section>}
 
                 {/* AI Triage History */}
                 <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">

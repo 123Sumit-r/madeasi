@@ -49,6 +49,9 @@ public class SecurityConfig {
                                         request, response, null, accessDeniedException))
                 )
                 .authorizeHttpRequests(routes -> routes
+                        .requestMatchers(HttpMethod.POST,"/api/payments/razorpay/webhook").permitAll()
+                        .requestMatchers(request -> consultations && request.getServletPath().startsWith("/api/v1/payments")
+                                && !"GET".equals(request.getMethod())).denyAll()
                         .requestMatchers(request -> environment.matchesProfiles("local & !beta")
                                 && "GET".equals(request.getMethod()) && "/api/live".equals(request.getServletPath()))
                         .permitAll()

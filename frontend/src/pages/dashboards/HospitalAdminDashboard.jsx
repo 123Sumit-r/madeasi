@@ -1,4 +1,7 @@
 import { beta } from '../../beta/config'
+import { Billing } from '../../account/Billing'
+import { todayIST } from '../../account/doctor'
+import { money } from '../../account/payment'
 import { accounts } from '../../account/policy'
 import LabSettings from '../../account/LabSettings'
 import ReceptionSettings from '../../account/ReceptionSettings'
@@ -25,6 +28,7 @@ function HospitalAdminDashboard() {
 }
 
 function Operations({ application }) {
+  const [orders,setOrders]=useState()
   const { user, liveEnabled } = useAuth()
   const [selectedDate, setSelectedDate] = useState(todayIso())
   const [data, setData] = useState(null)
@@ -215,6 +219,8 @@ function Operations({ application }) {
   }
 
   const hospital = data?.selectedHospital
+  const billing=accounts && !beta
+  const collected=orders?.filter(o=>o.hospital_id===hospital?.id && o.captured_at && o.day===todayIST())
   const doctors = data?.doctors || []
   const services = data?.services || []
   const appointments = data?.appointments || []
@@ -246,6 +252,7 @@ function Operations({ application }) {
           {application}
           {hospital && accounts && !beta && <LabSettings key={'lab-'+hospital.id} hospital={hospital.id}/>}
           {hospital && accounts && !beta && <ReceptionSettings key={hospital.id} hospital={hospital.id}/>}
+          {hospital && billing && <Billing key={'billing-'+hospital.id} site={hospital.id} onOrders={setOrders}/>}
           {hospital && application && accounts && !beta && <DoctorManagement hospital={hospital.id}/>}
           {syncFailed && <p role="status" className="mt-4 text-sm text-amber-800">
             Appointment updates delayed. Retrying automatically.
@@ -297,13 +304,13 @@ function Operations({ application }) {
                 </div>
                 <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                   <p className="text-xs font-semibold uppercase text-slate-500">
-                    Settled Revenue
+                    {billing?'Collected today · IST':'Recent collections'}
                   </p>
                   <p className="mt-2 text-3xl font-extrabold text-emerald-700">
-                    ₹{totalRevenue.toLocaleString('en-IN')}
+                    {billing?(collected?money(collected.reduce((sum,r)=>sum+r.fee_paise,0)):'—'):'₹'+totalRevenue.toLocaleString('en-IN')}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
-                    {successfulPayments.length} successful transactions
+                    {billing?'Includes test payments · Before refunds':successfulPayments.length+' successful transactions'}
                   </p>
                 </div>
               </div>
@@ -541,9 +548,9 @@ function Operations({ application }) {
                 </section>
 
                 {/* Payment Statistics & Ledger */}
-                <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+                {(!billing || payments.length>0) && <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
                   <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">
-                    Recent Payments ({payments.length})
+                    {billing?'Earlier payments':'Recent Payments'} ({payments.length})
                   </h2>
                   {payments.length === 0 ? (
                     <p className="mt-3 text-sm text-slate-500">No payments logged yet.</p>
@@ -569,7 +576,7 @@ function Operations({ application }) {
                       ))}
                     </div>
                   )}
-                </section>
+                </section>}
               </div>
             </>
           )}

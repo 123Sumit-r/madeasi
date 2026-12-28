@@ -60,7 +60,7 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Autowired(required=false)
     private com.mediqueue.service.FollowUpService followUps;
 
-    // Day 29 can install a server-side reservation verifier. No client-supplied payment flag.
+    // The local calendar requires server-verified payment or an explicit exemption.
     @Autowired(required=false)
     private com.mediqueue.service.BookingGate gate;
 
@@ -173,6 +173,7 @@ public class AppointmentServiceImpl implements AppointmentService {
             if (gate!=null && appointment.getBookingSource()==BookingSource.ONLINE)
                 gate.requireConfirmation(patientId,hospitalId,doctorId,appointment.getAppointmentDate(),
                         appointment.getSlotTime(),appointment.getFollowUpId());
+            else if(gate!=null) gate.available(patientId,doctorId,appointment.getAppointmentDate(),appointment.getSlotTime());
             calendar.issueToken(appointment,hospitalId,doctorId,appointment.getAppointmentDate());
         }
 
@@ -372,6 +373,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         validateAppointmentTarget(appointment.getDoctor(), appointment.getHospital().getId(), appointmentDate, slotTime);
         if (calendar != null) calendar.checkBooking(appointment.getDoctor().getId(), appointment.getHospital().getId(),
                 appointment, appointmentDate, slotTime);
+        if (gate!=null) gate.checkMove(appointment,appointmentDate,slotTime);
         if (appointmentRepository.existsByHospitalIdAndDoctorIdAndAppointmentDateAndSlotTimeAndStatusNotAndIdNot(
                 appointment.getHospital().getId(), appointment.getDoctor().getId(),
                 appointmentDate, slotTime, AppointmentStatus.CANCELLED, appointment.getId())) {

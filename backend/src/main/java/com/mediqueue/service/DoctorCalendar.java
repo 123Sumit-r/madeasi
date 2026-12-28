@@ -275,6 +275,8 @@ public class DoctorCalendar {
                         && a.getStatus() != AppointmentStatus.RESCHEDULED
                         && a.getSlotTime() != null)
                 .map(Appointment::getSlotTime).collect(Collectors.toSet());
+        booked.addAll(db.query("select slot from billing_orders where doctor_id=? and visit_date=? and holding and expires_at>clock_timestamp()",
+                (r,i)->r.getObject(1,LocalTime.class),doctor.getId(),date));
         return day(doctor.getIsAvailable(), effective(schedule, closures(doctor.getId(), date)), date, booked, LocalDateTime.now(ZONE));
     }
 
@@ -358,11 +360,13 @@ public class DoctorCalendar {
                 select doctor_id, appointment_date, slot_time from appointments
                 where hospital_id=? and slot_time is not null and status not in ('CANCELLED','RESCHEDULED') and (status<>'NO_SHOW' or hold_no_show_slot)
                 and (appointment_date=? or (doctor_id=? and appointment_date>?))
+                union all select doctor_id,visit_date,slot from billing_orders where hospital_id=?
+                  and holding and expires_at>clock_timestamp() and (visit_date=? or (doctor_id=? and visit_date>?))
                 """, rs -> {
             visits.computeIfAbsent(rs.getLong(1), k -> new HashMap<>())
                     .computeIfAbsent(rs.getObject(2, LocalDate.class), k -> new HashSet<>())
                     .add(rs.getObject(3, LocalTime.class));
-        }, hospitalId, today, selected, today);
+        }, hospitalId, today, selected, today,hospitalId,today,selected,today);
         var days = new ArrayList<PatientDay>();
         var entries = new ArrayList<DirectoryEntry>();
         var periods = new HashMap<Long, List<Closure>>();

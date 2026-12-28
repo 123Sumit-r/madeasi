@@ -1,0 +1,13 @@
+# Refunds and fee changes
+
+**Day 29.3 update** — Genuine refund execution is disabled pending acceptance. The steps below describe the intended approval workflow and can be exercised with the offline fixture only. Do not initiate a refund in the provider dashboard to bypass this restriction.
+
+No penalty schedule, no-show deduction, automatic refund, convenience fee, or commission has been approved. The booking screen tells patients that cancellation and fee changes require review and no refund is guaranteed. Hospital-initiated cancellations and emergency leave should qualify for a **full consultation-fee refund** if the owner approves. No patient penalty is applied.
+
+1. After a cancellation, leave, no-show or verified payment without a usable appointment, review the order and alternatives. Offer an eligible same-fee reschedule where available. A reschedule keeps the original ledger link and receipt. A changed fee produces a signed INR difference and blocks the move. Additional collections or credits for fee changes remain disabled until the adjustment policy is approved.
+2. Confirm with the project owner the appropriate amount and record a non-sensitive approval reference. In System Admin → Payment monitoring select Review refund. Enter the full available amount or a smaller approved amount. No editing of the captured record is allowed. Manual collections require separate hospital reconciliation outside Razorpay.
+3. The backend fetches the payment, checks identity, INR, capture, eligibility, processed totals and available balance under the order lock. It reserves one pending refund at a time. The [normal refund API](https://razorpay.com/docs/api/refunds/create-normal/) uses an amount in paise, receipt UUID and X-Refund-Idempotency key. Duplicate submissions using the same request ID do not create another refund.
+4. Submission is pending. Verify with Check payment, which [fetches the refund](https://razorpay.com/docs/api/refunds/fetch-with-id/), or a signed webhook. Processed totals determine partial or full refund status. A failure is recorded separately. A timeout requires review, even if the original order is already cancelled. Never create a replacement until the provider outcome is verified.
+5. Preserve the original PDF and adjustment history. Pending or processed refunds block a paid reschedule. Arrange hospital review before restoring an affected emergency-leave visit.
+
+Decisions still needed include who may approve adjustments, supporting evidence, cancellation windows, no-show rules, fee changes, cash-return controls, refund notification expectations and who bears fees.

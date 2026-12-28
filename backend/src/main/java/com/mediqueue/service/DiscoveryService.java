@@ -198,6 +198,8 @@ public class DiscoveryService {
         db.query("""
                 select doctor_id, appointment_date, slot_time from appointments
                 where doctor_id in (:ids) and appointment_date>=:today and slot_time is not null and status not in ('CANCELLED','RESCHEDULED') and (status<>'NO_SHOW' or hold_no_show_slot)
+                union all select doctor_id,visit_date,slot from billing_orders where doctor_id in (:ids)
+                  and visit_date>=:today and holding and expires_at>clock_timestamp()
                 """, params, rs -> {
             occupied.computeIfAbsent(rs.getLong(1), k -> new HashMap<>())
                     .computeIfAbsent(rs.getObject(2,LocalDate.class), k -> new HashSet<>())

@@ -181,7 +181,7 @@ class ConcurrentAppointmentBookingIntegrationTest {
     private Patient createPatient(String discriminator, String suffix) {
         User user = createUser(
                 "concurrent.patient." + discriminator + "." + suffix + "@example.test",
-                "+9171" + suffix.replaceAll("[a-f]", discriminator.equals("one") ? "3" : "4"),
+                (discriminator.equals("one") ? "+9171" : "+9172") + suffix.replaceAll("[a-f]", "3"),
                 UserRole.PATIENT);
         Patient patient = new Patient();
         patient.setUser(user);

@@ -1,0 +1,292 @@
+// Requires BillingFixture. Uses the queue suite's synthetic clinic.
+const assert=require('node:assert/strict')
+const crypto=require('node:crypto')
+module.exports=async ({A,B,C,D,E,doctor,adminToken,deskToken,h,d,api,sql,db,base,port,user,login,phone,email,password,samples})=>{
+  assert.equal(port,18149)
+  assert.notEqual(db,'madeasi_reception_qa_29181229')
+  assert.match(db,/^madeasi_reception_qa_\d+$/)
+  assert.equal(sql("select to_regclass('qa_provider')"),'qa_provider')
+  const sign=(kind,bytes)=>crypto.createHmac('sha256',crypto.createHash('sha256').update(kind+db).digest('hex').toUpperCase()).update(bytes).digest('hex')
+  const id=prefix=>prefix+'_'+crypto.randomBytes(9).toString('hex')
+  const today=(await api(deskToken,'/reception')).date
+  const slots=(await api(deskToken,'/reception/doctors/'+d+'/slots')).times.slice(3,23)
+  const date=sql("select (now() at time zone 'Asia/Kolkata')::date+2")
+  const visit=(person,slot,day=date)=>({hospitalId:h,doctorId:d,patientId:person.pid,date:day,slot,type:'REGULAR_OPD'})
+  const pay=(token,visit,status=200,feePaise=50000,family=false,metric)=>api(token,'/billing/orders',{visit,feePaise,family},status,'POST',metric)
+  const path=(row,action)=> (row.walk_in?'/reception':'')+'/billing/'+row.ref+'/'+action
+  const check=(person,row)=>api(person.token,path(row,'check'),{})
+  const expire=row=>sql("update billing_orders set expires_at=now()-interval '1 minute' where ref='"+row.ref+"'")
+  const provider=(path,data)=>sql("insert into qa_provider values('"+path+"','"+JSON.stringify(data)+"') on conflict(path) do update set payload=excluded.payload")
+  const fixture=(row,overrides={})=>{
+    const p={id:id('pay'),order_id:row.orderId,status:'captured',amount:50000,amount_refunded:0,captured:true,currency:'INR',...overrides}
+    provider('payments/'+p.id,p)
+    provider('orders/'+row.orderId+'/payments',{items:[{id:p.id}]})
+    return p
+  }
+  const proof=(row,p)=>({razorpay_payment_id:p.id,razorpay_order_id:row.orderId,razorpay_signature:sign('checkout',row.orderId+'|'+p.id)})
+  const verify=(person,row,p,code=200,extra={})=>api(person.token,path(row,'verify'),{...proof(row,p),...extra},code,'POST','verify')
+  const event=async (kind,p,eventId=crypto.randomUUID(),bad=false)=>{
+    const body=JSON.stringify({event:kind,payload:{[kind.startsWith('refund')?'refund':'payment']:{entity:p}}},null,1)
+    const result=await fetch(base.replace('/v1','')+'/payments/razorpay/webhook',{method:'POST',body,
+      headers:{'Content-Type':'application/json','X-Razorpay-Signature':sign('event',bad?body+' ':body),'X-Razorpay-Event-Id':eventId}})
+    assert.equal(result.status,bad?403:200)
+  }
+  const direct=(person,slot,appointmentDate,status=400,followUpId)=>api(person.token,'/appointments',{
+    hospitalId:h,doctorId:d,patientId:person.pid,slotTime:slot,appointmentDate,followUpId},status)
+  const fees=fee=>sql('update doctors set consultation_fee='+fee+' where id='+d)
+  if(process.env.BILLING_UI_ONLY==='1')fees(500)
+  else {
+  const legacy=await direct(A,'08:00',date,201)
+  fees(500)
+  assert.equal(sql('select count(*) from payments where appointment_id='+legacy.id),'0')
+  assert.equal((await api(A.token,'/billing/quote?hospital='+h+'&doctor='+d)).enabled,true)
+  await direct(A,'10:00',date)
+  await pay(A.token,visit(A,'10:00'),400,1)
+  await pay(A.token,visit(B,'10:00'),403)
+  const contest=await Promise.all([A,B,C,D,E,A,B,C,D,E].map(async person=>({person,row:await pay(person.token,visit(person,'10:00'),[200,409,400],50000,false,'slot-race')})))
+  const winner=contest.find(x=>x.row.ref)
+  assert.ok(winner)
+  assert.equal(new Set(contest.map(x=>x.row.ref).filter(Boolean)).size,1)
+  const {row,person}=winner
+  const outsider=person===A?B:A
+  assert.equal(sql('select count(*) from billing_orders where doctor_id='+d),'1')
+  assert.equal((await pay(person.token,visit(person,'10:00'))).orderId,row.orderId)
+  assert.equal(row.appointment_id,null)
+  const captured=fixture(row)
+  await verify(outsider,row,captured,403)
+  await verify(person,row,captured,400,{razorpay_signature:'0'.repeat(64)})
+  await verify(person,row,captured,400,{razorpay_order_id:id('order')})
+  await event('payment.captured',captured,crypto.randomUUID(),true)
+  const foreign=crypto.randomUUID()
+  await event('payment.captured',{...captured,order_id:id('order')},foreign)
+  await event('refund.processed',{id:id('rfnd'),payment_id:id('pay')},foreign)
+  assert.equal(sql("select count(*) from billing_events where event_id='"+foreign+"'"),'0')
+  console.log('PASS foreign merchant-account payment and refund events ignored before storage')
+  const eid=crypto.randomUUID()
+  await Promise.all([verify(person,row,captured),verify(person,row,captured),event('payment.captured',captured,eid)])
+  await event('payment.captured',captured,eid)
+  await event('payment.captured',captured)
+  await event('payment.failed',captured)
+  const paid=await check(person,row)
+  assert.equal(paid.state,'SUCCESS',JSON.stringify([paid.state,paid.review]))
+  assert.equal(sql('select count(*) from queue_history where appointment_id='+paid.appointment_id),'1')
+  assert.equal(sql("select count(*) from billing_receipts where ref='"+row.ref+"'"),'1')
+  assert.equal(sql("select count(*) from billing_events where event_id='"+eid+"'"),'1')
+  assert.equal(sql("select count(*) from billing_audit a join billing_events e on a.event='WEBHOOK '||e.digest where e.event_id='"+eid+"' and a.ref='"+row.ref+"'"),'1')
+  console.log('PASS free visit, direct-payment bypass blocked, fee and identity tampering, concurrent hold, invalid signatures, callback & webhook races and replays')
+  const pdf=async (token,code)=>{
+    const result=await fetch(base+path(row,'receipt'),{headers:{Authorization:'Bearer '+token}})
+    assert.equal(result.status,code)
+    if(code===200) {const bytes=Buffer.from(await result.arrayBuffer());assert.equal(bytes.subarray(0,4).toString(),'%PDF');return bytes}
+  }
+  assert.deepEqual(await pdf(person.token,200),await pdf(adminToken,200))
+  await pdf(outsider.token,403)
+  await pdf(doctor,403)
+  user('elsewhere','HOSPITAL_ADMIN')
+  const elsewhere=await login('elsewhere')
+  await pdf(elsewhere,403)
+  await api(elsewhere,'/billing?hospital='+h,null,403)
+  await api(doctor,'/billing',null,403)
+  assert.equal((await api(adminToken,'/billing?hospital='+h)).orders.length,1)
+  console.log('PASS PDF byte stability, payer and hospital isolation, doctor denied')
+  const move='/appointments/'+paid.appointment_id
+  const change={appointmentDate:date,slotTime:'10:05'}
+  fees(550)
+  await api(person.token,move+'/reschedule',change,400,'PATCH')
+  fees(500)
+  await api(person.token,move+'/reschedule',change,200,'PATCH')
+  assert.equal((await check(person,row)).receipt,paid.receipt)
+  await api(person.token,move+'/cancel',null,200,'PATCH')
+  assert.equal((await check(person,row)).review,'CANCELLED')
+  user('finance','SYSTEM_ADMIN')
+  const finance=await login('finance')
+  const approval=amount=>({requestId:crypto.randomUUID(),approved:true,amount,reason:'Synthetic authorization only'})
+  const refund=(request,code=200,token=finance)=>api(token,path(row,'refund'),request,code)
+  await refund(approval(100),403,adminToken)
+  await refund(approval(50001),400)
+  const settle=async (amount,total,failed=false)=>{
+    const request=approval(amount)
+    assert.equal((await refund(request)).refund_pending,amount)
+    await refund(request)
+    await refund(approval(1),400)
+    const rid=sql("select gateway_refund from billing_refunds where request_id='"+request.requestId+"'")
+    const data=JSON.parse(sql("select payload from qa_provider where path='refunds/"+rid+"'"))
+    data.status=failed?'failed':'processed'
+    provider('refunds/'+rid,data)
+    fixture(row,{...captured,amount_refunded:total,status:total===50000?'refunded':'captured'})
+    await event('refund.'+data.status,data)
+    const result=await check(person,row)
+    assert.equal(result.refunded,total)
+    assert.equal(result.refund_pending,0)
+  }
+  await settle(1000,0,true)
+  await settle(10000,10000)
+  await settle(40000,50000)
+  assert.equal(sql("select count(*) from billing_refunds where ref='"+row.ref+"'"),'3')
+  console.log('PASS paid reschedule, changed price blocked, cancellation, refund approval scope, duplicate, failed, partial and full balance reconciliation')
+
+  const abandoned=await pay(C.token,visit(C,'10:20'))
+  assert.equal((await check(C,abandoned)).state,'PENDING')
+  expire(abandoned)
+  assert.equal((await check(C,abandoned)).state,'EXPIRED')
+  await event('order.paid',fixture(abandoned))
+  assert.equal((await check(C,abandoned)).state,'SUCCESS')
+  const late=await pay(C.token,visit(C,'10:25'))
+  expire(late)
+  const second=await pay(D.token,visit(D,'10:25'))
+  assert.equal((await verify(D,second,fixture(second))).state,'SUCCESS')
+  assert.equal((await verify(C,late,fixture(late))).state,'REVIEW')
+  const failed=await pay(D.token,visit(D,'10:30'))
+  const decline=fixture(failed,{status:'failed',captured:false})
+  await event('payment.failed',decline)
+  assert.equal((await check(D,failed)).state,'FAILED')
+  const auth=fixture(failed,{status:'authorized',captured:false})
+  await event('payment.authorized',auth)
+  assert.equal((await verify(D,failed,auth)).state,'AUTHORIZED')
+  await verify(D,failed,{id:id('pay')},400)
+  fixture(failed,{id:auth.id})
+  assert.equal((await check(D,failed)).state,'SUCCESS')
+  const wrong=await pay(B.token,visit(B,'11:00'))
+  assert.equal((await verify(B,wrong,fixture(wrong,{amount:100}))).state,'REVIEW')
+  console.log('PASS abandoned, expired, late with/without conflict, missing callback, failed, authorized, provider error, recovery, amount mismatch')
+  const family=await pay(E.token,{...visit(E,'12:00'),patientId:null,relationship:'Mother',
+    patient:{name:'Synthetic Family',dob:'1980-08-08',gender:'FEMALE'}},200,50000,true)
+  const relative=await verify(E,family,fixture(family))
+  assert.equal(relative.state,'SUCCESS')
+  assert.equal(sql('select patient_id<>'+E.pid+' and booked_by_user_id is not null from appointments where id='+relative.appointment_id),'t')
+  const online=await pay(B.token,visit(B,slots[0],today))
+  const visitPaid=await verify(B,online,fixture(online))
+  assert.equal(visitPaid.state,'SUCCESS')
+  const appt=visitPaid.appointment_id
+  const tracking=async()=> (await api(B.token,'/patients/me/emergency-updates')).positions.find(p=>p.appointment===appt)
+  assert.equal((await tracking()).state,'VIRTUAL_WAITING')
+  const booking={id:appt,phone:B.contact}
+  await api(deskToken,'/reception/verify',booking)
+  const ticket=await api(deskToken,'/reception/check-in',{booking,verified:true,patientId:B.pid,review:'QA identity checked'})
+  assert.equal(ticket.token,visitPaid.queue_token)
+  assert.equal((await tracking()).state,'WAITING')
+  assert.equal((await api(deskToken,'/reception/doctors/'+d+'/next',{})).id,appt)
+  const clinical='/consultations/'+appt
+  await api(doctor,clinical+'/start',{})
+  const rev=await api(doctor,clinical+'/draft?revision=0',{complaint:'Synthetic',diagnosis:'Synthetic',treatment:'Synthetic',
+    prescription:{medicines:[{name:'Synthetic only',strength:'Test strength',form:'Tablet',dose:'Test dose',frequency:'Test schedule',duration:3,unit:'days',
+      instructions:'Synthetic instructions'}],diagnosis:'Synthetic',instructions:'Synthetic QA'}},200,'PUT')
+  await api(doctor,clinical+'/complete?revision='+rev,{})
+  await api(deskToken,'/reception/'+appt+'/depart',{})
+  console.log('PASS paid virtual tracking, arrival, Call Next, prescription, clinical completion and departure')
+  const walk=(index,method)=>({doctorId:d,slot:slots[index],type:'REGULAR_OPD',verified:true,method,feePaise:50000,
+    phone:phone(),patient:{name:'Synthetic Walk '+String.fromCharCode(65+index),dob:'1990-08-08',gender:'OTHER'}})
+  const external=await api(deskToken,'/reception/walk-in',{...walk(4,'EXTERNAL'),externalRef:id('manual')})
+  const cash=await api(deskToken,'/reception/walk-in',walk(5,'CASH'))
+  assert.equal(cash.status,'WAITING')
+  assert.equal(external.status,'WAITING')
+  const deskOrder=await api(deskToken,'/reception/billing/orders',walk(6,'RAZORPAY'))
+  const deskPaid=await verify({token:deskToken},deskOrder,fixture(deskOrder))
+  assert.equal(deskPaid.state,'CAPTURED')
+  assert.equal(deskPaid.appointment_id,null)
+  assert.equal((await api(deskToken,path(deskOrder,'admit'),{verified:true})).state,'SUCCESS')
+  console.log('PASS family payer, cash, external and verified walk-in with separate arrival action')
+  const emergency='/doctors/me/emergency-leave'
+  const body={date,reason:'Synthetic leave'}
+  await api(doctor,emergency,{...body,expected:await api(doctor,emergency+'/preview',body)})
+  assert.equal((await check(E,family)).review,'EMERGENCY_LEAVE')
+  console.log('PASS doctor emergency leave flagged for review')
+  const follow=Number(sql("insert into billing_free_followups values("+h+",true); insert into follow_up_recommendations(patient_id,original_appointment_id,doctor_id,hospital_id,recommended_date,reason) values("+[A.pid,legacy.id,d,h].join(',')+",current_date+4,'Synthetic') returning id"))
+  const free=await direct(A,'13:00',sql('select current_date+4'),201,follow)
+  assert.equal(sql('select count(*) from payments where appointment_id='+free.id),'0')
+  console.log('PASS opted-in free follow-up')
+  for(const [name,values] of samples)console.log(name,values.map(r=>r.status+':'+r.ms.toFixed(1)).join(' '))
+
+  }
+  const {preview}=await import('vite')
+  const server=await preview({root:require('node:path').resolve(__dirname,'..'),configFile:false,
+    preview:{host:'127.0.0.1',port:5198,strictPort:true,proxy:{'/api':{target:'http://127.0.0.1:'+port,ws:true,changeOrigin:true}}}})
+  const browser=await require('playwright').chromium.launch({channel:'chrome',headless:true})
+  const out='docs/day-29/'
+  require('node:fs').mkdirSync(out,{recursive:true})
+  try {
+    const page=await browser.newPage()
+    page.setDefaultTimeout(30000)
+    page.on('response',r=>{if(r.status()>=400)console.log('HTTP',r.status(),new URL(r.url()).pathname.split('/').slice(0,4).join('/'))})
+    page.on('pageerror',e=>console.log('UI error',e.name))
+    const url='http://127.0.0.1:5198'
+    let mode='cancel',opens=0
+    await page.exposeFunction('fixtureCheckout',opts=>{
+      opens++
+      assert.equal(opts.amount,50000)
+      assert.equal(opts.currency,'INR')
+      assert.ok(opts.timeout>0 && opts.timeout<=600)
+      assert.ok(!opts.notes && !opts.prefill)
+      assert.ok(!opts.method && !opts.config && !opts.config_id)
+      assert.match(opts.key,/^rzp_test_/)
+      const row={orderId:opts.order_id}
+      return mode==='cancel'?null:proof(row,fixture(row))
+    })
+    await page.route('https://checkout.razorpay.com/v1/checkout.js',route=>route.fulfill({contentType:'application/javascript',
+      body:"window.Razorpay=class{constructor(opts){this.options=opts}on(){}async open(){const o=this.options;const proof=await window.fixtureCheckout(o);if(proof)o.handler(proof);else o.modal.ondismiss()}}"}))
+    await page.goto(url+'/login')
+    await page.locator('#login-identifier').fill(email('E'))
+    await page.locator('#login-password').fill(password)
+    await page.locator('button[type=submit]').click()
+    await page.waitForURL(/dashboard\/patient/)
+    for(const [i,width] of [1366,820,390].entries()){
+      await page.setViewportSize({width,height:i===2?844:960})
+      await page.goto(url+'/search/hospitals/'+h+'/doctors/'+d)
+      await page.getByRole('button',{name:'Book Appointment'}).click()
+      await page.getByRole('button',{name:slots[10+i].slice(0,5),exact:true}).click()
+      const button=page.getByRole('button',{name:/Pay ₹500 & Confirm Appointment/})
+      await page.getByText(/^Consultation fee\s*₹500$/).first().waitFor()
+      await page.getByText(/^Total payable\s*₹500$/).first().waitFor()
+      await button.scrollIntoViewIfNeeded()
+      await page.getByText('Booking Summary').evaluate(el=>window.scrollTo(0,scrollY+el.getBoundingClientRect().top-126))
+      await page.waitForTimeout(350)
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      await page.screenshot({path:out+'booking-'+width+'.png',animations:'disabled'})
+      await button.click()
+      await page.getByText(/Check Payment History in My Appointments/).first().waitFor()
+    }
+    assert.equal(opens,3)
+    mode='success'
+    await page.goto(url+'/dashboard/patient#my-appointments')
+    await page.locator('#billing summary').first().click()
+    await page.getByRole('button',{name:'Resume payment'}).first().click()
+    await page.waitForFunction(()=>!document.querySelector('#billing[open]'))
+    await page.locator('#billing summary').first().click()
+    const success=page.locator('#billing article').filter({hasText:'Payment successful'}).first()
+    await success.waitFor()
+    await success.screenshot({path:out+'payment-history.png'})
+    const download=page.waitForEvent('download')
+    await success.getByRole('button',{name:'Download Receipt'}).click()
+    const file=await download
+    assert.ok((await file.suggestedFilename()).endsWith('.pdf'))
+    console.log('PASS browser 1366/820/390, intercepted Standard Checkout script, dismissal, reload, resume, signed verification, history & PDF')
+    for(const role of ['owner','desk','finance']) {
+      if(role==='finance' && process.env.BILLING_UI_ONLY==='1') user('finance','SYSTEM_ADMIN')
+      const screen=await browser.newPage({viewport:{width:1280,height:900}})
+      await screen.goto(url+'/login')
+      await screen.locator('#login-identifier').fill(email(role))
+      await screen.locator('#login-password').fill(password)
+      await screen.locator('button[type=submit]').click()
+      const panel=screen.locator('#billing')
+      await panel.locator('summary').first().click()
+      if(role==='desk') await panel.getByRole('button',{name:'Refresh payments'}).click()
+      else {
+        await panel.getByText('Net collections',{exact:true}).first().waitFor()
+        assert.ok(await panel.getByText(/Bank settlements are unverified/).first().isVisible())
+        if(role==='owner'){
+          await panel.getByLabel('Payment method').selectOption('RAZORPAY')
+          await panel.getByRole('button',{name:'Download Receipt'}).first().waitFor()
+          await panel.getByText('Net collections',{exact:true}).evaluate(el=>window.scrollTo(0,scrollY+el.getBoundingClientRect().top-620))
+          await screen.waitForTimeout(400)
+          const box=await panel.boundingBox()
+          const end=await panel.locator('article').first().boundingBox()
+          await screen.screenshot({path:out+'hospital.png',animations:'disabled',
+            clip:{x:box.x,y:box.y,width:box.width,height:end.y-box.y-2}})
+        }
+        if(role==='finance')await panel.getByText(/Webhook issues/).waitFor()
+      }
+      console.log('PASS billing view',role)
+      await screen.close()
+    }
+  } finally { await browser.close();await server.close() }
+}

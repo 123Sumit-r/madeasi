@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Billing,Countdown } from '../../account/Billing'
+import { checkout, money, terms, message } from '../../account/payment'
 import { PdfActions } from '../../account/Prescriptions'
 import Navbar from '../../components/Navbar'
 import { apiRequest } from '../../services/apiClient'
@@ -14,6 +16,7 @@ const time=value=>value ? new Date(value).toLocaleTimeString('en-IN',{hour:'2-di
 const post=(route,body)=>apiRequest(path+route,{method:'POST',body})
 
 function WalkIn({ doctors, run, submit, commit }) {
+  const [method,setMethod]=useState('')
   const [existing,setExisting]=useState(true)
   const [match,setMatch]=useState()
   const [matches,setMatches]=useState([])
@@ -31,7 +34,8 @@ function WalkIn({ doctors, run, submit, commit }) {
   function register(e) {
     e.preventDefault()
     const data=new FormData(e.currentTarget)
-    const booking={doctorId:Number(doctor),slot:data.get('slot'),type:data.get('type'),verified:true}
+    const booking={doctorId:Number(doctor),slot:data.get('slot'),type:data.get('type'),verified:true,
+      method:slots.feePaise?method:null,feePaise:slots.feePaise,externalRef:data.get('externalRef')}
     if(existing) return submit('/walk-in',{...booking,healthId:match.healthId,patientId:match.id,phone:match.phone})
     const patient=identity(data)
     const phone=data.get('phone')
@@ -88,8 +92,20 @@ function WalkIn({ doctors, run, submit, commit }) {
         <label>Visit type<select className={control} name="type" required>
           {slots.types.map(t=><option key={t} value={t}>{consultationLabel(t)}</option>)}
         </select></label>
+        {slots.feePaise>0 ? <>
+          <label>Consultation fee · {money(slots.feePaise)}
+            <select required className={control} value={method} onChange={e=>setMethod(e.target.value)}>
+              <option value="">Choose payment</option><option value="CASH">Cash collected</option>
+              <option value="EXTERNAL">External payment · manual</option>
+              {slots.online && <option value="RAZORPAY">Razorpay · Test Mode</option>}
+            </select>
+          </label>
+          {method==='EXTERNAL' && <label>External receipt reference<input name="externalRef" required className={control} maxLength={80}/></label>}
+          <p className="text-sm">{terms}</p>
+          {method && method!=='RAZORPAY' && <label key={method}><input required type="checkbox"/> I received {money(slots.feePaise)}</label>}
+        </>:<p>No payment required.</p>}
         <label key={match?.id || matches.length}><input required type="checkbox"/> I verified the patient’s identity and visit details</label>
-        <button className={primary}>Register and issue token</button>
+        <button className={primary}>{slots.feePaise && method==='RAZORPAY'?'Open Test Checkout':'Register and issue token'}</button>
       </> : <p>No available slots today.</p>)}
     </form>}
   </div>
@@ -230,8 +246,18 @@ export default function Reception() {
     try { await action() } catch(e) { setError(e.message) }
     finally { pendingAction.current=false;setBusy(false) }
   }
+  const [hold,setHold]=useState()
+  const [billingUpdate,setBillingUpdate]=useState(0)
   async function commit(route,body) {
+    if(route==='/walk-in' && body.method==='RAZORPAY') {
+      try {
+        const result=await checkout(await post('/billing/orders',body),setHold)
+        setError(message(result)+' Open Walk-in billing & receipts.')
+      } finally {setHold(null);setBillingUpdate(n=>n+1)}
+      return
+    }
     const saved=await post(route,body)
+    if(route==='/walk-in')setBillingUpdate(n=>n+1)
     setReceipt(saved?.id ? saved : null)
     if(saved?.status==='WAITING') setArrivalForm(key=>key+1)
     await load()
@@ -257,6 +283,8 @@ export default function Reception() {
       </div>}
       <div role="status" aria-live="polite">{ready?.length>0 && <p className="rounded-xl bg-amber-50 p-4 font-bold">
         Consultation complete · Confirm departure for {ready.map(v=>v.doctor+' '+v.queue_token).join(', ')}</p>}</div>
+      {hold && <Countdown hold={hold}/>}
+      {data && <Billing desk refresh={billingUpdate} onChange={()=>{setArrivalForm(key=>key+1);load()}}/>}
       {!data && !error && <p role="status">Loading today’s appointments…</p>}
       {data && <div className="grid items-start gap-5 lg:grid-cols-[22rem_1fr]">
         <fieldset disabled={busy} className={panel+' min-w-0 space-y-4'} key={arrivalForm} onChangeCapture={()=>setReceipt(null)}>
